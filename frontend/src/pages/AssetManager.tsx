@@ -214,33 +214,6 @@ export default function AssetManager() {
         }
       />
 
-      {/* ======================================================
-          HOW IT WORKS
-          Three plain steps, always visible, so nobody has to be
-          trained before they can use the page.
-      ====================================================== */}
-
-      <ol
-        aria-label="How this page works"
-        className="mb-6 grid gap-3 rounded-xl border border-border bg-card p-4 shadow-card sm:grid-cols-3"
-      >
-        {[
-          ['1', 'Pick a work station', 'Choose a work station from the list.'],
-          ['2', 'Add equipment', 'Pick a laptop, phone or licence that is in stock, then confirm.'],
-          ['3', 'Take it back when done', 'Use Remove in an item�s menu to return it to stock.'],
-        ].map(([step, title, body]) => (
-          <li key={step} className="flex gap-3">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
-              {step}
-            </span>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-foreground">{title}</p>
-              <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{body}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
-
       <div className="grid gap-5 lg:grid-cols-[340px_minmax(0,1fr)]">
         <section
           aria-label="Work stations"
@@ -378,7 +351,7 @@ function ComputerRow({
         {image ? (
           <img
             src={image.url}
-            alt={system.name}
+            alt={system.systemTag}
             className="h-full w-full rounded-md object-cover"
           />
         ) : (
@@ -387,11 +360,13 @@ function ComputerRow({
       </span>
 
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium text-foreground">{system.name}</span>
+        <span className="block truncate text-sm font-medium text-foreground">
+          {system.systemTag}
+        </span>
 
         <span className="block truncate text-xs text-muted-foreground">
           {holder ? (
-            <>With {holder}</>
+            <>{holder}</>
           ) : (
             <span className="font-medium text-warning-strong">Unassigned</span>
           )}

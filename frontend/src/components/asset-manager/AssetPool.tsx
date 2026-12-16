@@ -79,7 +79,13 @@ export function AssetPool({ open, employee, system, onClose }: AssetPoolProps) {
     if (!open) setPicked(null);
   }, [open]);
 
-  const { currentData: data, isLoading, isFetching, isError, refetch } = useGetAssetPoolQuery(
+  const {
+    currentData: data,
+    isLoading,
+    isFetching,
+    isError,
+    refetch,
+  } = useGetAssetPoolQuery(
     {
       search: search || undefined,
       categoryId: categoryId || undefined,
@@ -95,11 +101,20 @@ export function AssetPool({ open, employee, system, onClose }: AssetPoolProps) {
   const [assignAsset, { isLoading: isAssigning }] = useAssignAssetMutation();
 
   const items = data?.items ?? [];
-  const { currentData: catalogue, isFetching: checkingCatalogue, isError: catalogueError } = useGetAssetsQuery(
-    { search: search.trim(), kind: kind || undefined, categoryId: categoryId || undefined, pageSize: 1 },
+  const {
+    currentData: catalogue,
+    isFetching: checkingCatalogue,
+    isError: catalogueError,
+  } = useGetAssetsQuery(
+    {
+      search: search.trim(),
+      kind: kind || undefined,
+      categoryId: categoryId || undefined,
+      pageSize: 1,
+    },
     { skip: !open || !search.trim() || !data || items.length > 0 || isFetching || isError },
   );
-  const selectedCategory = categories.find(category => category.id === categoryId);
+  const selectedCategory = categories.find((category) => category.id === categoryId);
   const recipient = system?.name ?? employee?.name ?? 'this person';
 
   // ============================================================
@@ -271,22 +286,33 @@ export function AssetPool({ open, employee, system, onClose }: AssetPoolProps) {
             </div>
           ) : items.length === 0 ? (
             <div>
-            <EmptyState
-              icon={Package}
-              title="Nothing in stock"
-              description={catalogue?.total ? 'Matching equipment already exists in Inventory but is not available in this pool.' : 'Nothing matches this search.'}
-            />
-            {!isError && !isFetching && !checkingCatalogue && !catalogueError && catalogue?.total === 0 && (
-              <AddSearchAsset
-                name={search}
-                kind={kind || selectedCategory?.type || 'HARDWARE'}
-                categoryId={categoryId || undefined}
-                categoryName={selectedCategory?.name}
-                organisationId={system?.organisationId || employee?.organisationId || undefined}
-                locationId={employee?.locationId || undefined}
-                onAdded={() => { setPage(1); setPicked(null); }}
+              <EmptyState
+                icon={Package}
+                title="Nothing in stock"
+                description={
+                  catalogue?.total
+                    ? 'Matching equipment already exists in Inventory but is not available in this pool.'
+                    : 'Nothing matches this search.'
+                }
               />
-            )}
+              {!isError &&
+                !isFetching &&
+                !checkingCatalogue &&
+                !catalogueError &&
+                catalogue?.total === 0 && (
+                  <AddSearchAsset
+                    name={search}
+                    kind={kind || selectedCategory?.type || 'HARDWARE'}
+                    categoryId={categoryId || undefined}
+                    categoryName={selectedCategory?.name}
+                    organisationId={system?.organisationId || employee?.organisationId || undefined}
+                    locationId={employee?.locationId || undefined}
+                    onAdded={() => {
+                      setPage(1);
+                      setPicked(null);
+                    }}
+                  />
+                )}
             </div>
           ) : (
             <ul
@@ -430,7 +456,15 @@ export function AssetPool({ open, employee, system, onClose }: AssetPoolProps) {
           </div>
         )}
 
-        <TablePagination page={page} pageSize={20} total={data?.total ?? 0} totalPages={data?.totalPages ?? 1} onPageChange={setPage} disabled={isFetching || !data} noun="assets" />
+        <TablePagination
+          page={page}
+          pageSize={20}
+          total={data?.total ?? 0}
+          totalPages={data?.totalPages ?? 1}
+          onPageChange={setPage}
+          disabled={isFetching || !data}
+          noun="assets"
+        />
       </DialogContent>
     </Dialog>
   );
