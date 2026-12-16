@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Building2, Monitor, Plus } from 'lucide-react';
+import { Monitor, Plus } from 'lucide-react';
 import { useGetOrganisationsQuery, type Organisation } from '../services/api/employees.api';
 import { useGetSystemsQuery, useDeleteSystemMutation, type Asset } from '../services/api/asset.api';
 import { SystemDetailDrawer } from '../components/systems/SystemDetailDrawer';
@@ -327,7 +327,6 @@ function ComputerRow({
   onSelect: () => void;
 }) {
   const holder = system.employee?.name ?? null;
-  const parts = system.assignments?.length ?? 0;
   const image = system.attachments?.filter((file) => file.purpose === 'image').slice(-1)[0];
 
   return (
@@ -365,19 +364,7 @@ function ComputerRow({
         </span>
 
         <span className="block truncate text-xs text-muted-foreground">
-          {holder ? (
-            <>{holder}</>
-          ) : (
-            <span className="font-medium text-warning-strong">Unassigned</span>
-          )}
-          {` · ${system.category?.name ?? 'Category not set'} · ${parts} part${parts === 1 ? '' : 's'}`}
-          {system.organisation?.name && (
-            <>
-              {' · '}
-              <Building2 className="mr-0.5 inline h-3 w-3 align-[-2px]" />
-              {system.organisation.name}
-            </>
-          )}
+          {holder || 'Unassigned'}
         </span>
       </span>
     </button>
