@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS `asset_assignments` (
   CONSTRAINT `fk_asset_assignments_system` FOREIGN KEY (`system_id`) REFERENCES `systems` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+
 CREATE TABLE IF NOT EXISTS `asset_categories` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -50,6 +51,21 @@ CREATE TABLE IF NOT EXISTS `asset_categories` (
   KEY `idx_asset_categories_isActive` (`isActive`),
   CONSTRAINT `fk_asset_categories_organisation` FOREIGN KEY (`organisation_id`) REFERENCES `organisations` (`id`) ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO `asset_categories` (`id`, `name`, `description`, `type`, `organisation_id`, `isActive`, `createdAt`, `updatedAt`) VALUES
+	('320446fb-8650-4227-ba6a-638d50de8ec7', 'PROCESSOR', NULL, 'HARDWARE', NULL, 1, '2026-09-22 10:58:50', '2026-09-22 10:58:50'),
+	('33b2a41a-bb48-495d-a1a2-4bfbf4754eba', 'Mobile Phone', NULL, 'HARDWARE', NULL, 1, '2026-09-04 11:11:45', '2026-09-04 11:20:38'),
+	('4bf9258c-0b78-443b-a006-f095ecf1e3d7', 'Desktop PC', NULL, 'HARDWARE', NULL, 1, '2026-09-04 11:11:45', '2026-09-04 11:20:38'),
+	('4dca4123-5c9f-4c97-b39a-6a11d8aaff89', 'Mobile charger', NULL, 'HARDWARE', NULL, 1, '2026-09-25 10:22:24', '2026-09-25 10:22:24'),
+	('541446ba-d940-440d-bcbd-2024fd84cd98', 'Monitor', NULL, 'HARDWARE', NULL, 1, '2026-09-04 11:11:45', '2026-09-04 11:20:38'),
+	('5d22ac53-bc95-4c02-9065-6ae1e214d074', 'Ipad', NULL, 'HARDWARE', NULL, 1, '2026-10-05 11:36:13', '2026-10-05 11:36:13'),
+	('6794959b-1c91-48f9-8263-4d70b75a57b6', 'Mouse', NULL, 'HARDWARE', NULL, 1, '2026-09-04 11:11:45', '2026-09-04 11:20:38'),
+	('76d8dec2-34c2-4ab8-88bb-cc9eba7c3fb8', 'Laptop', NULL, 'HARDWARE', NULL, 1, '2026-09-04 11:11:45', '2026-09-04 11:20:38'),
+	('8fb08e68-d43d-4e2d-b2ed-62ab87456f12', 'Tablet', NULL, 'HARDWARE', NULL, 1, '2026-09-04 11:11:45', '2026-09-04 11:20:38'),
+	('948867de-c0d9-4154-8532-3ebb98f4fb7a', 'Speaker', NULL, 'HARDWARE', NULL, 1, '2026-09-04 11:11:45', '2026-09-04 11:20:38'),
+	('ac75d312-0e65-4b4c-942f-e0cef96279fb', 'Software', 'Software applications, tools and licenses installed on systems', 'SOFTWARE', NULL, 1, '2026-09-28 15:27:00', '2026-09-28 15:27:00'),
+	('dddd1bb5-df08-4468-a7b8-a29775a727f1', 'Camera', NULL, 'HARDWARE', NULL, 1, '2026-09-04 11:11:45', '2026-09-04 11:20:38'),
+	('fff3c6ab-3471-4da6-ab01-fb20a193cbdf', 'Keyboard', NULL, 'HARDWARE', NULL, 1, '2026-09-04 11:11:45', '2026-09-04 11:20:38');
 
 CREATE TABLE IF NOT EXISTS `asset_history` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -68,6 +84,7 @@ CREATE TABLE IF NOT EXISTS `asset_history` (
   CONSTRAINT `fk_asset_history_asset` FOREIGN KEY (`asset_id`) REFERENCES `assets` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `fk_asset_history_asset_unit` FOREIGN KEY (`asset_unit_id`) REFERENCES `asset_units` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 
 CREATE TABLE IF NOT EXISTS `asset_transfers` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -96,6 +113,7 @@ CREATE TABLE IF NOT EXISTS `asset_transfers` (
   CONSTRAINT `fk_asset_transfers_to_employee` FOREIGN KEY (`to_employee_id`) REFERENCES `employees` (`id`) ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+
 CREATE TABLE IF NOT EXISTS `asset_units` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `asset_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -120,6 +138,7 @@ CREATE TABLE IF NOT EXISTS `asset_units` (
   CONSTRAINT `fk_asset_units_asset` FOREIGN KEY (`asset_id`) REFERENCES `assets` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `fk_asset_units_location` FOREIGN KEY (`location_id`) REFERENCES `locations` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 
 CREATE TABLE IF NOT EXISTS `assets` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -166,6 +185,7 @@ CREATE TABLE IF NOT EXISTS `assets` (
   CONSTRAINT `fk_assets_vendor` FOREIGN KEY (`vendor_id`) REFERENCES `vendors` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+
 CREATE TABLE IF NOT EXISTS `audit_logs` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `user_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -182,6 +202,7 @@ CREATE TABLE IF NOT EXISTS `audit_logs` (
   CONSTRAINT `fk_audit_logs_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+
 CREATE TABLE IF NOT EXISTS `departments` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -189,6 +210,7 @@ CREATE TABLE IF NOT EXISTS `departments` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_departments_name` (`name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 
 CREATE TABLE IF NOT EXISTS `employees` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -221,6 +243,24 @@ CREATE TABLE IF NOT EXISTS `employees` (
   CONSTRAINT `fk_employees_organisation` FOREIGN KEY (`organisation_id`) REFERENCES `organisations` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+INSERT INTO `employees` (`id`, `employeeCode`, `name`, `email`, `phone`, `avatarUrl`, `organisation_id`, `department_id`, `designation`, `manager_id`, `location_id`, `status`, `joiningDate`, `createdAt`, `updatedAt`, `deletedAt`) VALUES
+	('13cd1ba3-a069-4f6c-9bfe-abd68bb92e47', 'SPS-001', 'Mamta Rawat', 'sps-001@placeholder.local', NULL, NULL, '81bb96cf-c3cb-4fa8-a888-9dd7dcd9c5c7', NULL, NULL, NULL, NULL, 'ACTIVE', NULL, '2026-09-04 11:07:04', '2026-09-25 11:40:23', NULL),
+	('1c19fb97-8290-495d-8ec2-00dd31b2f30b', 'RIP-003', 'NEW JOINING', 'rip-003@placeholder.local', NULL, NULL, '5106be7e-2447-4d0c-901f-eb70952398c0', NULL, NULL, NULL, NULL, 'ACTIVE', NULL, '2026-09-04 11:07:04', '2026-09-04 11:07:04', NULL),
+	('23a9cf14-7411-4699-b4ed-c0b12a7a6684', 'RIP-001', 'DHAIRYA', 'rip-001@placeholder.local', NULL, NULL, '5106be7e-2447-4d0c-901f-eb70952398c0', NULL, NULL, NULL, NULL, 'ACTIVE', NULL, '2026-09-04 11:07:04', '2026-09-04 11:07:04', NULL),
+	('24a4f048-fa30-4400-b19c-1b4b183dc2e2', 'CM-002', 'Lakshay', 'cm-002@placeholder.local', NULL, NULL, '3e18c163-b629-4f15-a96e-c8eb37e5dbbc', NULL, NULL, NULL, NULL, 'ACTIVE', NULL, '2026-09-04 11:07:04', '2026-09-04 11:07:04', NULL),
+	('269c9d96-b869-408c-aefe-094d107d07f3', 'RL-004', 'Nitin', 'rl-004@placeholder.local', NULL, NULL, 'e5401c68-4f86-4439-a090-52502aa09948', NULL, NULL, NULL, NULL, 'ACTIVE', NULL, '2026-09-04 11:07:04', '2026-09-04 11:07:04', NULL),
+	('536fa6a9-a97b-4af1-926c-26e4158b42cf', 'RIP-004', 'Mamta', 'rip-004@placeholder.local', NULL, NULL, '5106be7e-2447-4d0c-901f-eb70952398c0', NULL, NULL, NULL, NULL, 'EXITED', NULL, '2026-09-04 11:07:04', '2026-09-25 09:31:36', NULL),
+	('6a99ae14-4696-4410-875d-c34ad3efdc53', 'RL-003', 'DHRUV', 'dverma@rocklime.com', NULL, NULL, 'e5401c68-4f86-4439-a090-52502aa09948', NULL, NULL, NULL, NULL, 'ACTIVE', NULL, '2026-09-04 11:07:04', '2026-09-22 10:29:01', NULL),
+	('89f50d20-a6d0-4339-b679-e043f1c0f559', 'RL-002', 'Bhav Lamba', 'rl-002@placeholder.local', NULL, NULL, 'e5401c68-4f86-4439-a090-52502aa09948', NULL, NULL, NULL, NULL, 'ACTIVE', NULL, '2026-09-04 11:07:04', '2026-09-04 11:07:04', NULL),
+	('9240050a-1ced-43b5-bf42-92b99ffd6a12', 'RL-001', 'Sajjan Dangaura', 'rl-001@placeholder.local', NULL, NULL, 'e5401c68-4f86-4439-a090-52502aa09948', NULL, NULL, NULL, NULL, 'ACTIVE', NULL, '2026-09-04 11:07:04', '2026-09-04 11:07:04', NULL),
+	('9900f723-faf9-4eab-94a1-e7e8aef492e8', 'RIP-002', 'SARTHI', 'rip-002@placeholder.local', NULL, NULL, '5106be7e-2447-4d0c-901f-eb70952398c0', NULL, NULL, NULL, NULL, 'ACTIVE', NULL, '2026-09-04 11:07:04', '2026-09-04 11:07:04', NULL),
+	('a0029583-90c8-4cc5-94b6-e0868fa46fdf', 'RP-004', 'KRISHNA SINGH', 'rocklimedev@gmail.com', NULL, NULL, '5106be7e-2447-4d0c-901f-eb70952398c0', NULL, NULL, NULL, NULL, 'ACTIVE', NULL, '2026-09-22 10:24:14', '2026-09-22 10:24:14', NULL),
+	('a42f9024-e780-4494-919f-65ff2c5e5cd2', 'CM-001', 'PRIYA', 'cm-001@placeholder.local', NULL, NULL, '3e18c163-b629-4f15-a96e-c8eb37e5dbbc', NULL, NULL, NULL, NULL, 'ACTIVE', NULL, '2026-09-04 11:07:04', '2026-09-04 11:07:04', NULL),
+	('a5b2f1f2-49c1-4aae-a5b7-e4c97420cf5a', 'CM-004', 'NITISH', 'cm-004@placeholder.local', NULL, NULL, '3e18c163-b629-4f15-a96e-c8eb37e5dbbc', NULL, NULL, NULL, NULL, 'ACTIVE', NULL, '2026-09-04 11:07:04', '2026-09-04 11:07:04', NULL),
+	('a7fbe76e-d37c-46e6-bb5c-cbd83ee09fa4', 'CM-003', 'Hemant', 'cm-003@placeholder.local', NULL, NULL, '3e18c163-b629-4f15-a96e-c8eb37e5dbbc', NULL, NULL, NULL, NULL, 'ACTIVE', NULL, '2026-09-04 11:07:04', '2026-09-04 11:07:04', NULL),
+	('b8b131f5-d214-413c-9e17-6fde64e2c07a', 'EMP-PLACEHOLDER-01', 'PLACEHOLDER EMPLOYEE', 'placeholder@gmail.com', NULL, NULL, '5106be7e-2447-4d0c-901f-eb70952398c0', NULL, NULL, NULL, NULL, 'ACTIVE', NULL, '2026-10-06 06:01:19', '2026-10-06 06:01:19', NULL),
+	('ef16e9d1-b169-456a-b77f-711846f9bbeb', 'CM-005', 'SHIV KUMAR', 'cm-005@placeholder.local', NULL, NULL, '3e18c163-b629-4f15-a96e-c8eb37e5dbbc', NULL, NULL, NULL, NULL, 'EXITED', NULL, '2026-09-04 11:07:04', '2026-09-22 10:33:18', NULL);
+
 CREATE TABLE IF NOT EXISTS `inventory_history` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `asset_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -238,21 +278,7 @@ CREATE TABLE IF NOT EXISTS `inventory_history` (
   CONSTRAINT `fk_inventory_history_asset` FOREIGN KEY (`asset_id`) REFERENCES `assets` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS `inventory_history_backup_20260923` (
-  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `asset_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `changeType` enum('RESTOCK','ASSIGNED','CONSUMED','RETURNED','ADJUSTMENT','WRITE_OFF') COLLATE utf8mb4_unicode_ci NOT NULL,
-  `quantityDelta` int(11) NOT NULL,
-  `quantity_after` int(11) NOT NULL,
-  `quantity_assigned_after` int(11) NOT NULL,
-  `performedBy` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `reason` text COLLATE utf8mb4_unicode_ci,
-  `createdAt` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`) USING BTREE,
-  KEY `idx_inventory_history_asset_id` (`asset_id`) USING BTREE,
-  KEY `idx_inventory_history_changeType` (`changeType`) USING BTREE,
-  KEY `idx_inventory_history_createdAt` (`createdAt`) USING BTREE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 
 CREATE TABLE IF NOT EXISTS `locations` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -265,6 +291,7 @@ CREATE TABLE IF NOT EXISTS `locations` (
   CONSTRAINT `fk_locations_organisation` FOREIGN KEY (`organisation_id`) REFERENCES `organisations` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+
 CREATE TABLE IF NOT EXISTS `network_areas` (
   `map_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
@@ -276,6 +303,7 @@ CREATE TABLE IF NOT EXISTS `network_areas` (
   CONSTRAINT `network_areas_ibfk_1` FOREIGN KEY (`map_id`) REFERENCES `network_maps` (`id`),
   CONSTRAINT `network_areas_ibfk_2` FOREIGN KEY (`map_id`, `parent_id`) REFERENCES `network_areas` (`map_id`, `id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci;
+
 
 CREATE TABLE IF NOT EXISTS `network_connections` (
   `map_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
@@ -295,7 +323,8 @@ CREATE TABLE IF NOT EXISTS `network_connections` (
   CONSTRAINT `network_connections_ibfk_3` FOREIGN KEY (`map_id`, `source_device_id`, `source_port_id`) REFERENCES `network_ports` (`map_id`, `device_id`, `id`),
   CONSTRAINT `network_connections_ibfk_4` FOREIGN KEY (`map_id`, `target_device_id`, `target_port_id`) REFERENCES `network_ports` (`map_id`, `device_id`, `id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci;
- 
+
+
 CREATE TABLE IF NOT EXISTS `network_devices` (
   `map_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
@@ -311,6 +340,7 @@ CREATE TABLE IF NOT EXISTS `network_devices` (
   CONSTRAINT `network_devices_ibfk_2` FOREIGN KEY (`map_id`, `rack_id`) REFERENCES `network_racks` (`map_id`, `id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci;
 
+
 CREATE TABLE IF NOT EXISTS `network_map_legacy_backups` (
   `map_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `revision` int(10) unsigned NOT NULL,
@@ -320,6 +350,7 @@ CREATE TABLE IF NOT EXISTS `network_map_legacy_backups` (
   CONSTRAINT `network_map_legacy_backups_ibfk_1` FOREIGN KEY (`map_id`) REFERENCES `network_maps` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci;
 
+
 CREATE TABLE IF NOT EXISTS `network_maps` (
   `id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `document` json NOT NULL,
@@ -328,6 +359,7 @@ CREATE TABLE IF NOT EXISTS `network_maps` (
   `updatedAt` datetime NOT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci;
+
 
 CREATE TABLE IF NOT EXISTS `network_ports` (
   `map_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
@@ -341,6 +373,7 @@ CREATE TABLE IF NOT EXISTS `network_ports` (
   CONSTRAINT `network_ports_ibfk_1` FOREIGN KEY (`map_id`, `device_id`) REFERENCES `network_devices` (`map_id`, `id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci;
 
+
 CREATE TABLE IF NOT EXISTS `network_racks` (
   `map_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
@@ -351,6 +384,7 @@ CREATE TABLE IF NOT EXISTS `network_racks` (
   KEY `map_id` (`map_id`,`area_id`),
   CONSTRAINT `network_racks_ibfk_1` FOREIGN KEY (`map_id`, `area_id`) REFERENCES `network_areas` (`map_id`, `id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci;
+
 
 CREATE TABLE IF NOT EXISTS `organisations` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -366,6 +400,12 @@ CREATE TABLE IF NOT EXISTS `organisations` (
   KEY `idx_organisations_isActive` (`isActive`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+INSERT INTO `organisations` (`id`, `name`, `code`, `description`, `isActive`, `createdAt`, `updatedAt`) VALUES
+	('3e18c163-b629-4f15-a96e-c8eb37e5dbbc', 'Chhabra Marble', NULL, NULL, 1, '2026-09-04 11:04:45', '2026-09-04 11:04:45'),
+	('5106be7e-2447-4d0c-901f-eb70952398c0', 'Rippotai', NULL, NULL, 1, '2026-09-04 11:04:45', '2026-09-04 11:04:45'),
+	('81bb96cf-c3cb-4fa8-a888-9dd7dcd9c5c7', 'SP Syndicate', NULL, NULL, 1, '2026-09-04 11:04:45', '2026-09-04 11:04:45'),
+	('e5401c68-4f86-4439-a090-52502aa09948', 'Rocklime', NULL, NULL, 1, '2026-09-04 11:04:45', '2026-09-04 11:04:45');
+
 CREATE TABLE IF NOT EXISTS `permissions` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `key` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -373,6 +413,22 @@ CREATE TABLE IF NOT EXISTS `permissions` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_permissions_key` (`key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO `permissions` (`id`, `key`, `description`) VALUES
+	('654c28fb-df1b-11f1-b38d-52540021303b', 'network.manage', 'View and edit the office network map'),
+	('e390bad6-df3b-11f1-b38d-52540021303b', 'integrations:read', 'View integration health'),
+	('e390d8f3-df3b-11f1-b38d-52540021303b', 'integrations:manage', 'Manage integration authentication and configuration'),
+	('e390dbc7-df3b-11f1-b38d-52540021303b', 'communication:read', 'View employee communication accounts and plans'),
+	('e390dcb1-df3b-11f1-b38d-52540021303b', 'communication:profiles:manage', 'Manage communication profiles'),
+	('e390dd8c-df3b-11f1-b38d-52540021303b', 'communication:channels:manage', 'Synchronize channel directory'),
+	('e390de59-df3b-11f1-b38d-52540021303b', 'communication:employees:provision', 'Provision employee communication identities'),
+	('e390df8b-df3b-11f1-b38d-52540021303b', 'communication:employees:manage', 'Manage employee profiles, activation and membership'),
+	('e4970b03-c913-11f1-924f-52540021303b', 'credentials.read', 'View employee credential metadata and usernames'),
+	('e49726c9-c913-11f1-924f-52540021303b', 'credentials.manage', 'Create, edit and delete employee credentials'),
+	('e4972b3f-c913-11f1-924f-52540021303b', 'credentials.reveal', 'Reveal employee credential passwords'),
+	('e4972c1a-c913-11f1-924f-52540021303b', 'users.manage', 'Manage application users and role assignments'),
+	('e4972c94-c913-11f1-924f-52540021303b', 'roles.manage', 'Manage role permissions'),
+	('e4972d5d-c913-11f1-924f-52540021303b', 'assets:write', 'Upload and delete asset images through the CDN');
 
 CREATE TABLE IF NOT EXISTS `role_permissions` (
   `role_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -383,6 +439,40 @@ CREATE TABLE IF NOT EXISTS `role_permissions` (
   CONSTRAINT `fk_role_permissions_role` FOREIGN KEY (`role_id`) REFERENCES `roles` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES
+	('005b5fd2-b35a-11f1-b327-52540021303b', '654c28fb-df1b-11f1-b38d-52540021303b'),
+	('005b5fd2-b35a-11f1-b327-52540021303b', 'e390bad6-df3b-11f1-b38d-52540021303b'),
+	('005b5fd2-b35a-11f1-b327-52540021303b', 'e390d8f3-df3b-11f1-b38d-52540021303b'),
+	('005b5fd2-b35a-11f1-b327-52540021303b', 'e390dbc7-df3b-11f1-b38d-52540021303b'),
+	('005b5fd2-b35a-11f1-b327-52540021303b', 'e390dcb1-df3b-11f1-b38d-52540021303b'),
+	('005b5fd2-b35a-11f1-b327-52540021303b', 'e390dd8c-df3b-11f1-b38d-52540021303b'),
+	('005b5fd2-b35a-11f1-b327-52540021303b', 'e390de59-df3b-11f1-b38d-52540021303b'),
+	('005b5fd2-b35a-11f1-b327-52540021303b', 'e390df8b-df3b-11f1-b38d-52540021303b'),
+	('005b5fd2-b35a-11f1-b327-52540021303b', 'e4970b03-c913-11f1-924f-52540021303b'),
+	('005b5fd2-b35a-11f1-b327-52540021303b', 'e49726c9-c913-11f1-924f-52540021303b'),
+	('005b5fd2-b35a-11f1-b327-52540021303b', 'e4972b3f-c913-11f1-924f-52540021303b'),
+	('005b5fd2-b35a-11f1-b327-52540021303b', 'e4972c1a-c913-11f1-924f-52540021303b'),
+	('005b5fd2-b35a-11f1-b327-52540021303b', 'e4972c94-c913-11f1-924f-52540021303b'),
+	('005b5fd2-b35a-11f1-b327-52540021303b', 'e4972d5d-c913-11f1-924f-52540021303b'),
+	('2d8d1ff2-a826-11f1-b0a5-52540021303b', '654c28fb-df1b-11f1-b38d-52540021303b'),
+	('2d8d1ff2-a826-11f1-b0a5-52540021303b', 'e390bad6-df3b-11f1-b38d-52540021303b'),
+	('2d8d1ff2-a826-11f1-b0a5-52540021303b', 'e390d8f3-df3b-11f1-b38d-52540021303b'),
+	('2d8d1ff2-a826-11f1-b0a5-52540021303b', 'e390dbc7-df3b-11f1-b38d-52540021303b'),
+	('2d8d1ff2-a826-11f1-b0a5-52540021303b', 'e390dcb1-df3b-11f1-b38d-52540021303b'),
+	('2d8d1ff2-a826-11f1-b0a5-52540021303b', 'e390dd8c-df3b-11f1-b38d-52540021303b'),
+	('2d8d1ff2-a826-11f1-b0a5-52540021303b', 'e390de59-df3b-11f1-b38d-52540021303b'),
+	('2d8d1ff2-a826-11f1-b0a5-52540021303b', 'e390df8b-df3b-11f1-b38d-52540021303b'),
+	('2d8d1ff2-a826-11f1-b0a5-52540021303b', 'e4970b03-c913-11f1-924f-52540021303b'),
+	('2d8d1ff2-a826-11f1-b0a5-52540021303b', 'e49726c9-c913-11f1-924f-52540021303b'),
+	('2d8d1ff2-a826-11f1-b0a5-52540021303b', 'e4972b3f-c913-11f1-924f-52540021303b'),
+	('2d8d1ff2-a826-11f1-b0a5-52540021303b', 'e4972c1a-c913-11f1-924f-52540021303b'),
+	('2d8d1ff2-a826-11f1-b0a5-52540021303b', 'e4972c94-c913-11f1-924f-52540021303b'),
+	('2d8d1ff2-a826-11f1-b0a5-52540021303b', 'e4972d5d-c913-11f1-924f-52540021303b'),
+	('2d8d2941-a826-11f1-b0a5-52540021303b', 'e4972d5d-c913-11f1-924f-52540021303b'),
+	('2d8d2ac3-a826-11f1-b0a5-52540021303b', 'e4972d5d-c913-11f1-924f-52540021303b'),
+	('2d8d2c8a-a826-11f1-b0a5-52540021303b', '654c28fb-df1b-11f1-b38d-52540021303b'),
+	('2d8d2c8a-a826-11f1-b0a5-52540021303b', 'e4972d5d-c913-11f1-924f-52540021303b');
+
 CREATE TABLE IF NOT EXISTS `roles` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -390,6 +480,16 @@ CREATE TABLE IF NOT EXISTS `roles` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_roles_name` (`name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO `roles` (`id`, `name`, `description`) VALUES
+	('005b5fd2-b35a-11f1-b327-52540021303b', 'developer', 'Developer with access to development, configuration and technical system functions'),
+	('2d8d1ff2-a826-11f1-b0a5-52540021303b', 'admin', 'Full system administrator with unrestricted access'),
+	('2d8d2941-a826-11f1-b0a5-52540021303b', 'manager', 'Manager with access to manage teams, projects and operations'),
+	('2d8d2ac3-a826-11f1-b0a5-52540021303b', 'site_supervisor', 'Site supervisor responsible for site operations and execution'),
+	('2d8d2b9b-a826-11f1-b0a5-52540021303b', 'designer', 'Design team member responsible for design and documentation'),
+	('2d8d2c11-a826-11f1-b0a5-52540021303b', 'accounts', 'Accounts and finance team member'),
+	('2d8d2c8a-a826-11f1-b0a5-52540021303b', 'inventory_manager', 'Manages inventory, materials and asset movement'),
+	('2d8d2cfa-a826-11f1-b0a5-52540021303b', 'employee', 'Standard employee with basic system access');
 
 CREATE TABLE IF NOT EXISTS `software_assignments` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -408,6 +508,7 @@ CREATE TABLE IF NOT EXISTS `software_assignments` (
   CONSTRAINT `fk_software_assignments_software_asset` FOREIGN KEY (`software_asset_id`) REFERENCES `assets` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `fk_software_assignments_system` FOREIGN KEY (`system_id`) REFERENCES `systems` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 
 CREATE TABLE IF NOT EXISTS `software_details` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -430,6 +531,7 @@ CREATE TABLE IF NOT EXISTS `software_details` (
   CONSTRAINT `fk_software_details_asset` FOREIGN KEY (`asset_id`) REFERENCES `assets` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `fk_software_details_parent_software` FOREIGN KEY (`parent_software_id`) REFERENCES `assets` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 
 CREATE TABLE IF NOT EXISTS `software_license_assignments` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -455,6 +557,7 @@ CREATE TABLE IF NOT EXISTS `software_license_assignments` (
   CONSTRAINT `fk_software_license_assignments_system` FOREIGN KEY (`system_id`) REFERENCES `systems` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+
 CREATE TABLE IF NOT EXISTS `software_licenses` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `asset_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -474,6 +577,7 @@ CREATE TABLE IF NOT EXISTS `software_licenses` (
   KEY `idx_software_licenses_vendor` (`vendor`),
   CONSTRAINT `fk_software_licenses_asset` FOREIGN KEY (`asset_id`) REFERENCES `assets` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 
 CREATE TABLE IF NOT EXISTS `system_specs` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -502,6 +606,7 @@ CREATE TABLE IF NOT EXISTS `system_specs` (
   CONSTRAINT `fk_system_specs_system` FOREIGN KEY (`system_id`) REFERENCES `systems` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+
 CREATE TABLE IF NOT EXISTS `systems` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `systemTag` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -525,6 +630,7 @@ CREATE TABLE IF NOT EXISTS `systems` (
   CONSTRAINT `fk_systems_organisation` FOREIGN KEY (`organisation_id`) REFERENCES `organisations` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+
 CREATE TABLE IF NOT EXISTS `users` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -544,6 +650,11 @@ CREATE TABLE IF NOT EXISTS `users` (
   CONSTRAINT `fk_users_role` FOREIGN KEY (`role_id`) REFERENCES `roles` (`id`) ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+INSERT INTO `users` (`id`, `name`, `email`, `passwordHash`, `role_id`, `status`, `employee_id`, `createdAt`, `updatedAt`) VALUES
+	('2d9c9f2b-a826-11f1-b0a5-52540021303b', 'Bhav Lamba', 'bhav.lamba@rocklime.com', '$2b$10$/jveRMgFtIooiHNrgdZvD.7K4NfT5KuH1can0qxkaXuHj8DRekFRq', '2d8d1ff2-a826-11f1-b0a5-52540021303b', 'ACTIVE', '89f50d20-a6d0-4339-b679-e043f1c0f559', '2026-09-04 11:32:15', '2026-11-11 09:55:25'),
+	('5ee872f3-a316-4de6-a55e-959a762f2327', 'Dhruv Verma', 'dverma@rocklime.com', '$2b$10$rLCS.g1mh5hYAIgZJ21j9.OXhrZjdhoUhkeyJKKypgd3FPevN078C', '005b5fd2-b35a-11f1-b327-52540021303b', 'ACTIVE', '6a99ae14-4696-4410-875d-c34ad3efdc53', '2025-10-13 10:44:07', '2026-11-11 09:54:15'),
+	('e0166f32-b57d-11f1-b327-52540021303b', 'Sajjan Dangaura', 'sdagaura@rocklime.com', '$2a$12$425xI7s3xVTkbjztEvMXW.Faio.OWtzhc3T.EZhOwaJqEClRr8DV2', '2d8d2c8a-a826-11f1-b0a5-52540021303b', 'ACTIVE', '9240050a-1ced-43b5-bf42-92b99ffd6a12', '2026-09-21 11:02:46', '2026-11-11 09:54:38');
+
 CREATE TABLE IF NOT EXISTS `vendors` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -551,6 +662,7 @@ CREATE TABLE IF NOT EXISTS `vendors` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_vendors_name` (`name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 
 /*!40103 SET TIME_ZONE=IFNULL(@OLD_TIME_ZONE, 'system') */;
 /*!40101 SET SQL_MODE=IFNULL(@OLD_SQL_MODE, '') */;

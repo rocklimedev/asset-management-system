@@ -74,8 +74,9 @@ export default function NetworkDirectory({ collection }: { collection: 'racks' |
             const saved = await saveNetwork({ document: JSON.parse(snapshot), revision }).unwrap();
             return { revision: saved.revision, snapshot };
           } catch (error) {
-            throw Object.assign(new Error(requestError(error, 'Could not save changes.')),
-              { status: (error as { status?: number }).status });
+            throw Object.assign(new Error(requestError(error, 'Could not save changes.')), {
+              status: (error as { status?: number }).status,
+            });
           }
         },
         async () => {
@@ -103,7 +104,9 @@ export default function NetworkDirectory({ collection }: { collection: 'racks' |
       setError(requestError(e, 'Could not load network.'));
       if (document) {
         setSaveState('error');
-        setSaveError('Automatic saving is paused because reload failed. Export your edits or retry Reload.');
+        setSaveError(
+          'Automatic saving is paused because reload failed. Export your edits or retry Reload.',
+        );
       }
     } finally {
       if (sequence === loadSequence.current) setBusy(false);
@@ -147,7 +150,9 @@ export default function NetworkDirectory({ collection }: { collection: 'racks' |
 
   function exportJSON() {
     if (!document) return;
-    const url = URL.createObjectURL(new Blob([JSON.stringify(document, null, 2)], { type: 'application/json' }));
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(document, null, 2)], { type: 'application/json' }),
+    );
     const link = window.document.createElement('a');
     link.href = url;
     link.download = 'office-network.json';
@@ -242,9 +247,19 @@ export default function NetworkDirectory({ collection }: { collection: 'racks' |
           <>
             <span role="status" aria-live="polite">
               <StatusPill tone={saveError ? 'warn' : dirty ? 'neutral' : 'ok'}>
-                {saveState === 'conflict' ? 'Save conflict' : saveState === 'error' ? 'Save failed'
-                  : saveState === 'retrying' ? 'Retrying save…' : saveState === 'saving' ? 'Saving…'
-                    : dirty ? 'Changes pending…' : document ? `Saved · revision ${revision}` : 'Loading…'}
+                {saveState === 'conflict'
+                  ? 'Save conflict'
+                  : saveState === 'error'
+                    ? 'Save failed'
+                    : saveState === 'retrying'
+                      ? 'Retrying save…'
+                      : saveState === 'saving'
+                        ? 'Saving…'
+                        : dirty
+                          ? 'Changes pending…'
+                          : document
+                            ? `Saved · revision ${revision}`
+                            : 'Loading…'}
               </StatusPill>
             </span>
             <Button variant="outline" size="sm" disabled={busy} onClick={() => void load()}>
@@ -346,7 +361,9 @@ export default function NetworkDirectory({ collection }: { collection: 'racks' |
                 <NetworkInspector
                   document={document}
                   selection={selection}
-                  onChange={(next) => { if (!busy) setDocument(next); }}
+                  onChange={(next) => {
+                    if (!busy) setDocument(next);
+                  }}
                   onDelete={() => void remove()}
                   select={setSelection}
                   onTrace={() =>

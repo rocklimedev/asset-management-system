@@ -124,11 +124,14 @@ export default function Network() {
     });
     const data = await response.json();
     if (!response.ok)
-      throw Object.assign(new Error(
-        Array.isArray(data.message)
-          ? data.message.join(', ')
-          : data.message || 'Network request failed.',
-      ), { status: response.status });
+      throw Object.assign(
+        new Error(
+          Array.isArray(data.message)
+            ? data.message.join(', ')
+            : data.message || 'Network request failed.',
+        ),
+        { status: response.status },
+      );
     return data;
   }
 
@@ -195,7 +198,9 @@ export default function Network() {
       setError(e instanceof Error ? e.message : 'Could not load topology.');
       if (document) {
         setSaveState('error');
-        setSaveError('Automatic saving is paused because reload failed. Your edits remain here. Retry Reload to resume.');
+        setSaveError(
+          'Automatic saving is paused because reload failed. Your edits remain here. Retry Reload to resume.',
+        );
       }
     } finally {
       if (sequence === loadSequence.current) setBusy(false);
@@ -284,8 +289,14 @@ export default function Network() {
     try {
       await downloadNetwork(canvas.current, format);
     } catch (error) {
-      toast.add({ title: 'Download failed', description: error instanceof Error ? error.message : 'Could not export the network.', type: 'error' });
-    } finally { setExporting(false); }
+      toast.add({
+        title: 'Download failed',
+        description: error instanceof Error ? error.message : 'Could not export the network.',
+        type: 'error',
+      });
+    } finally {
+      setExporting(false);
+    }
   }
 
   async function importJSON(imported: File) {
@@ -617,10 +628,22 @@ export default function Network() {
               Manage areas
             </Link>
             <span role="status" aria-live="polite">
-              <StatusPill tone={saveError ? 'warn' : dirty ? 'neutral' : revision ? 'ok' : 'neutral'}>
-                {saveState === 'conflict' ? 'Save conflict' : saveState === 'error' ? 'Save failed'
-                  : saveState === 'retrying' ? 'Retrying save…' : saveState === 'saving' ? 'Saving…'
-                    : dirty ? 'Changes pending…' : revision ? `Saved · revision ${revision}` : 'Loading…'}
+              <StatusPill
+                tone={saveError ? 'warn' : dirty ? 'neutral' : revision ? 'ok' : 'neutral'}
+              >
+                {saveState === 'conflict'
+                  ? 'Save conflict'
+                  : saveState === 'error'
+                    ? 'Save failed'
+                    : saveState === 'retrying'
+                      ? 'Retrying save…'
+                      : saveState === 'saving'
+                        ? 'Saving…'
+                        : dirty
+                          ? 'Changes pending…'
+                          : revision
+                            ? `Saved · revision ${revision}`
+                            : 'Loading…'}
               </StatusPill>
             </span>
             <Button variant="outline" size="sm" disabled={busy} onClick={() => void load()}>
@@ -649,11 +672,17 @@ export default function Network() {
                   Export JSON
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => void exportDrawing('png')} disabled={!document || exporting}>
+                <DropdownMenuItem
+                  onSelect={() => void exportDrawing('png')}
+                  disabled={!document || exporting}
+                >
                   <Download />
                   Download PNG image
                 </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => void exportDrawing('pdf')} disabled={!document || exporting}>
+                <DropdownMenuItem
+                  onSelect={() => void exportDrawing('pdf')}
+                  disabled={!document || exporting}
+                >
                   <Download />
                   Download PDF
                 </DropdownMenuItem>
@@ -967,79 +996,106 @@ export default function Network() {
                 onFit={() => setFitKey((k) => k + 1)}
                 overlay={
                   <div className="flex flex-wrap justify-end gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="bg-card shadow-card"
-                    disabled={busy || (selection?.collection !== 'racks' && selection?.collection !== 'areas')}
-                    title="Pack equipment and dedicated connected devices close to their racks. Rack positions stay fixed."
-                    onClick={() => {
-                      if (selection?.collection !== 'racks' && selection?.collection !== 'areas') return;
-                      lastHistory.current = 0;
-                      const isArea = selection.collection === 'areas';
-                      change(isArea ? condenseArea(document, selection.id) : condenseRack(document, selection.id));
-                      lastHistory.current = 0;
-                      if (isArea) setShowAreas(true);
-                      setFitKey((k) => k + 1);
-                      toast.add({ title: 'Rack devices condensed', description: 'Equipment and dedicated connections packed close to their racks.', type: 'success' });
-                    }}
-                  >
-                    <LayoutGrid />
-                    {selection?.collection === 'areas' ? 'Condense area' : 'Condense rack'}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="bg-card shadow-card"
-                    disabled={busy || (selection?.collection !== 'racks' && selection?.collection !== 'areas')}
-                    title="Select a rack or area to pack rack equipment and dedicated connected devices together. Rack positions stay fixed."
-                    onClick={() => {
-                      if (selection?.collection !== 'racks' && selection?.collection !== 'areas') return;
-                      lastHistory.current = 0;
-                      change(condenseDevices(document, selection.collection, selection.id));
-                      lastHistory.current = 0;
-                      if (selection.collection === 'areas') setShowAreas(true);
-                      setFitKey((k) => k + 1);
-                      toast.add({ title: 'Devices condensed', description: 'Equipment and dedicated devices packed near their racks.', type: 'success' });
-                    }}
-                  >
-                    <Boxes />
-                    Condense devices
-                  </Button>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="outline" size="sm" className="bg-card shadow-card">
-                        <Eye />
-                        View
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-56">
-                      <DropdownMenuLabel>Show on map</DropdownMenuLabel>
-                      <DropdownMenuCheckboxItem checked={showRackDeviceLines} onCheckedChange={setShowRackDeviceLines}>
-                        Rack-to-device lines
-                      </DropdownMenuCheckboxItem>
-                      <DropdownMenuCheckboxItem checked={showAreas} onCheckedChange={setShowAreas}>
-                        Area boundaries
-                      </DropdownMenuCheckboxItem>
-                      <DropdownMenuCheckboxItem
-                        checked={showLabels}
-                        onCheckedChange={setShowLabels}
-                      >
-                        Cable codes
-                      </DropdownMenuCheckboxItem>
-                      <DropdownMenuCheckboxItem checked={grid} onCheckedChange={setGrid}>
-                        Background grid
-                      </DropdownMenuCheckboxItem>
-                      <DropdownMenuCheckboxItem checked={snap} onCheckedChange={setSnap}>
-                        Snap to grid
-                      </DropdownMenuCheckboxItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem onSelect={() => setFitKey((k) => k + 1)}>
-                        <Maximize2 />
-                        Fit network to view
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="bg-card shadow-card"
+                      disabled={
+                        busy ||
+                        (selection?.collection !== 'racks' && selection?.collection !== 'areas')
+                      }
+                      title="Pack equipment and dedicated connected devices close to their racks. Rack positions stay fixed."
+                      onClick={() => {
+                        if (selection?.collection !== 'racks' && selection?.collection !== 'areas')
+                          return;
+                        lastHistory.current = 0;
+                        const isArea = selection.collection === 'areas';
+                        change(
+                          isArea
+                            ? condenseArea(document, selection.id)
+                            : condenseRack(document, selection.id),
+                        );
+                        lastHistory.current = 0;
+                        if (isArea) setShowAreas(true);
+                        setFitKey((k) => k + 1);
+                        toast.add({
+                          title: 'Rack devices condensed',
+                          description:
+                            'Equipment and dedicated connections packed close to their racks.',
+                          type: 'success',
+                        });
+                      }}
+                    >
+                      <LayoutGrid />
+                      {selection?.collection === 'areas' ? 'Condense area' : 'Condense rack'}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="bg-card shadow-card"
+                      disabled={
+                        busy ||
+                        (selection?.collection !== 'racks' && selection?.collection !== 'areas')
+                      }
+                      title="Select a rack or area to pack rack equipment and dedicated connected devices together. Rack positions stay fixed."
+                      onClick={() => {
+                        if (selection?.collection !== 'racks' && selection?.collection !== 'areas')
+                          return;
+                        lastHistory.current = 0;
+                        change(condenseDevices(document, selection.collection, selection.id));
+                        lastHistory.current = 0;
+                        if (selection.collection === 'areas') setShowAreas(true);
+                        setFitKey((k) => k + 1);
+                        toast.add({
+                          title: 'Devices condensed',
+                          description: 'Equipment and dedicated devices packed near their racks.',
+                          type: 'success',
+                        });
+                      }}
+                    >
+                      <Boxes />
+                      Condense devices
+                    </Button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="sm" className="bg-card shadow-card">
+                          <Eye />
+                          View
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-56">
+                        <DropdownMenuLabel>Show on map</DropdownMenuLabel>
+                        <DropdownMenuCheckboxItem
+                          checked={showRackDeviceLines}
+                          onCheckedChange={setShowRackDeviceLines}
+                        >
+                          Rack-to-device lines
+                        </DropdownMenuCheckboxItem>
+                        <DropdownMenuCheckboxItem
+                          checked={showAreas}
+                          onCheckedChange={setShowAreas}
+                        >
+                          Area boundaries
+                        </DropdownMenuCheckboxItem>
+                        <DropdownMenuCheckboxItem
+                          checked={showLabels}
+                          onCheckedChange={setShowLabels}
+                        >
+                          Cable codes
+                        </DropdownMenuCheckboxItem>
+                        <DropdownMenuCheckboxItem checked={grid} onCheckedChange={setGrid}>
+                          Background grid
+                        </DropdownMenuCheckboxItem>
+                        <DropdownMenuCheckboxItem checked={snap} onCheckedChange={setSnap}>
+                          Snap to grid
+                        </DropdownMenuCheckboxItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onSelect={() => setFitKey((k) => k + 1)}>
+                          <Maximize2 />
+                          Fit network to view
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
                 }
               />

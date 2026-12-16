@@ -348,12 +348,18 @@ export default function Inventory() {
     setSavingStatusId(asset.id);
     try {
       await updateAssetStatus({ id: asset.id, body: { status: nextStatus } }).unwrap();
-      toast.add({ type: 'success', title: 'Status updated',
-        description: `${asset.name}: ${formatStatus(nextStatus)}.` });
+      toast.add({
+        type: 'success',
+        title: 'Status updated',
+        description: `${asset.name}: ${formatStatus(nextStatus)}.`,
+      });
     } catch (error) {
       const message = (error as { data?: { message?: string | string[] } }).data?.message;
-      toast.add({ type: 'error', title: 'Could not update status',
-        description: Array.isArray(message) ? message.join(' ') : message || 'Please try again.' });
+      toast.add({
+        type: 'error',
+        title: 'Could not update status',
+        description: Array.isArray(message) ? message.join(' ') : message || 'Please try again.',
+      });
     } finally {
       statusSaving.current = false;
       setSavingStatusId(null);
@@ -1192,7 +1198,10 @@ export default function Inventory() {
 
                       {/* Status */}
 
-                      <td className="whitespace-nowrap px-4 py-2.5" onClick={(event) => event.stopPropagation()}>
+                      <td
+                        className="whitespace-nowrap px-4 py-2.5"
+                        onClick={(event) => event.stopPropagation()}
+                      >
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <button
@@ -1202,21 +1211,30 @@ export default function Inventory() {
                               className="inline-flex items-center gap-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
                             >
                               <Badge variant={getStatusBadgeVariant(asset.status)}>
-                                {savingStatusId === asset.id ? 'Saving…' : formatStatus(asset.status)}
+                                {savingStatusId === asset.id
+                                  ? 'Saving…'
+                                  : formatStatus(asset.status)}
                               </Badge>
-                              {savingStatusId === asset.id
-                                ? <Loader2 className="h-3 w-3 animate-spin" />
-                                : <Pencil className="h-3 w-3 text-muted-foreground" />}
+                              {savingStatusId === asset.id ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : (
+                                <Pencil className="h-3 w-3 text-muted-foreground" />
+                              )}
                             </button>
                           </DropdownMenuTrigger>
-                          <DropdownMenuContent align="start" onClick={(event) => event.stopPropagation()}>
+                          <DropdownMenuContent
+                            align="start"
+                            onClick={(event) => event.stopPropagation()}
+                          >
                             {STATUS_OPTIONS.map((value) => (
                               <DropdownMenuItem
                                 key={value}
                                 disabled={savingStatusId !== null || value === asset.status}
                                 onSelect={() => void changeAssetStatus(asset, value)}
                               >
-                                <Badge variant={getStatusBadgeVariant(value)}>{formatStatus(value)}</Badge>
+                                <Badge variant={getStatusBadgeVariant(value)}>
+                                  {formatStatus(value)}
+                                </Badge>
                               </DropdownMenuItem>
                             ))}
                           </DropdownMenuContent>

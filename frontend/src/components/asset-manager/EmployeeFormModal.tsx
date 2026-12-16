@@ -196,7 +196,12 @@ const EmployeeFormModal = ({
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {/* EMPLOYEE CODE */}
 
-            <FormField label="Team member code" required htmlFor={`${formId}-code`} error={codeError}>
+            <FormField
+              label="Team member code"
+              required
+              htmlFor={`${formId}-code`}
+              error={codeError}
+            >
               <Input
                 id={`${formId}-code`}
                 aria-invalid={!!codeError}

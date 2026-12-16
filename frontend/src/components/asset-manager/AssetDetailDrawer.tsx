@@ -452,7 +452,10 @@ export function AssetDetailDrawer({
                             )}
 
                             {assignment.system?.employeeId && (
-                              <Field label="System team member" value={assignment.system.employeeId} />
+                              <Field
+                                label="System team member"
+                                value={assignment.system.employeeId}
+                              />
                             )}
                           </div>
 
