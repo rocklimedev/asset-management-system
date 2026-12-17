@@ -363,7 +363,7 @@ export class AssetsService {
 
     if (assignedCount > 0) {
       aggregateStatus = AssetStatus.ASSIGNED;
-    } else if (availableCount > 0) {
+    } else if (availableCount > 0 && asset.status !== AssetStatus.IDLE) {
       aggregateStatus = AssetStatus.AVAILABLE;
     }
 
@@ -757,6 +757,10 @@ export class AssetsService {
   }
 
   async create(dto: CreateAssetDto, actor: AuthUser) {
+    if (dto.status === AssetStatus.IDLE &&
+        (dto.assignEmployeeId || dto.initialUnits?.some(unit => unit.status === AssetUnitStatus.ASSIGNED))) {
+      throw new BadRequestException('An assigned asset cannot be idle.');
+    }
     // ASSET TAG
 
     if (dto.assetTag) {
@@ -1145,6 +1149,7 @@ export class AssetsService {
 
     return this.sequelize.transaction(async (t: Transaction) => {
       const updateData: Partial<Asset> = {};
+      let previousStatus = existing.status;
 
       if (dto.name !== undefined) updateData.name = dto.name;
 
@@ -1191,6 +1196,7 @@ export class AssetsService {
         // Serialize inventory status changes with assignment operations on this asset.
         const lockedAsset = await this.assetModel.findByPk(id, { transaction: t, lock: t.LOCK.UPDATE });
         if (!lockedAsset) throw new NotFoundException('Asset not found.');
+        previousStatus = lockedAsset.status;
         const units = await this.assetUnitModel.findAll({
           where: { assetId: id }, transaction: t, lock: t.LOCK.UPDATE,
         });
@@ -1214,7 +1220,10 @@ export class AssetsService {
 
         // Maintenance and stock availability read physical units, not the catalogue status.
         // An inventory-row status change applies to all units of that inventory item.
-        if (dto.status !== AssetStatus.ASSIGNED && dto.status !== lockedAsset.status) {
+        // Idle describes usage only. Preserve maintenance and disposal states on units.
+        const usageOnly = dto.status === AssetStatus.IDLE ||
+          (lockedAsset.status === AssetStatus.IDLE && dto.status === AssetStatus.AVAILABLE);
+        if (!usageOnly && dto.status !== AssetStatus.ASSIGNED && dto.status !== lockedAsset.status) {
           for (const unit of units) {
             if (unit.status === String(dto.status)) continue;
             const previousStatus = unit.status;
@@ -1250,7 +1259,7 @@ export class AssetsService {
 
       // STATUS HISTORY
 
-      if (dto.status && dto.status !== existing.status) {
+      if (dto.status && dto.status !== previousStatus) {
         await this.assetHistoryModel.create(
           {
             assetId: id,
@@ -1259,7 +1268,7 @@ export class AssetsService {
 
             performedBy: actor.name,
 
-            fromValue: existing.status,
+            fromValue: previousStatus,
 
             toValue: dto.status,
           } as AssetHistory,

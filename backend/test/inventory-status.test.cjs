@@ -67,3 +67,38 @@ test('saving the current aggregate status preserves mixed physical unit statuses
   assert.deepEqual(units.map(unit => unit.status), ['AVAILABLE', 'REPAIR']);
   assert.equal(writes.length, 0);
 });
+
+test('idle is manual and preserves physical unit availability and maintenance history', async () => {
+  const { service, asset, writes, history } = fixture({ unitStatuses: ['AVAILABLE', 'REPAIR'] });
+  await service.update('asset', { status: 'IDLE' }, actor);
+  assert.equal(asset.status, 'IDLE');
+  assert.ok(history.some(event => event.action === 'STATUS_CHANGED' && event.toValue === 'IDLE'));
+  await service.update('asset', { status: 'AVAILABLE' }, actor);
+  assert.deepEqual(history.map(event => [event.fromValue, event.toValue]),
+    [['AVAILABLE', 'IDLE'], ['IDLE', 'AVAILABLE']]);
+  assert.equal(writes.length, 0);
+});
+
+test('idle is blocked by an active assignment or any assigned unit', async () => {
+  for (const options of [{ active: 1 }, { unitStatuses: ['AVAILABLE', 'ASSIGNED'] }]) {
+    const { service, writes } = fixture(options);
+    await assert.rejects(service.update('asset', { status: 'IDLE' }, actor), /Return the current assignment/);
+    assert.equal(writes.length, 0);
+  }
+});
+
+test('refresh keeps idle until the first assignment and returns to stock after return', async () => {
+  const { service, asset } = fixture({ status: 'IDLE' });
+  asset.update = async data => Object.assign(asset, data);
+  let assigned = 0;
+  service.assetUnitModel.count = async ({ where }) => where.status === 'ASSIGNED' ? assigned : 1;
+  const tx = { LOCK: { UPDATE: 'UPDATE' } };
+  await service.refreshAssetAssignmentState(asset.id, tx);
+  assert.equal(asset.status, 'IDLE');
+  assigned = 1;
+  await service.refreshAssetAssignmentState(asset.id, tx);
+  assert.equal(asset.status, 'ASSIGNED');
+  assigned = 0;
+  await service.refreshAssetAssignmentState(asset.id, tx);
+  assert.equal(asset.status, 'AVAILABLE');
+});

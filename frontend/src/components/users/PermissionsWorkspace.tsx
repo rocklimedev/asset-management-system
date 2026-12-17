@@ -1,18 +1,20 @@
 import { useState } from 'react';
-import { ShieldCheck, Plus, Search, Lock } from 'lucide-react';
+import { ShieldCheck, Plus, Lock, Pencil, Trash2 } from 'lucide-react';
 import {
   useCreateRoleMutation,
+  useUpdateRoleMutation,
+  useDeleteRoleMutation,
   useGetPermissionsQuery,
   useGetRolesQuery,
   useSetRolePermissionsMutation,
   type Role,
   type Permission,
 } from '../../services/api/role.api';
+import { useConfirm } from '../ui/confirm-dialog';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
-import { Fragment } from 'react';
+import { ModuleAccess } from './ModuleAccess';
 import { useGetRoleAccessQuery } from '../../services/api/role.api';
-import { toggleGrant } from './permissions-matrix';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../ui/dialog';
 
 function message(error: unknown) {
@@ -35,13 +37,8 @@ function RoleEditor({
   const [selected, setSelected] = useState<string[]>((role?.permissions || []).map((p) => p.id));
   const [error, setError] = useState('');
   const [create, { isLoading: creating }] = useCreateRoleMutation();
-  const [save, { isLoading: saving }] = useSetRolePermissionsMutation();
+  const [update, { isLoading: saving }] = useUpdateRoleMutation();
   const busy = creating || saving;
-  const privileged = ['admin', 'developer'].includes(role?.name?.trim().toLowerCase() || '');
-  const groups = [...new Set(permissions.map((p) => (p.key || '').split(/[.:]/)[0]))];
-  function toggle(permission: Permission, checked: boolean) {
-    setSelected(toggleGrant(selected, permission, checked, permissions));
-  }
   return (
     <Dialog
       open
@@ -60,9 +57,11 @@ function RoleEditor({
         }}
       >
         <DialogHeader>
-          <DialogTitle>{role ? `Permissions for ${role.name}` : 'Create role'}</DialogTitle>
+          <DialogTitle>{role ? `Edit role ${role.name}` : 'Create role'}</DialogTitle>
           <DialogDescription>
-            Choose the access granted to every user assigned this role.
+            {role
+              ? 'Update the role name and description without changing access.'
+              : 'Choose the access granted to every user assigned this role.'}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -71,7 +70,12 @@ function RoleEditor({
             e.preventDefault();
             setError('');
             try {
-              if (role) await save({ id: role.id, permissionIds: selected }).unwrap();
+              if (role)
+                await update({
+                  id: role.id,
+                  name: name.trim(),
+                  description: description.trim(),
+                }).unwrap();
               else
                 await create({
                   name: name.trim(),
@@ -84,101 +88,70 @@ function RoleEditor({
             }
           }}
         >
+          <label className="block space-y-1 text-sm font-medium">
+            Role name
+            <Input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+              maxLength={100}
+              pattern="[a-z][a-z0-9_]*"
+              placeholder="e.g. helpdesk_operator"
+              disabled={busy}
+            />
+            <span className="text-xs font-normal text-muted-foreground">
+              Lowercase letters, numbers and underscores; start with a letter.
+            </span>
+          </label>
+          <label className="block space-y-1 text-sm font-medium">
+            Description
+            <Input
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              maxLength={255}
+              disabled={busy}
+              placeholder="What is this role responsible for?"
+            />
+          </label>
           {!role && (
             <>
-              <label className="block space-y-1 text-sm font-medium">
-                Role name
-                <Input
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  required
-                  maxLength={100}
-                  pattern="[a-z][a-z0-9_]*"
-                  placeholder="e.g. helpdesk_operator"
-                  disabled={busy}
-                />
-                <span className="text-xs font-normal text-muted-foreground">
-                  Lowercase letters, numbers and underscores; start with a letter.
-                </span>
-              </label>
-              <label className="block space-y-1 text-sm font-medium">
-                Description
-                <Input
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  maxLength={255}
-                  disabled={busy}
-                  placeholder="What is this role responsible for?"
-                />
-              </label>
+              <div className="rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">
+                Credential access covers all employees. User and role administration can grant
+                access to sensitive data. Only enable these for trusted people.
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm font-medium">
+                  {selected.length} of {permissions.length} selected
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => setSelected(permissions.map((p) => p.id))}
+                  >
+                    Select all
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => setSelected([])}
+                  >
+                    Clear
+                  </Button>
+                </div>
+              </div>
+              <ModuleAccess
+                permissions={permissions}
+                selected={selected}
+                onChange={setSelected}
+                disabled={busy}
+              />
             </>
           )}
-          <div className="rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">
-            Credential access covers all employees. User and role administration can grant access to
-            sensitive data. Only enable these for trusted people.
-          </div>
-          {privileged && (
-            <p className="text-sm text-muted-foreground">
-              Admin and developer must keep all registered permissions. Use “Select all” to add any
-              missing grants.
-            </p>
-          )}
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm font-medium">
-              {selected.length} of {permissions.length} selected
-            </p>
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={busy}
-                onClick={() => setSelected(permissions.map((p) => p.id))}
-              >
-                Select all
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={busy || privileged}
-                onClick={() => setSelected([])}
-              >
-                Clear
-              </Button>
-            </div>
-          </div>
-          <fieldset disabled={busy} className="space-y-4">
-            {groups.map((group) => (
-              <div key={group} className="rounded-lg border">
-                <h3 className="border-b bg-muted/40 px-3 py-2 text-sm font-semibold capitalize">
-                  {group}
-                </h3>
-                {permissions
-                  .filter((p) => (p.key || '').split(/[.:]/)[0] === group)
-                  .map((permission) => (
-                    <label
-                      key={permission.id}
-                      className="flex cursor-pointer items-start gap-3 border-b p-3 last:border-0"
-                    >
-                      <input
-                        type="checkbox"
-                        className="mt-1 h-4 w-4 accent-primary"
-                        checked={selected.includes(permission.id)}
-                        disabled={privileged && selected.includes(permission.id)}
-                        onChange={(e) => toggle(permission, e.target.checked)}
-                      />
-                      <span>
-                        <span className="block text-sm font-medium">{permission.key}</span>
-                        <span className="text-xs text-muted-foreground">
-                          {permission.description}
-                        </span>
-                      </span>
-                    </label>
-                  ))}
-              </div>
-            ))}
-          </fieldset>
           {error && (
             <p role="alert" className="text-sm text-destructive">
               {error}
@@ -188,8 +161,8 @@ function RoleEditor({
             <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={busy || permissions.length === 0}>
-              {busy ? 'Saving…' : role ? 'Save permissions' : 'Create role'}
+            <Button type="submit" disabled={busy || (!role && permissions.length === 0)}>
+              {busy ? 'Saving…' : role ? 'Save role' : 'Create role'}
             </Button>
           </div>
         </form>
@@ -217,15 +190,11 @@ export default function PermissionsWorkspace({ canManage }: { canManage: boolean
   const permissions = canManage
     ? registered
     : [...new Map(roles.flatMap((role) => role.permissions || []).map((p) => [p.id, p])).values()];
-  const visible = permissions
-    .filter((p) =>
-      [p.key, p.name, p.description].join(' ').toLowerCase().includes(search.toLowerCase()),
-    )
-    .sort((a, b) => (a.key || a.id).localeCompare(b.key || b.id));
-  const groups = [...new Set(visible.map((p) => (p.key || 'other').split(/[.:]/)[0]))];
-  const columns = roles.filter((role) =>
+  const [activeId, setActiveId] = useState<string>();
+  const filteredRoles = roles.filter((role) =>
     [role.name, role.description].join(' ').toLowerCase().includes(roleSearch.toLowerCase()),
   );
+  const active = filteredRoles.find((role) => role.id === activeId) ?? filteredRoles[0];
   const idsFor = (role: Role) => drafts[role.id] || (role.permissions || []).map((p) => p.id);
   const changed = (role: Role) => {
     const saved = new Set((role.permissions || []).map((p) => p.id));
@@ -236,7 +205,38 @@ export default function PermissionsWorkspace({ canManage }: { canManage: boolean
     ['admin', 'developer'].includes(role.name?.trim().toLowerCase() || '');
   const loading = rolesQuery.isLoading || (canManage && permissionsQuery.isLoading);
   const failed = rolesQuery.isError || (canManage && permissionsQuery.isError);
-  const busy = saving.isLoading || !!savingRole;
+  const [editing, setEditing] = useState<Role | null>(null);
+  const [deleteRole, deleting] = useDeleteRoleMutation();
+  const confirm = useConfirm();
+  const busy = saving.isLoading || !!savingRole || deleting.isLoading;
+
+  async function removeRole(role: Role) {
+    const confirmed = await confirm({
+      title: 'Delete ' + role.name + '?',
+      description:
+        'This permanently deletes the role and its permission grants. Reassign any users first.',
+      confirmLabel: 'Delete role',
+      tone: 'danger',
+    });
+    if (!confirmed) return;
+    setNotice('');
+    setError('');
+    try {
+      await deleteRole(role.id).unwrap();
+      setDrafts((previous) => {
+        const next = { ...previous };
+        delete next[role.id];
+        return next;
+      });
+      setActiveId(undefined);
+      setRoleSearch('');
+      setSearch('');
+      setNotice('Deleted ' + role.name + '.');
+    } catch (err) {
+      setError(message(err));
+    }
+  }
+
   async function saveRole(role: Role) {
     setSavingRole(role.id);
     setError('');
@@ -261,58 +261,13 @@ export default function PermissionsWorkspace({ canManage }: { canManage: boolean
     }
   }
   return (
-    <div className="space-y-5 p-5" aria-busy={busy}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="flex items-center gap-2 font-semibold">
-            <ShieldCheck className="h-5 w-5 text-primary" />
-            Role permissions matrix
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Compare access across roles. Change permissions in a column, then save that role.
-          </p>
-        </div>
-        {canManage && (
-          <Button
-            disabled={loading || failed || busy || !permissions.length}
-            onClick={() => setCreating(true)}
-          >
-            <Plus aria-hidden="true" />
-            Create role
-          </Button>
-        )}
-      </div>
+    <div className="space-y-5" aria-busy={busy}>
       {!canManage && (
         <p className="rounded-lg border p-3 text-sm text-muted-foreground">
           Read-only view. The roles.manage permission is required to change access. Only permissions
           granted to existing roles are shown.
         </p>
       )}
-      <p className="text-xs text-muted-foreground">
-        Permissions apply to routes that enforce them. Asset image access uses assets:write; other
-        asset and employee actions are not yet covered by these switches.
-      </p>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="relative">
-          <Search
-            aria-hidden="true"
-            className="absolute left-3 top-3 h-4 w-4 text-muted-foreground"
-          />
-          <Input
-            className="pl-9"
-            aria-label="Search permissions"
-            placeholder="Search permissions or descriptions…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
-        <Input
-          aria-label="Filter roles"
-          placeholder="Filter role columns…"
-          value={roleSearch}
-          onChange={(e) => setRoleSearch(e.target.value)}
-        />
-      </div>
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}
@@ -340,163 +295,169 @@ export default function PermissionsWorkspace({ canManage }: { canManage: boolean
             Retry
           </Button>
         </div>
-      ) : !roles.length ? (
-        <p className="text-sm text-muted-foreground">
-          No roles yet. Create a role to configure access.
-        </p>
-      ) : !permissions.length ? (
-        <p className="text-sm text-muted-foreground">No permissions are available.</p>
-      ) : !columns.length || !visible.length ? (
-        <p className="text-sm text-muted-foreground">No roles or permissions match your filters.</p>
       ) : (
-        <div
-          role="region"
-          aria-label="Role permissions matrix"
-          tabIndex={0}
-          className="max-h-[65vh] overflow-auto rounded-lg border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <table className="w-full border-separate border-spacing-0 text-sm">
-            <caption className="sr-only">
-              Permissions grouped by module, with a column for each role. Checked means access is
-              granted. Save each edited role to apply changes.
-            </caption>
-            <thead className="sticky top-0 z-20 bg-card">
-              <tr>
-                <th
-                  scope="col"
-                  className="sticky left-0 z-30 min-w-64 border-b bg-card p-4 text-left"
-                >
-                  Permission
-                  <span className="mt-1 block text-xs font-normal text-muted-foreground">
-                    {visible.length} shown · {columns.length} roles
-                  </span>
-                </th>
-                {columns.map((role) => (
-                  <th
-                    scope="col"
-                    key={role.id}
-                    className="min-w-44 border-b border-l bg-card p-4 text-center align-top"
+        <div className="grid items-start gap-5 lg:grid-cols-[17rem_minmax(0,1fr)]">
+          <aside className="rounded-xl border bg-card">
+            <div className="space-y-3 border-b p-4">
+              <div className="flex items-center justify-between">
+                <h2 className="font-semibold">Roles ({roles.length})</h2>
+                {canManage && (
+                  <Button
+                    size="sm"
+                    disabled={busy || !permissions.length}
+                    onClick={() => setCreating(true)}
                   >
-                    <p className="font-semibold">{role.name}</p>
-                    <p className="mt-1 max-w-56 whitespace-normal text-xs font-normal text-muted-foreground">
-                      {role.description || 'No description'}
-                    </p>
-                    <p className="my-2 text-xs font-normal text-muted-foreground">
-                      {idsFor(role).length} permissions{changed(role) ? ' · Unsaved' : ''}
-                    </p>
-                    {protectedRole(role) && (
-                      <span className="mb-2 inline-flex items-center gap-1 text-xs font-normal text-muted-foreground">
-                        <Lock className="h-3 w-3" aria-hidden="true" />
-                        Full access required
-                      </span>
-                    )}
-                    {canManage && (
-                      <div className="flex justify-center gap-2">
-                        <Button
-                          size="sm"
-                          disabled={busy || !changed(role)}
-                          onClick={() => void saveRole(role)}
-                        >
-                          {busy && saving.originalArgs?.id === role.id ? 'Saving…' : 'Save'}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={busy || !drafts[role.id]}
-                          onClick={() =>
-                            setDrafts((previous) => {
-                              const next = { ...previous };
-                              delete next[role.id];
-                              return next;
-                            })
-                          }
-                        >
-                          Reset
-                        </Button>
-                      </div>
-                    )}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {groups.map((group) => (
-                <Fragment key={group}>
-                  <tr>
-                    <th
-                      scope="rowgroup"
-                      colSpan={columns.length + 1}
-                      className="border-b bg-muted p-3 text-left font-semibold capitalize"
-                    >
-                      <span className="sticky left-3">{group}</span>
-                    </th>
-                  </tr>
-                  {visible
-                    .filter((p) => (p.key || 'other').split(/[.:]/)[0] === group)
-                    .map((permission) => (
-                      <tr key={permission.id} className="group">
-                        <th
-                          scope="row"
-                          className="sticky left-0 z-10 min-w-64 max-w-sm border-b bg-card p-3 text-left font-normal group-hover:bg-muted"
-                        >
-                          <span className="block font-medium">
-                            {permission.key || permission.name || permission.id}
-                          </span>
-                          <span className="block text-xs text-muted-foreground">
-                            {permission.description}
-                          </span>
-                        </th>
-                        {columns.map((role) => {
-                          const checked = idsFor(role).includes(permission.id);
-                          const selfManage =
-                            role.id === access.data?.roleId && permission.key === 'roles.manage';
-                          const locked =
-                            !canManage || busy || (checked && (protectedRole(role) || selfManage));
-                          return (
-                            <td
-                              key={role.id}
-                              className="border-b border-l p-3 text-center group-hover:bg-muted/40"
-                            >
-                              <input
-                                type="checkbox"
-                                className="h-4 w-4 cursor-pointer accent-primary disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                aria-label={
-                                  (permission.key || permission.name || permission.id) +
-                                  ' for ' +
-                                  role.name
-                                }
-                                title={
-                                  selfManage
-                                    ? 'You must retain your own role management access'
-                                    : protectedRole(role)
-                                      ? 'Admin and developer must retain all permissions'
-                                      : undefined
-                                }
-                                disabled={locked}
-                                checked={checked}
-                                onChange={(e) => {
-                                  setNotice('');
-                                  setDrafts((previous) => ({
-                                    ...previous,
-                                    [role.id]: toggleGrant(
-                                      idsFor(role),
-                                      permission,
-                                      e.target.checked,
-                                      permissions,
-                                    ),
-                                  }));
-                                }}
-                              />
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    ))}
-                </Fragment>
+                    <Plus className="h-4 w-4" /> New role
+                  </Button>
+                )}
+              </div>
+              <Input
+                aria-label="Search roles"
+                placeholder="Search roles…"
+                value={roleSearch}
+                onChange={(e) => setRoleSearch(e.target.value)}
+              />
+            </div>
+            <div className="max-h-60 space-y-1 overflow-y-auto p-2 lg:max-h-[62vh]">
+              {!filteredRoles.length && <p className="p-3 text-sm">No roles found.</p>}
+              {filteredRoles.map((role) => (
+                <button
+                  key={role.id}
+                  aria-pressed={active?.id === role.id}
+                  className="flex w-full items-center gap-3 rounded-lg border-l-2 border-transparent p-3 text-left hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary-muted"
+                  onClick={() => {
+                    setActiveId(role.id);
+                    setSearch('');
+                    setNotice('');
+                    setError('');
+                  }}
+                >
+                  <ShieldCheck className="h-4 w-4 shrink-0 text-primary" />
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-semibold">
+                      {role.name}
+                      {changed(role) && ' · Unsaved'}
+                    </span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {role.description || 'Custom role'}
+                    </span>
+                  </span>
+                </button>
               ))}
-            </tbody>
-          </table>
+            </div>
+          </aside>
+          {active && (
+            <section key={active.id} className="min-w-0 space-y-4">
+              <div className="divide-y rounded-xl border bg-card">
+                <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-1">
+                      <h2 className="mr-2 font-semibold">{active.name}</h2>
+                      {canManage && (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label="Edit role"
+                            title="Edit role"
+                            disabled={busy || protectedRole(active)}
+                            onClick={() => setEditing(active)}
+                          >
+                            <Pencil className="h-4 w-4" /> Edit
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="text-destructive"
+                            aria-label="Delete role"
+                            title="Delete role"
+                            disabled={
+                              busy ||
+                              protectedRole(active) ||
+                              !access.data ||
+                              active.id === access.data.roleId
+                            }
+                            onClick={() => void removeRole(active)}
+                          >
+                            <Trash2 className="h-4 w-4" /> Delete
+                          </Button>
+                        </>
+                      )}
+                    </div>
+
+                    {protectedRole(active) && (
+                      <p className="flex items-center gap-1 text-xs">
+                        <Lock className="h-3 w-3" />
+                        Full access required
+                      </p>
+                    )}
+                  </div>
+                  {canManage && (
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        disabled={busy || !drafts[active.id]}
+                        onClick={() => {
+                          setDrafts((previous) => {
+                            const next = { ...previous };
+                            delete next[active.id];
+                            return next;
+                          });
+                          setError('');
+                        }}
+                      >
+                        Reset
+                      </Button>
+                      <Button
+                        disabled={busy || !changed(active)}
+                        onClick={() => void saveRole(active)}
+                      >
+                        {savingRole === active.id ? 'Saving…' : 'Save changes'}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Expand a module to inspect individual permissions. Unavailable levels are disabled.
+                No access clears all grants for that module. Only routes that check permissions are
+                affected.
+              </p>
+              <Input
+                aria-label="Search permissions"
+                placeholder="Search modules or permissions…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              <ModuleAccess
+                permissions={permissions}
+                selected={idsFor(active)}
+                search={search}
+                disabled={!canManage || busy || !access.data}
+                locked={
+                  protectedRole(active)
+                    ? idsFor(active)
+                    : permissions
+                        .filter(
+                          (p) =>
+                            active.id === access.data?.roleId &&
+                            p.key === 'roles.manage' &&
+                            idsFor(active).includes(p.id),
+                        )
+                        .map((p) => p.id)
+                }
+                onChange={(ids) => {
+                  setNotice('');
+                  setError('');
+                  setDrafts((previous) => ({ ...previous, [active.id]: ids }));
+                }}
+              />
+            </section>
+          )}
         </div>
+      )}
+      {editing && canManage && (
+        <RoleEditor role={editing} permissions={permissions} onClose={() => setEditing(null)} />
       )}
       {creating && canManage && (
         <RoleEditor role={null} permissions={permissions} onClose={() => setCreating(false)} />

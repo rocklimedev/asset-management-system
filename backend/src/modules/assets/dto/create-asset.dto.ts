@@ -15,6 +15,7 @@ import { Type } from 'class-transformer';
 import { CellularIdentityDto } from './cellular-identity.dto';
 
 import { AssetCondition, AssetStatus } from '../models/asset.model';
+import { AssetUnitStatus } from '../models/asset-unit.model';
 
 import { AssetKind } from '../models/asset-category.model';
 import { AssetTrackingMode } from '../models/asset.model';
@@ -71,8 +72,8 @@ export class CreateAssetUnitInputDto {
   // ----------------------------------------------------------
 
   @IsOptional()
-  @IsEnum(AssetStatus)
-  status?: AssetStatus;
+  @IsEnum(AssetUnitStatus)
+  status?: AssetUnitStatus;
 
   // ----------------------------------------------------------
   // UNIT CONDITION

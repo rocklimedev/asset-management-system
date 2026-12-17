@@ -28,6 +28,7 @@ import { AssetUnit } from './asset-unit.model';
 
 export enum AssetStatus {
   AVAILABLE = 'AVAILABLE',
+  IDLE = 'IDLE',
   ASSIGNED = 'ASSIGNED',
   REPAIR = 'REPAIR',
   LOST = 'LOST',

@@ -1,5 +1,6 @@
 import { TablePagination } from '../list/TablePagination';
-import { AddSearchAsset } from '../quick/AddSearchAsset';
+import { CreateAssetModal } from './CreateAssetModal';
+import type { ComponentProps } from 'react';
 import { useEffect, useState } from 'react';
 import { Package, Search } from 'lucide-react';
 
@@ -58,21 +59,23 @@ function getErrorMessage(error: unknown, fallback: string): string {
 // ============================================================
 
 export function AssetPool({ open, employee, system, onClose }: AssetPoolProps) {
+  const [creation, setCreation] = useState<ComponentProps<typeof CreateAssetModal>['pool']>();
   const [categoryId, setCategoryId] = useState('');
   const { data: categories = [] } = useGetAssetCategoriesQuery({ isActive: true }, { skip: !open });
   useEffect(() => {
+    setCreation(undefined);
     if (open) {
       setCategoryId(system?.categoryId ?? '');
       setKind(system?.categoryId ? 'HARDWARE' : '');
       setPage(1);
       setPicked(null);
     }
-  }, [open, system?.id, system?.categoryId]);
+  }, [open, system?.id, system?.categoryId, employee?.id]);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [kind, setKind] = useState<'' | 'HARDWARE' | 'SOFTWARE'>('');
   // The item chosen in step 1, waiting for confirmation in step 2.
-  const [picked, setPicked] = useState<AssetPoolItem | null>(null);
+  const [picked, setPicked] = useState<Pick<AssetPoolItem, 'id' | 'name'> | null>(null);
 
   // Start every opening fresh, so a stale choice never gets confirmed.
   useEffect(() => {
@@ -87,7 +90,7 @@ export function AssetPool({ open, employee, system, onClose }: AssetPoolProps) {
     refetch,
   } = useGetAssetPoolQuery(
     {
-      search: search || undefined,
+      search: search.trim() || undefined,
       categoryId: categoryId || undefined,
       kind: kind || undefined,
       pageSize: 20,
@@ -121,7 +124,7 @@ export function AssetPool({ open, employee, system, onClose }: AssetPoolProps) {
   // ASSIGN
   // ============================================================
 
-  async function handleAssign(asset: AssetPoolItem) {
+  async function handleAssign(asset: Pick<AssetPoolItem, 'id' | 'name'>, created = false) {
     if (!employee && !system) return;
 
     try {
@@ -131,16 +134,25 @@ export function AssetPool({ open, employee, system, onClose }: AssetPoolProps) {
       }).unwrap();
 
       toast.add({
-        title: 'Equipment given',
+        title: created ? 'Asset created and assigned' : 'Equipment given',
         description: `${asset.name} is now with ${recipient}.`,
         type: 'success',
       });
 
+      setCreation(undefined);
       onClose();
     } catch (error) {
+      if (created) {
+        setCreation(undefined);
+        setPage(1);
+        setSearch(asset.name);
+        setKind('');
+        setCategoryId('');
+        setPicked(asset);
+      }
       toast.add({
-        title: "Couldn't give this item",
-        description: getErrorMessage(error, 'Nothing was changed. Please try again.'),
+        title: created ? 'Saved in Inventory, but assignment failed' : "Couldn't give this item",
+        description: getErrorMessage(error, created ? 'Retry assignment below.' : 'Nothing was changed. Please try again.'),
         type: 'error',
       });
     }
@@ -149,6 +161,10 @@ export function AssetPool({ open, employee, system, onClose }: AssetPoolProps) {
   // ============================================================
   // RENDER
   // ============================================================
+
+  if (open && creation) {
+    return <CreateAssetModal open pool={creation} onClose={() => setCreation(undefined)} />;
+  }
 
   return (
     <Dialog
@@ -299,19 +315,28 @@ export function AssetPool({ open, employee, system, onClose }: AssetPoolProps) {
                 !isFetching &&
                 !checkingCatalogue &&
                 !catalogueError &&
-                catalogue?.total === 0 && (
-                  <AddSearchAsset
-                    name={search}
-                    kind={kind || selectedCategory?.type || 'HARDWARE'}
-                    categoryId={categoryId || undefined}
-                    categoryName={selectedCategory?.name}
-                    organisationId={system?.organisationId || employee?.organisationId || undefined}
-                    locationId={employee?.locationId || undefined}
-                    onAdded={() => {
-                      setPage(1);
-                      setPicked(null);
-                    }}
-                  />
+                catalogue?.total === 0 && search.trim() && (system || employee) && !picked && (
+                  <div className="mt-3 space-y-3 text-center">
+                    <p className="break-words text-sm">
+                      Add “{search.trim()}” to Inventory and assign one unit to <strong>{recipient}</strong>?
+                    </p>
+                    <div className="flex justify-center gap-2">
+                      <Button type="button" variant="outline" onClick={() => setSearch('')}>
+                        No, clear search
+                      </Button>
+                      <Button type="button" onClick={() => setCreation({
+                        name: search.trim(),
+                        kind: kind || selectedCategory?.type || 'HARDWARE',
+                        categoryId,
+                        organisationId: system?.organisationId || employee?.organisationId || undefined,
+                        locationId: employee?.locationId || undefined,
+                        recipient,
+                        onCreated: asset => handleAssign(asset, true),
+                      })}>
+                        Yes, enter details
+                      </Button>
+                    </div>
+                  </div>
                 )}
             </div>
           ) : (

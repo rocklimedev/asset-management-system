@@ -74,3 +74,35 @@ test('new role creation saves selected grants and audit in one transaction', asy
   assert.ok(calls.every(call => call[1].transaction === transaction));
   assert.equal(calls[1][2][0].roleId, role.id);
 });
+
+test('role details and deletion require management and protect built-in roles', async () => {
+  for (const action of ['update', 'remove'])
+    assert.deepEqual(Reflect.getMetadata(PERMISSIONS_KEY, RolesController.prototype[action]), ['roles.manage']);
+  for (const name of ['admin', 'developer']) {
+    const { controller, user } = setup(name);
+    await assert.rejects(controller.update('target', { name: 'other', description: '' }, user), /Built-in/);
+    await assert.rejects(controller.remove('target', user), /Built-in/);
+  }
+});
+
+test('cannot delete own or assigned roles or rename to a reserved name', async () => {
+  const { controller, user, calls } = setup();
+  await assert.rejects(controller.update('target', { name: 'admin', description: '' }, user), /reserved/);
+  await assert.rejects(controller.remove(user.roleId, user), /own role/);
+  controller.roleModel.findByPk = async () => ({ name: 'staff', $count: async () => 1 });
+  await assert.rejects(controller.remove('target', user), /Reassign/);
+  assert.equal(calls.length, 0);
+});
+
+test('editing leaves grants intact and deleting an unused role removes grants and logs both actions', async () => {
+  const { controller, user, calls } = setup();
+  const role = { name: 'staff', $count: async () => 0, update: async data => Object.assign(role, data),
+    destroy: async () => calls.push(['delete']) };
+  controller.roleModel.findByPk = async () => role;
+  await controller.update('target', { name: 'support', description: ' IT ' }, user);
+  assert.equal(role.description, 'IT');
+  assert.equal(calls[0][2].action, 'ROLE_UPDATED');
+  await controller.remove('target', user);
+  assert.deepEqual(calls.map(call => call[0]), ['audit', 'destroy', 'delete', 'audit']);
+  assert.equal(calls[3][2].action, 'ROLE_DELETED');
+});
