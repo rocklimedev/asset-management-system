@@ -1365,6 +1365,8 @@ export class AssetUnitsService {
 
     if (assigned > 0) {
       parentStatus = assigned === units.length ? AssetStatus.ASSIGNED : AssetStatus.AVAILABLE;
+    } else if (asset.status === AssetStatus.IDLE) {
+      parentStatus = AssetStatus.IDLE;
     } else if (available > 0) {
       parentStatus = AssetStatus.AVAILABLE;
     } else if (repair > 0) {

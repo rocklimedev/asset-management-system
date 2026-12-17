@@ -81,6 +81,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 
 const STATUS_OPTIONS = [
   'AVAILABLE',
+  'IDLE',
   'ASSIGNED',
   'REPAIR',
   'LOST',
@@ -150,6 +151,7 @@ function formatStatus(status: string) {
 const STATUS_CHIPS: { value: string; label: string }[] = [
   { value: '', label: 'All' },
   { value: 'AVAILABLE', label: 'In stock' },
+  { value: 'IDLE', label: 'Idle' },
   { value: 'ASSIGNED', label: 'With someone' },
   { value: 'REPAIR', label: 'In repair' },
 ];
@@ -1112,6 +1114,9 @@ export default function Inventory() {
               <tbody className="divide-y divide-border">
                 {items.map((asset) => {
                   const assignee = asset.assignments?.[0]?.employee;
+                  const hasAssignment = (asset.quantityAssigned ?? 0) > 0 ||
+                    asset.assignments?.some(assignment => assignment.status === 'ACTIVE') ||
+                    asset.units?.some(unit => unit.status === 'ASSIGNED');
 
                   const quantity = asset.quantity ?? 1;
 
@@ -1229,7 +1234,8 @@ export default function Inventory() {
                             {STATUS_OPTIONS.map((value) => (
                               <DropdownMenuItem
                                 key={value}
-                                disabled={savingStatusId !== null || value === asset.status}
+                                disabled={savingStatusId !== null || value === asset.status ||
+                                  (value === 'IDLE' && hasAssignment)}
                                 onSelect={() => void changeAssetStatus(asset, value)}
                               >
                                 <Badge variant={getStatusBadgeVariant(value)}>

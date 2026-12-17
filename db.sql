@@ -60,6 +60,7 @@ INSERT INTO `asset_categories` (`id`, `name`, `description`, `type`, `organisati
 	('541446ba-d940-440d-bcbd-2024fd84cd98', 'Monitor', NULL, 'HARDWARE', NULL, 1, '2026-09-04 11:11:45', '2026-09-04 11:20:38'),
 	('5d22ac53-bc95-4c02-9065-6ae1e214d074', 'Ipad', NULL, 'HARDWARE', NULL, 1, '2026-10-05 11:36:13', '2026-10-05 11:36:13'),
 	('6794959b-1c91-48f9-8263-4d70b75a57b6', 'Mouse', NULL, 'HARDWARE', NULL, 1, '2026-09-04 11:11:45', '2026-09-04 11:20:38'),
+	('6bb2bb37-00ee-4b0b-8055-9a8136bda1ee', 'Monitor Stand', NULL, 'HARDWARE', NULL, 1, '2026-12-16 10:58:33', '2026-12-16 10:58:33'),
 	('76d8dec2-34c2-4ab8-88bb-cc9eba7c3fb8', 'Laptop', NULL, 'HARDWARE', NULL, 1, '2026-09-04 11:11:45', '2026-09-04 11:20:38'),
 	('8fb08e68-d43d-4e2d-b2ed-62ab87456f12', 'Tablet', NULL, 'HARDWARE', NULL, 1, '2026-09-04 11:11:45', '2026-09-04 11:20:38'),
 	('948867de-c0d9-4154-8532-3ebb98f4fb7a', 'Speaker', NULL, 'HARDWARE', NULL, 1, '2026-09-04 11:11:45', '2026-09-04 11:20:38'),
@@ -243,23 +244,6 @@ CREATE TABLE IF NOT EXISTS `employees` (
   CONSTRAINT `fk_employees_organisation` FOREIGN KEY (`organisation_id`) REFERENCES `organisations` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO `employees` (`id`, `employeeCode`, `name`, `email`, `phone`, `avatarUrl`, `organisation_id`, `department_id`, `designation`, `manager_id`, `location_id`, `status`, `joiningDate`, `createdAt`, `updatedAt`, `deletedAt`) VALUES
-	('13cd1ba3-a069-4f6c-9bfe-abd68bb92e47', 'SPS-001', 'Mamta Rawat', 'sps-001@placeholder.local', NULL, NULL, '81bb96cf-c3cb-4fa8-a888-9dd7dcd9c5c7', NULL, NULL, NULL, NULL, 'ACTIVE', NULL, '2026-09-04 11:07:04', '2026-09-25 11:40:23', NULL),
-	('1c19fb97-8290-495d-8ec2-00dd31b2f30b', 'RIP-003', 'NEW JOINING', 'rip-003@placeholder.local', NULL, NULL, '5106be7e-2447-4d0c-901f-eb70952398c0', NULL, NULL, NULL, NULL, 'ACTIVE', NULL, '2026-09-04 11:07:04', '2026-09-04 11:07:04', NULL),
-	('23a9cf14-7411-4699-b4ed-c0b12a7a6684', 'RIP-001', 'DHAIRYA', 'rip-001@placeholder.local', NULL, NULL, '5106be7e-2447-4d0c-901f-eb70952398c0', NULL, NULL, NULL, NULL, 'ACTIVE', NULL, '2026-09-04 11:07:04', '2026-09-04 11:07:04', NULL),
-	('24a4f048-fa30-4400-b19c-1b4b183dc2e2', 'CM-002', 'Lakshay', 'cm-002@placeholder.local', NULL, NULL, '3e18c163-b629-4f15-a96e-c8eb37e5dbbc', NULL, NULL, NULL, NULL, 'ACTIVE', NULL, '2026-09-04 11:07:04', '2026-09-04 11:07:04', NULL),
-	('269c9d96-b869-408c-aefe-094d107d07f3', 'RL-004', 'Nitin', 'rl-004@placeholder.local', NULL, NULL, 'e5401c68-4f86-4439-a090-52502aa09948', NULL, NULL, NULL, NULL, 'ACTIVE', NULL, '2026-09-04 11:07:04', '2026-09-04 11:07:04', NULL),
-	('536fa6a9-a97b-4af1-926c-26e4158b42cf', 'RIP-004', 'Mamta', 'rip-004@placeholder.local', NULL, NULL, '5106be7e-2447-4d0c-901f-eb70952398c0', NULL, NULL, NULL, NULL, 'EXITED', NULL, '2026-09-04 11:07:04', '2026-09-25 09:31:36', NULL),
-	('6a99ae14-4696-4410-875d-c34ad3efdc53', 'RL-003', 'DHRUV', 'dverma@rocklime.com', NULL, NULL, 'e5401c68-4f86-4439-a090-52502aa09948', NULL, NULL, NULL, NULL, 'ACTIVE', NULL, '2026-09-04 11:07:04', '2026-09-22 10:29:01', NULL),
-	('89f50d20-a6d0-4339-b679-e043f1c0f559', 'RL-002', 'Bhav Lamba', 'rl-002@placeholder.local', NULL, NULL, 'e5401c68-4f86-4439-a090-52502aa09948', NULL, NULL, NULL, NULL, 'ACTIVE', NULL, '2026-09-04 11:07:04', '2026-09-04 11:07:04', NULL),
-	('9240050a-1ced-43b5-bf42-92b99ffd6a12', 'RL-001', 'Sajjan Dangaura', 'rl-001@placeholder.local', NULL, NULL, 'e5401c68-4f86-4439-a090-52502aa09948', NULL, NULL, NULL, NULL, 'ACTIVE', NULL, '2026-09-04 11:07:04', '2026-09-04 11:07:04', NULL),
-	('9900f723-faf9-4eab-94a1-e7e8aef492e8', 'RIP-002', 'SARTHI', 'rip-002@placeholder.local', NULL, NULL, '5106be7e-2447-4d0c-901f-eb70952398c0', NULL, NULL, NULL, NULL, 'ACTIVE', NULL, '2026-09-04 11:07:04', '2026-09-04 11:07:04', NULL),
-	('a0029583-90c8-4cc5-94b6-e0868fa46fdf', 'RP-004', 'KRISHNA SINGH', 'rocklimedev@gmail.com', NULL, NULL, '5106be7e-2447-4d0c-901f-eb70952398c0', NULL, NULL, NULL, NULL, 'ACTIVE', NULL, '2026-09-22 10:24:14', '2026-09-22 10:24:14', NULL),
-	('a42f9024-e780-4494-919f-65ff2c5e5cd2', 'CM-001', 'PRIYA', 'cm-001@placeholder.local', NULL, NULL, '3e18c163-b629-4f15-a96e-c8eb37e5dbbc', NULL, NULL, NULL, NULL, 'ACTIVE', NULL, '2026-09-04 11:07:04', '2026-09-04 11:07:04', NULL),
-	('a5b2f1f2-49c1-4aae-a5b7-e4c97420cf5a', 'CM-004', 'NITISH', 'cm-004@placeholder.local', NULL, NULL, '3e18c163-b629-4f15-a96e-c8eb37e5dbbc', NULL, NULL, NULL, NULL, 'ACTIVE', NULL, '2026-09-04 11:07:04', '2026-09-04 11:07:04', NULL),
-	('a7fbe76e-d37c-46e6-bb5c-cbd83ee09fa4', 'CM-003', 'Hemant', 'cm-003@placeholder.local', NULL, NULL, '3e18c163-b629-4f15-a96e-c8eb37e5dbbc', NULL, NULL, NULL, NULL, 'ACTIVE', NULL, '2026-09-04 11:07:04', '2026-09-04 11:07:04', NULL),
-	('b8b131f5-d214-413c-9e17-6fde64e2c07a', 'EMP-PLACEHOLDER-01', 'PLACEHOLDER EMPLOYEE', 'placeholder@gmail.com', NULL, NULL, '5106be7e-2447-4d0c-901f-eb70952398c0', NULL, NULL, NULL, NULL, 'ACTIVE', NULL, '2026-10-06 06:01:19', '2026-10-06 06:01:19', NULL),
-	('ef16e9d1-b169-456a-b77f-711846f9bbeb', 'CM-005', 'SHIV KUMAR', 'cm-005@placeholder.local', NULL, NULL, '3e18c163-b629-4f15-a96e-c8eb37e5dbbc', NULL, NULL, NULL, NULL, 'EXITED', NULL, '2026-09-04 11:07:04', '2026-09-22 10:33:18', NULL);
 
 CREATE TABLE IF NOT EXISTS `inventory_history` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -277,7 +261,6 @@ CREATE TABLE IF NOT EXISTS `inventory_history` (
   KEY `idx_inventory_history_createdAt` (`createdAt`) USING BTREE,
   CONSTRAINT `fk_inventory_history_asset` FOREIGN KEY (`asset_id`) REFERENCES `assets` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
 
 
 CREATE TABLE IF NOT EXISTS `locations` (
@@ -400,11 +383,6 @@ CREATE TABLE IF NOT EXISTS `organisations` (
   KEY `idx_organisations_isActive` (`isActive`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO `organisations` (`id`, `name`, `code`, `description`, `isActive`, `createdAt`, `updatedAt`) VALUES
-	('3e18c163-b629-4f15-a96e-c8eb37e5dbbc', 'Chhabra Marble', NULL, NULL, 1, '2026-09-04 11:04:45', '2026-09-04 11:04:45'),
-	('5106be7e-2447-4d0c-901f-eb70952398c0', 'Rippotai', NULL, NULL, 1, '2026-09-04 11:04:45', '2026-09-04 11:04:45'),
-	('81bb96cf-c3cb-4fa8-a888-9dd7dcd9c5c7', 'SP Syndicate', NULL, NULL, 1, '2026-09-04 11:04:45', '2026-09-04 11:04:45'),
-	('e5401c68-4f86-4439-a090-52502aa09948', 'Rocklime', NULL, NULL, 1, '2026-09-04 11:04:45', '2026-09-04 11:04:45');
 
 CREATE TABLE IF NOT EXISTS `permissions` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -468,8 +446,6 @@ INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES
 	('2d8d1ff2-a826-11f1-b0a5-52540021303b', 'e4972c1a-c913-11f1-924f-52540021303b'),
 	('2d8d1ff2-a826-11f1-b0a5-52540021303b', 'e4972c94-c913-11f1-924f-52540021303b'),
 	('2d8d1ff2-a826-11f1-b0a5-52540021303b', 'e4972d5d-c913-11f1-924f-52540021303b'),
-	('2d8d2941-a826-11f1-b0a5-52540021303b', 'e4972d5d-c913-11f1-924f-52540021303b'),
-	('2d8d2ac3-a826-11f1-b0a5-52540021303b', 'e4972d5d-c913-11f1-924f-52540021303b'),
 	('2d8d2c8a-a826-11f1-b0a5-52540021303b', '654c28fb-df1b-11f1-b38d-52540021303b'),
 	('2d8d2c8a-a826-11f1-b0a5-52540021303b', 'e4972d5d-c913-11f1-924f-52540021303b');
 
@@ -484,12 +460,7 @@ CREATE TABLE IF NOT EXISTS `roles` (
 INSERT INTO `roles` (`id`, `name`, `description`) VALUES
 	('005b5fd2-b35a-11f1-b327-52540021303b', 'developer', 'Developer with access to development, configuration and technical system functions'),
 	('2d8d1ff2-a826-11f1-b0a5-52540021303b', 'admin', 'Full system administrator with unrestricted access'),
-	('2d8d2941-a826-11f1-b0a5-52540021303b', 'manager', 'Manager with access to manage teams, projects and operations'),
-	('2d8d2ac3-a826-11f1-b0a5-52540021303b', 'site_supervisor', 'Site supervisor responsible for site operations and execution'),
-	('2d8d2b9b-a826-11f1-b0a5-52540021303b', 'designer', 'Design team member responsible for design and documentation'),
-	('2d8d2c11-a826-11f1-b0a5-52540021303b', 'accounts', 'Accounts and finance team member'),
-	('2d8d2c8a-a826-11f1-b0a5-52540021303b', 'inventory_manager', 'Manages inventory, materials and asset movement'),
-	('2d8d2cfa-a826-11f1-b0a5-52540021303b', 'employee', 'Standard employee with basic system access');
+	('2d8d2c8a-a826-11f1-b0a5-52540021303b', 'inventory_manager', 'Manages inventory, materials and asset movement');
 
 CREATE TABLE IF NOT EXISTS `software_assignments` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -556,7 +527,6 @@ CREATE TABLE IF NOT EXISTS `software_license_assignments` (
   CONSTRAINT `fk_software_license_assignments_license` FOREIGN KEY (`license_id`) REFERENCES `software_licenses` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_software_license_assignments_system` FOREIGN KEY (`system_id`) REFERENCES `systems` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
 
 CREATE TABLE IF NOT EXISTS `software_licenses` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -650,10 +620,6 @@ CREATE TABLE IF NOT EXISTS `users` (
   CONSTRAINT `fk_users_role` FOREIGN KEY (`role_id`) REFERENCES `roles` (`id`) ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO `users` (`id`, `name`, `email`, `passwordHash`, `role_id`, `status`, `employee_id`, `createdAt`, `updatedAt`) VALUES
-	('2d9c9f2b-a826-11f1-b0a5-52540021303b', 'Bhav Lamba', 'bhav.lamba@rocklime.com', '$2b$10$/jveRMgFtIooiHNrgdZvD.7K4NfT5KuH1can0qxkaXuHj8DRekFRq', '2d8d1ff2-a826-11f1-b0a5-52540021303b', 'ACTIVE', '89f50d20-a6d0-4339-b679-e043f1c0f559', '2026-09-04 11:32:15', '2026-11-11 09:55:25'),
-	('5ee872f3-a316-4de6-a55e-959a762f2327', 'Dhruv Verma', 'dverma@rocklime.com', '$2b$10$rLCS.g1mh5hYAIgZJ21j9.OXhrZjdhoUhkeyJKKypgd3FPevN078C', '005b5fd2-b35a-11f1-b327-52540021303b', 'ACTIVE', '6a99ae14-4696-4410-875d-c34ad3efdc53', '2025-10-13 10:44:07', '2026-11-11 09:54:15'),
-	('e0166f32-b57d-11f1-b327-52540021303b', 'Sajjan Dangaura', 'sdagaura@rocklime.com', '$2a$12$425xI7s3xVTkbjztEvMXW.Faio.OWtzhc3T.EZhOwaJqEClRr8DV2', '2d8d2c8a-a826-11f1-b0a5-52540021303b', 'ACTIVE', '9240050a-1ced-43b5-bf42-92b99ffd6a12', '2026-09-21 11:02:46', '2026-11-11 09:54:38');
 
 CREATE TABLE IF NOT EXISTS `vendors` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,

@@ -3,6 +3,7 @@ export type AssetKind = 'HARDWARE' | 'SOFTWARE';
 export type AssetTrackingMode = 'INDIVIDUAL' | 'QUANTITY';
 export type AssetStatus =
   | 'AVAILABLE'
+  | 'IDLE'
   | 'ASSIGNED'
   | 'REPAIR'
   | 'LOST'

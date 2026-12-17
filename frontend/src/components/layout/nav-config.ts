@@ -123,12 +123,6 @@ export const NAV_GROUPS: NavGroup[] = [
         description: 'People who can receive assets',
         icon: UserSquare2,
       },
-      {
-        to: '/communication',
-        label: 'Communication',
-        description: 'Zoho accounts, channels and employee onboarding',
-        icon: MessageSquare,
-      },
     ],
   },
   {

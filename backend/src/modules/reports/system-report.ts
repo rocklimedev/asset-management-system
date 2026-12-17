@@ -206,7 +206,7 @@ export function buildSystemRecord(args: {
     id: args.id,
     company: args.company,
     nameLabel: nameLabel(args.systemName, ownCategory),
-    name: args.systemName,
+    name: args.systemTag?.trim() || args.systemName,
     holder: clean(args.holder) || UNASSIGNED_HOLDER_LABEL,
     assignmentStatus: args.employeeId ? 'Assigned' : 'Unassigned (Inventory)',
     fields,

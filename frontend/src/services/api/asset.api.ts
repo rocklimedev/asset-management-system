@@ -33,7 +33,7 @@ export type {
 // ENDPOINT-LEVEL TYPES
 // ============================================================
 
-export type AssetUnitStatus = AssetStatus;
+export type AssetUnitStatus = Exclude<AssetStatus, 'IDLE'>;
 export type AssetUnitCondition = AssetCondition;
 export type TransferStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'COMPLETED' | 'CANCELLED';
 export type InventoryChangeType = 'RESTOCK' | 'CONSUMED' | 'RETURNED' | 'ADJUSTMENT' | 'WRITE_OFF';

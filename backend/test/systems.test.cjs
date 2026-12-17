@@ -178,7 +178,8 @@ test('creating a system needs no employee and saves it unassigned', async () => 
 test('system reports and Excel explicitly identify unassigned inventory', async () => {
   const { buildSystemRecord, cardRows, createSystemsExcel } = require('../dist/modules/reports/system-report');
   const ExcelJS = require('exceljs');
-  const inventory = buildSystemRecord({ id: 'spare', systemName: 'Spare PC', company: 'Example', components: [] });
+  const inventory = buildSystemRecord({ id: 'spare', systemName: 'Spare PC', systemTag: 'PC-001', company: 'Example', components: [] });
+  assert.deepEqual(cardRows(inventory)[0], { label: 'PC NAME', value: 'PC-001' });
   const assigned = buildSystemRecord({ id: 'used', systemName: 'Work PC', company: 'Example', employeeId: 'employee', holder: 'Ada', components: [] });
   assert.equal(inventory.holder, 'UNASSIGNED');
   assert.equal(inventory.assignmentStatus, 'Unassigned (Inventory)');
@@ -188,6 +189,8 @@ test('system reports and Excel explicitly identify unassigned inventory', async 
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(buffer);
   const table = workbook.getWorksheet('Systems Table');
+  assert.equal(table.getCell('C2').value, 'PC-001');
+  assert.equal(table.getCell('C3').value, 'Work PC');
   assert.equal(table.getCell('E1').value, 'Assignment Status');
   assert.equal(table.getCell('E2').value, 'Unassigned (Inventory)');
   assert.equal(table.getCell('E3').value, 'Assigned');

@@ -114,6 +114,14 @@ export const rolesApi = createApi({
     // GET /roles
     // ============================================================
 
+    updateRole: builder.mutation<Role, { id: string; name: string; description: string }>({
+      query: ({ id, ...body }) => ({ url: '/roles/' + id, method: 'PATCH', body }),
+      invalidatesTags: ['Role'],
+    }),
+    deleteRole: builder.mutation<{ id: string }, string>({
+      query: id => ({ url: '/roles/' + id, method: 'DELETE' }),
+      invalidatesTags: ['Role'],
+    }),
     getRoles: builder.query<Role[] | RolesResponse, void>({
       transformResponse: (response: Role[] | RolesResponse) => {
         const rows = Array.isArray(response) ? response : response.data || [];
@@ -202,6 +210,8 @@ export const rolesApi = createApi({
 export const {
   useGetRoleAccessQuery,
   useCreateRoleMutation,
+  useUpdateRoleMutation,
+  useDeleteRoleMutation,
   useGetRolesQuery,
   useGetPermissionsQuery,
   useSetRolePermissionsMutation,

@@ -3,6 +3,7 @@ import {
   Body,
   ConflictException,
   Controller,
+  Delete,
   Get,
   NotFoundException,
   Param,
@@ -20,7 +21,7 @@ import {
   Matches,
   MaxLength,
 } from 'class-validator';
-import { Op, Transaction, UniqueConstraintError } from 'sequelize';
+import { ForeignKeyConstraintError, Op, Transaction, UniqueConstraintError } from 'sequelize';
 import { RequirePermissions } from '@/common/decorator/roles.decorator';
 import { AuditService } from '@/modules/audit/audit.service';
 import { CurrentUser, AuthUser } from '@/common/decorator/current-user.decorator';
@@ -34,6 +35,10 @@ export class RolePermissionsDto {
   @ArrayMaxSize(1000)
   @IsUUID(undefined, { each: true })
   permissionIds!: string[];
+}
+export class RoleDetailsDto {
+  @IsString() @Matches(/^[a-z][a-z0-9_]*$/) @MaxLength(100) name!: string;
+  @IsString() @MaxLength(255) description!: string;
 }
 export class CreateRoleDto extends RolePermissionsDto {
   @IsString() @Matches(/^[a-z][a-z0-9_]*$/) @MaxLength(100) name!: string;
@@ -129,6 +134,62 @@ export class RolesController {
     } catch (error) {
       if (error instanceof UniqueConstraintError)
         throw new ConflictException('A role with that name already exists.');
+      throw error;
+    }
+  }
+
+  private async customRole(id: string, transaction: Transaction) {
+    const role = await this.roleModel.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!role) throw new NotFoundException('Role not found.');
+    if (['admin', 'developer'].includes(role.name.trim().toLowerCase()))
+      throw new BadRequestException('Built-in roles cannot be renamed or deleted.');
+    return role;
+  }
+
+  @Patch(':id')
+  @RequirePermissions('roles.manage')
+  async update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: RoleDetailsDto,
+    @CurrentUser() user: AuthUser) {
+    if (['admin', 'developer'].includes(dto.name))
+      throw new BadRequestException('This name is reserved for a built-in role.');
+    try {
+      return await this.roleModel.sequelize!.transaction(async transaction => {
+        const role = await this.customRole(id, transaction);
+        const previousName = role.name;
+        await role.update({ name: dto.name, description: dto.description.trim() }, { transaction });
+        await this.audit.log({
+          userId: user.id, entity: 'Role', entityId: id, action: 'ROLE_UPDATED',
+          metadata: { previousName, name: role.name },
+        }, transaction);
+        return role;
+      });
+    } catch (error) {
+      if (error instanceof UniqueConstraintError)
+        throw new ConflictException('A role with that name already exists.');
+      throw error;
+    }
+  }
+
+  @Delete(':id')
+  @RequirePermissions('roles.manage')
+  async remove(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
+    if (id === user.roleId) throw new BadRequestException('You cannot delete your own role.');
+    try {
+      return await this.roleModel.sequelize!.transaction(async transaction => {
+        const role = await this.customRole(id, transaction);
+        if (await role.$count('users', { transaction }))
+          throw new ConflictException('Reassign users before deleting this role.');
+        await this.rolePermissionModel.destroy({ where: { roleId: id }, transaction });
+        await role.destroy({ transaction });
+        await this.audit.log({
+          userId: user.id, entity: 'Role', entityId: id, action: 'ROLE_DELETED',
+          metadata: { name: role.name },
+        }, transaction);
+        return { id };
+      });
+    } catch (error) {
+      if (error instanceof ForeignKeyConstraintError)
+        throw new ConflictException('Reassign users before deleting this role.');
       throw error;
     }
   }
