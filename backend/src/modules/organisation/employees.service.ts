@@ -1,3 +1,5 @@
+import { AssetUnit } from '../assets/models/asset-unit.model';
+import { equipmentSignoff } from './equipment-signoff';
 import { System } from '../assets/models/system.model';
 import { AssetsService } from '../assets/assets.service';
 import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
@@ -209,6 +211,23 @@ export class EmployeesService {
   // ============================================================
   // GET SINGLE EMPLOYEE
   // ============================================================
+
+  async signoff(id: string) {
+    const active = {
+      model: AssetAssignment,
+      as: 'assignments',
+      where: { status: AssignmentStatus.ACTIVE },
+      required: false,
+      include: [Asset, AssetUnit],
+    };
+    const employee = await this.employeeModel.findByPk(id, {
+      include: [Organisation, active, { model: System, include: [{ ...active }] }],
+    });
+    if (!employee) throw new NotFoundException('Employee not found.');
+    const document = await equipmentSignoff(employee);
+    if (!document) throw new ConflictException('No equipment currently assigned.');
+    return document;
+  }
 
   async findOne(id: string) {
     const employee = await this.employeeModel.findByPk(id, {

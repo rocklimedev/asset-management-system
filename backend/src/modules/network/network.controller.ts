@@ -64,6 +64,10 @@ export class NetworkController {
         throw new ConflictException(
           'Someone else saved this map. Export your changes before reloading.',
         );
+      if (map.document.locations && !document.locations)
+        throw new ConflictException(
+          'This map has a location directory. Reload before saving an older map.',
+        );
       const query = (sql: string, replacements: any[]) =>
         this.maps.sequelize!.query(sql, { replacements, transaction });
       if (JSON.stringify(upgradeNetwork(map.document)) !== JSON.stringify(map.document)) {

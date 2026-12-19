@@ -1,3 +1,4 @@
+import { DashboardReports } from './Reports';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { LucideIcon } from 'lucide-react';
@@ -695,7 +696,7 @@ export default function Dashboard() {
   // ==========================================================
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-8 px-4 py-6 sm:px-6 lg:px-8">
+    <div className="w-full min-w-0 space-y-8 [&>*]:mx-auto [&>*:not([data-reports])]:max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8">
       <PageHeader
         title="Dashboard"
         description="Your assets at a glance, and what needs your attention."
@@ -712,6 +713,8 @@ export default function Dashboard() {
           </>
         }
       />
+
+      <DashboardReports />
 
       <HomeTasks onAddAsset={() => setIsAddAssetOpen(true)} />
 

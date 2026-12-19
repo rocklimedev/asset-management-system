@@ -206,69 +206,57 @@ export default function AssetCategories() {
           }
         />
       ) : (
-        <div
-          className={`overflow-x-auto rounded-xl border border-border bg-card ${isFetching ? 'opacity-70' : ''}`}
+        <ul
+          aria-label="Asset categories"
+          aria-busy={isFetching}
+          className={`grid grid-cols-1 gap-4 sm:grid-cols-3 ${isFetching ? 'opacity-70' : ''}`}
         >
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-border bg-muted/40 text-xs text-muted-foreground">
-              <tr>
-                {['Category', 'Type', 'Status', 'Actions'].map((title) => (
-                  <th key={title} className="px-4 py-3 font-medium">
-                    {title}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((category) => (
-                <tr key={category.id} className="border-b border-border last:border-0">
-                  <td className="min-w-48 px-4 py-3">
-                    <p className="font-medium">{category.name}</p>
-                    {category.description && (
-                      <p className="mt-1 max-w-md whitespace-normal break-words text-xs text-muted-foreground">
-                        {category.description}
-                      </p>
-                    )}
-                  </td>
-                  <td className="px-4 py-3">
-                    {category.type === 'HARDWARE' ? 'Hardware' : 'Software'}
-                  </td>
-                  <td className="px-4 py-3">
-                    <Badge tone={category.isActive === false ? 'neutral' : 'ok'}>
-                      {category.isActive === false ? 'Inactive' : 'Active'}
-                    </Badge>
-                  </td>
-                  <td className="px-4 py-3">
-                    <RowActions
-                      recordName={category.name}
-                      primary={{
-                        label: 'Edit',
-                        icon: Pencil,
-                        iconOnly: true,
-                        onClick: () => edit(category),
-                        disabled: busy,
-                      }}
-                      items={[
-                        {
-                          label: category.isActive === false ? 'Activate' : 'Deactivate',
-                          disabled: busy,
-                          onSelect: () => changeStatus(category),
-                        },
-                        {
-                          label: 'Delete',
-                          disabled: busy,
-                          destructive: true,
-                          separatorBefore: true,
-                          onSelect: () => remove(category),
-                        },
-                      ]}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+          {rows.map((category) => (
+            <li
+              key={category.id}
+              className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-card"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <h2 className="min-w-0 break-words pt-1 font-semibold">{category.name}</h2>
+                <RowActions
+                  recordName={category.name}
+                  primary={{
+                    label: 'Edit',
+                    icon: Pencil,
+                    iconOnly: true,
+                    onClick: () => edit(category),
+                    disabled: busy,
+                  }}
+                  items={[
+                    {
+                      label: category.isActive === false ? 'Activate' : 'Deactivate',
+                      disabled: busy,
+                      onSelect: () => changeStatus(category),
+                    },
+                    {
+                      label: 'Delete',
+                      disabled: busy,
+                      destructive: true,
+                      separatorBefore: true,
+                      onSelect: () => remove(category),
+                    },
+                  ]}
+                />
+              </div>
+              <div className="mt-3 flex items-center gap-3 text-sm text-muted-foreground">
+                {category.type === 'HARDWARE' ? 'Hardware' : 'Software'}
+                <Badge tone={category.isActive === false ? 'neutral' : 'ok'}>
+                  {category.isActive === false ? 'Inactive' : 'Active'}
+                </Badge>
+              </div>
+              {category.description && (
+                <p className="mt-3 break-words border-t border-border pt-3 text-sm text-muted-foreground">
+                  {category.description}
+                </p>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
       {!isLoading && !isError && (
         <p className="text-xs text-muted-foreground">

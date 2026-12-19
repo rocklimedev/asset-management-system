@@ -1,3 +1,6 @@
+import { EmployeeFilter, type EmployeeOption } from '../components/list/EmployeeFilter';
+import { UserPlus } from 'lucide-react';
+import { MediaImage } from '../components/attachments/MediaImage';
 import { TablePagination } from '../components/list/TablePagination';
 import { OverlayRoot } from '@/components/ui/overlay-root';
 import { useEffect, useRef, useState } from 'react';
@@ -205,6 +208,7 @@ export default function Inventory() {
   });
 
   const [categoryId, setCategoryId] = useState('');
+  const [employee, setEmployee] = useState<EmployeeOption | null>(null);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
 
   const [sortBy, setSortBy] = useState('assetTag');
@@ -270,6 +274,8 @@ export default function Inventory() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const [assignToSystemModal, setAssignToSystemModal] = useState(false);
+  const [directAsset, setDirectAsset] = useState<Asset | null>(null);
+  const [directRecipient, setDirectRecipient] = useState<EmployeeOption | null>(null);
 
   const [selectedSystemId, setSelectedSystemId] = useState('');
 
@@ -391,6 +397,7 @@ export default function Inventory() {
     status: status || undefined,
     kind: kind || undefined,
     categoryId: categoryId || undefined,
+    employeeId: employee?.id,
     sortBy,
     sortDir,
     page,
@@ -467,6 +474,35 @@ export default function Inventory() {
       }
       return next;
     });
+  }
+
+  async function assignDirectly() {
+    if (!directAsset || !directRecipient || isAssigning) return;
+    try {
+      await assignAsset({
+        id: directAsset.id,
+        employeeId: directRecipient.id,
+        preventDuplicateForEmployee: true,
+      }).unwrap();
+      toast.add({
+        type: 'success',
+        title: 'Asset assigned',
+        description: directAsset.name + ' assigned to ' + directRecipient.name + '.',
+      });
+      setSelectedIds((previous) => {
+        const next = new Set(previous);
+        next.delete(directAsset.id);
+        return next;
+      });
+      setDirectAsset(null);
+    } catch (error) {
+      const message = (error as { data?: { message?: string } })?.data?.message;
+      toast.add({
+        type: 'error',
+        title: 'Unable to assign asset',
+        description: typeof message === 'string' ? message : 'Check availability and try again.',
+      });
+    }
   }
 
   async function handleBulkAssignToSystem() {
@@ -916,8 +952,8 @@ export default function Inventory() {
       ====================================================== */}
 
       <div className="mb-4 space-y-3">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div className="relative flex-1 sm:max-w-md">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="relative flex-1 sm:min-w-56 sm:max-w-md">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
@@ -958,6 +994,14 @@ export default function Inventory() {
               </SelectContent>
             </Select>
           </div>
+          <EmployeeFilter
+            value={employee}
+            onChange={(next) => {
+              setEmployee(next);
+              setPage(1);
+              clearSelection();
+            }}
+          />
         </div>
 
         <div
@@ -1019,14 +1063,16 @@ export default function Inventory() {
       ) : items.length === 0 ? (
         <div className="space-y-4">
           <EmptyState
-            title={search || status || kind || categoryId ? 'No matches' : 'No equipment yet'}
+            title={
+              search || status || kind || categoryId || employee ? 'No matches' : 'No equipment yet'
+            }
             description={
-              search || status || kind || categoryId
+              search || status || kind || categoryId || employee
                 ? 'Nothing matches these filters. Clear a filter or try another word.'
                 : 'Add your first laptop, phone or licence to start tracking it.'
             }
           />
-          {!(search || status || kind || categoryId) && (
+          {!(search || status || kind || categoryId || employee) && (
             <div className="flex justify-center">
               <Button onClick={() => setQuickAddOpen(true)}>
                 <Plus className="h-4 w-4" />
@@ -1113,10 +1159,17 @@ export default function Inventory() {
 
               <tbody className="divide-y divide-border">
                 {items.map((asset) => {
-                  const assignee = asset.assignments?.[0]?.employee;
-                  const hasAssignment = (asset.quantityAssigned ?? 0) > 0 ||
-                    asset.assignments?.some(assignment => assignment.status === 'ACTIVE') ||
-                    asset.units?.some(unit => unit.status === 'ASSIGNED');
+                  const assignment = employee
+                    ? asset.assignments?.find(
+                        (entry) =>
+                          (entry.system?.employee?.id ?? entry.employee?.id) === employee.id,
+                      )
+                    : asset.assignments?.[0];
+                  const assignee = assignment?.employee;
+                  const hasAssignment =
+                    (asset.quantityAssigned ?? 0) > 0 ||
+                    asset.assignments?.some((assignment) => assignment.status === 'ACTIVE') ||
+                    asset.units?.some((unit) => unit.status === 'ASSIGNED');
 
                   const quantity = asset.quantity ?? 1;
 
@@ -1149,7 +1202,7 @@ export default function Inventory() {
 
                       <td className="px-4 py-2.5">
                         {asset.imageUrl ? (
-                          <img
+                          <MediaImage
                             src={asset.imageUrl}
                             alt=""
                             className="h-8 w-8 rounded-md border border-border object-cover"
@@ -1196,8 +1249,8 @@ export default function Inventory() {
                       {/* Assigned To */}
 
                       <td className="whitespace-nowrap px-4 py-2.5 text-muted-foreground">
-                        {asset.assignments?.[0]?.system
-                          ? `${asset.assignments[0].system.systemTag} · ${asset.assignments[0].system.employee?.name ?? 'Unassigned'}`
+                        {assignment?.system
+                          ? `${assignment.system.systemTag} · ${assignment.system.employee?.name ?? 'Unassigned'}`
                           : (assignee?.name ?? (asset.status === 'AVAILABLE' ? 'In stock' : '—'))}
                       </td>
 
@@ -1234,8 +1287,11 @@ export default function Inventory() {
                             {STATUS_OPTIONS.map((value) => (
                               <DropdownMenuItem
                                 key={value}
-                                disabled={savingStatusId !== null || value === asset.status ||
-                                  (value === 'IDLE' && hasAssignment)}
+                                disabled={
+                                  savingStatusId !== null ||
+                                  value === asset.status ||
+                                  (value === 'IDLE' && hasAssignment)
+                                }
                                 onSelect={() => void changeAssetStatus(asset, value)}
                               >
                                 <Badge variant={getStatusBadgeVariant(value)}>
@@ -1282,6 +1338,21 @@ export default function Inventory() {
                             <DropdownMenuItem onClick={() => openViewAsset(asset)}>
                               <Eye className="mr-2 h-4 w-4" />
                               View
+                            </DropdownMenuItem>
+
+                            <DropdownMenuItem
+                              disabled={
+                                !canAssign ||
+                                isAssigning ||
+                                ['REPAIR', 'RETIRED', 'LOST', 'DISPOSED'].includes(asset.status)
+                              }
+                              onClick={() => {
+                                setDirectRecipient(null);
+                                setDirectAsset(asset);
+                              }}
+                            >
+                              <UserPlus className="mr-2 h-4 w-4" />
+                              Assign to employee
                             </DropdownMenuItem>
 
                             <DropdownMenuItem onClick={() => openEditAsset(asset)}>
@@ -1409,6 +1480,44 @@ export default function Inventory() {
       {/* ======================================================
           ASSIGN TO SYSTEM MODAL
       ====================================================== */}
+
+      {directAsset && (
+        <OverlayRoot
+          className="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4"
+          onClose={() => setDirectAsset(null)}
+          disableClose={isAssigning}
+          label="Assign to employee"
+        >
+          <div className="w-full max-w-md space-y-4 rounded-xl border border-border bg-card p-5 shadow-lg">
+            <h2 className="break-words text-base font-semibold">
+              Assign {directAsset.name} to employee
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              One available unit will appear under Assets in the employee’s workstation. Employees
+              who already have this item as an asset or peripheral cannot receive it again here.
+            </p>
+            <fieldset disabled={isAssigning}>
+              <EmployeeFilter forAssignment value={directRecipient} onChange={setDirectRecipient} />
+              {directRecipient && (
+                <p className="mt-2 text-sm">
+                  {directRecipient.name} · {directRecipient.employeeCode}
+                </p>
+              )}
+            </fieldset>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" disabled={isAssigning} onClick={() => setDirectAsset(null)}>
+                Cancel
+              </Button>
+              <Button
+                disabled={!directRecipient || isAssigning}
+                onClick={() => void assignDirectly()}
+              >
+                {isAssigning ? 'Assigning…' : 'Assign'}
+              </Button>
+            </div>
+          </div>
+        </OverlayRoot>
+      )}
 
       {assignToSystemModal && (
         <OverlayRoot

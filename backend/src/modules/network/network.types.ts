@@ -35,7 +35,16 @@ export type Connection = {
   notes: string;
 };
 export type Dimension = { uid: string; a: [number, number]; b: [number, number]; off: number };
+export type SiteNode = { id: string; name: string; parentId: string | null };
+type LocationGroup = SiteNode & { frame?: Position & { width: number; height: number } };
+export type NetworkLocations = {
+  addresses: LocationGroup[];
+  areas: LocationGroup[];
+  spaces: SiteNode[];
+  placements: { entityId: string; spaceId: string; review?: boolean }[];
+};
 export type NetworkDocument = {
+  locations?: NetworkLocations;
   version: 2;
   areas: Area[];
   racks: Rack[];

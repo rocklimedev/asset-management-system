@@ -1,8 +1,11 @@
-import { Fragment, useState } from 'react';
+import { employeeAssignments } from '../lib/employeeAssignments';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import * as Tabs from '@radix-ui/react-tabs';
 import {
   Boxes,
+  ChevronLeft,
+  ChevronRight,
   ClipboardList,
   Download,
   FileSpreadsheet,
@@ -64,30 +67,6 @@ interface FilterState {
   organisationId: string;
   kind: string;
   categoryId: string;
-}
-
-/**
- * Unassigned inventory response (GET reports/inventory).
- * Only items that are NOT assigned are returned, grouped by category.
- */
-interface InventoryRowData {
-  asset: string;
-  unitCode: string;
-  serialNumber: string;
-  quantity: number;
-}
-
-interface InventoryCategoryData {
-  name: string;
-  total: number;
-  rows: InventoryRowData[];
-}
-
-interface InventoryReportData {
-  generatedAt: string;
-  totalUnassigned: number;
-  totalCategories: number;
-  categories: InventoryCategoryData[];
 }
 
 /**
@@ -578,14 +557,143 @@ function AssetReportView({ filters }: { filters: ReportFilters }) {
 // INVENTORY REPORT (unassigned only, by category)
 // ============================================================
 
-function InventoryReportView({ filters }: { filters: ReportFilters }) {
-  const {
-    data: response,
-    isLoading,
-    isFetching,
-    isError,
-    refetch,
-  } = useGetInventoryReportQuery(filters);
+type ViewProps = { filters: ReportFilters; compact?: boolean };
+
+const dashboardViews = {
+  inventory: InventoryReportView,
+  assigned: AssignedReportView,
+  damaged: DamagedReportView,
+  systems: SystemsReportView,
+};
+
+export function DashboardReports() {
+  return (
+    <Tabs.Root data-reports="" defaultValue="inventory" className="min-w-0 space-y-4">
+      <Tabs.List
+        aria-label="Dashboard reports"
+        className="grid grid-cols-2 gap-1 rounded-lg border border-border bg-card p-1 sm:grid-cols-4"
+      >
+        {TABS.filter((tab) => tab.value in dashboardViews).map(({ value, label, icon: Icon }) => (
+          <Tabs.Trigger
+            key={value}
+            value={value}
+            className="flex items-center justify-center gap-2 rounded-md px-2 py-2 text-sm font-medium text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+          >
+            <Icon aria-hidden className="size-4" />
+            {value === 'damaged' ? 'Damaged' : label}
+          </Tabs.Trigger>
+        ))}
+      </Tabs.List>
+      {Object.entries(dashboardViews).map(([value, View]) => (
+        <Tabs.Content key={value} value={value}>
+          <View filters={{}} compact />
+        </Tabs.Content>
+      ))}
+    </Tabs.Root>
+  );
+}
+
+function ReportSlider<T>({
+  compact,
+  items,
+  kind,
+  children,
+}: {
+  compact?: boolean;
+  items: T[];
+  kind: keyof typeof dashboardViews;
+  children: (page: T[]) => ReactNode;
+}) {
+  const [index, setIndex] = useState(0);
+  const [backwards, setBackwards] = useState(false);
+  const touch = useRef<{ clientX: number; clientY: number } | null>(null);
+
+  const container = useRef<HTMLDivElement>(null);
+  const [columns, setColumns] = useState(1);
+  useEffect(() => {
+    if (!compact || kind === 'damaged' || !container.current) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const width = entry.contentRect.width;
+      setColumns(kind === 'inventory' && width >= 840 ? 3 : width >= 640 ? 2 : 1);
+    });
+    observer.observe(container.current);
+    return () => observer.disconnect();
+  }, [compact, kind]);
+
+  if (!compact) return children(items);
+
+  const size = kind === 'damaged' ? 4 : columns;
+  const pages = Math.max(1, Math.ceil(items.length / size));
+  const current = Math.min(Math.floor(index / size), pages - 1);
+  const start = current * size;
+  function slide(delta: number) {
+    setBackwards(delta < 0);
+    setIndex(Math.max(0, Math.min(pages - 1, current + delta)) * size);
+  }
+  return (
+    <div
+      ref={container}
+      className="relative w-full min-w-0"
+      role="region"
+      aria-label={kind}
+      aria-roledescription="carousel"
+    >
+      <div
+        key={current}
+        className={cn(
+          'w-full motion-safe:animate-in',
+          backwards ? 'motion-safe:slide-in-from-left-2' : 'motion-safe:slide-in-from-right-2',
+        )}
+        onTouchStart={(event) => {
+          touch.current = event.touches[0];
+        }}
+        onTouchEnd={(event) => {
+          const origin = touch.current;
+          touch.current = null;
+          if (!origin || kind === 'damaged' || !event.currentTarget.contains(event.target as Node))
+            return;
+          const dx = event.changedTouches[0].clientX - origin.clientX;
+          const dy = event.changedTouches[0].clientY - origin.clientY;
+          if (Math.abs(dx) > Math.max(50, Math.abs(dy) * 2)) {
+            slide(dx < 0 ? 1 : -1);
+          }
+        }}
+      >
+        {children(items.slice(start, start + size))}
+      </div>
+      {pages > 1 && (
+        <>
+          <Button
+            variant="outline"
+            size="icon-sm"
+            aria-label="Previous slide"
+            className="absolute -left-4 top-1/2 z-10 -translate-y-1/2 rounded-full shadow-md"
+            disabled={!current}
+            onClick={() => slide(-1)}
+          >
+            <ChevronLeft />
+          </Button>
+          <span className="sr-only" aria-live="polite">
+            Slide {current + 1} of {pages}
+          </span>
+          <Button
+            variant="outline"
+            size="icon-sm"
+            aria-label="Next slide"
+            className="absolute -right-4 top-1/2 z-10 -translate-y-1/2 rounded-full shadow-md"
+            disabled={current === pages - 1}
+            onClick={() => slide(1)}
+          >
+            <ChevronRight />
+          </Button>
+        </>
+      )}
+    </div>
+  );
+}
+
+function InventoryReportView({ filters, compact }: ViewProps) {
+  const { data, isLoading, isFetching, isError, refetch } = useGetInventoryReportQuery(filters);
 
   if (isLoading) {
     return <LoadingState />;
@@ -595,7 +703,6 @@ function InventoryReportView({ filters }: { filters: ReportFilters }) {
     return <ErrorState onRetry={refetch} />;
   }
 
-  const data = response as InventoryReportData | undefined;
   const categories = data?.categories ?? [];
 
   if (!categories.length) {
@@ -609,90 +716,107 @@ function InventoryReportView({ filters }: { filters: ReportFilters }) {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <SummaryCard
-          label="Unassigned Items"
-          value={formatNumber(data?.totalUnassigned)}
-          icon={PackageCheck}
-          tone="ok"
-          description="Available units and free stock"
-        />
+      {!compact && (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <SummaryCard
+            label="Unassigned Items"
+            value={formatNumber(data?.totalUnassigned)}
+            icon={PackageCheck}
+            tone="ok"
+            description="Available units and free stock"
+          />
 
-        <SummaryCard
-          label="Categories"
-          value={formatNumber(data?.totalCategories)}
-          icon={ClipboardList}
-          tone="info"
-        />
-      </div>
+          <SummaryCard
+            label="Categories"
+            value={formatNumber(data?.totalCategories)}
+            icon={ClipboardList}
+            tone="info"
+          />
+        </div>
+      )}
 
-      <ReportTable
-        loading={isFetching}
-        title="Unassigned by Category"
-        description="Number of unassigned items in each category."
-      >
-        <TableHeader>
-          <TableRow>
-            <TableHead>Category</TableHead>
-            <TableHead className="text-right">Unassigned</TableHead>
-          </TableRow>
-        </TableHeader>
-
-        <TableBody>
-          {categories.map((category) => (
-            <TableRow key={category.name}>
-              <TableCell>{category.name}</TableCell>
-
-              <TableCell className="text-right font-medium">
-                {formatNumber(category.total)}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </ReportTable>
-
-      <ReportTable
-        loading={false}
-        title="Unassigned Items"
-        description="Exactly what is not assigned, grouped by category."
-      >
-        <TableHeader>
-          <TableRow>
-            <TableHead>Asset</TableHead>
-            <TableHead>Unit Code</TableHead>
-            <TableHead>Serial Number</TableHead>
-            <TableHead className="text-right">Quantity</TableHead>
-          </TableRow>
-        </TableHeader>
-
-        <TableBody>
-          {categories.map((category) => (
-            <Fragment key={category.name}>
-              <TableRow className="bg-muted/60 hover:bg-muted/60">
-                <TableCell colSpan={3} className="font-semibold text-foreground">
-                  {category.name}
-                </TableCell>
-
-                <TableCell className="text-right font-semibold">
-                  {formatNumber(category.total)}
-                </TableCell>
-              </TableRow>
-
-              {category.rows.map((row, index) => (
-                <TableRow key={`${category.name}-${index}`}>
-                  <TableCell>{row.asset || '—'}</TableCell>
-
-                  <TableCell className="text-muted-foreground">{row.unitCode || '—'}</TableCell>
-
-                  <TableCell className="text-muted-foreground">{row.serialNumber || '—'}</TableCell>
-
-                  <TableCell className="text-right">{formatNumber(row.quantity)}</TableCell>
-                </TableRow>
+      <section aria-busy={isFetching} aria-labelledby="inventory-categories">
+        <h2 id="inventory-categories" className="mb-3 text-base font-semibold">
+          Unassigned by Category
+        </h2>
+        <ReportSlider compact={compact} kind="inventory" items={categories}>
+          {(page) => (
+            <div
+              className={cn(
+                compact
+                  ? 'grid w-full grid-flow-col auto-cols-fr gap-4'
+                  : 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4',
+                isFetching && 'opacity-70',
+              )}
+            >
+              {page.map((category) => (
+                <Drawer key={category.name}>
+                  <DrawerTrigger asChild>
+                    <button
+                      type="button"
+                      className="group flex flex-col overflow-hidden rounded-xl border border-border bg-card text-left shadow-card transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <span className="flex w-full flex-1 items-center justify-between gap-3 px-4 py-4">
+                        <span className="min-w-0 break-words font-semibold">{category.name}</span>
+                        <ChevronRight
+                          aria-hidden="true"
+                          className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primary"
+                        />
+                      </span>
+                      <span className="flex w-full items-center justify-between bg-success-muted px-4 py-2 text-sm text-success-strong">
+                        Unassigned
+                        <span className="font-semibold tabular-nums">
+                          {formatNumber(category.total)}
+                        </span>
+                      </span>
+                    </button>
+                  </DrawerTrigger>
+                  <DrawerContent className="max-w-3xl">
+                    <DrawerHeader className="shrink-0 pr-14">
+                      <DrawerTitle className="break-words">{category.name}</DrawerTitle>
+                      <DrawerDescription>
+                        {formatNumber(category.total)} unassigned{' '}
+                        {category.total === 1 ? 'item' : 'items'}
+                      </DrawerDescription>
+                    </DrawerHeader>
+                    <div className="min-h-0 overflow-auto [&_div[data-slot=table-container]]:overflow-visible">
+                      <Table
+                        aria-label={category.name + ' unassigned items'}
+                        className="min-w-[560px]"
+                      >
+                        <TableHeader className="sticky top-0 bg-muted">
+                          <TableRow>
+                            <TableHead>Asset</TableHead>
+                            <TableHead>Unit Code</TableHead>
+                            <TableHead>Serial Number</TableHead>
+                            <TableHead className="text-right">Quantity</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {category.rows.map((row, index) => (
+                            <TableRow key={index}>
+                              <TableCell className="font-medium">{row.asset || '—'}</TableCell>
+                              <TableCell className="text-muted-foreground">
+                                {row.unitCode || '—'}
+                              </TableCell>
+                              <TableCell className="text-muted-foreground">
+                                {row.serialNumber || '—'}
+                              </TableCell>
+                              <TableCell className="text-right tabular-nums">
+                                {formatNumber(row.quantity)}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </DrawerContent>
+                </Drawer>
               ))}
-            </Fragment>
-          ))}
-        </TableBody>
-      </ReportTable>
+            </div>
+          )}
+        </ReportSlider>
+      </section>
     </div>
   );
 }
@@ -701,7 +825,7 @@ function InventoryReportView({ filters }: { filters: ReportFilters }) {
 // ASSIGNED REPORT
 // ============================================================
 
-function AssignedReportView({ filters }: { filters: ReportFilters }) {
+function AssignedReportView({ filters, compact }: ViewProps) {
   const { data, isLoading, isFetching, isError, refetch } = useGetAssignedReportQuery(filters);
 
   if (isLoading) {
@@ -712,9 +836,9 @@ function AssignedReportView({ filters }: { filters: ReportFilters }) {
     return <ErrorState onRetry={refetch} />;
   }
 
-  const items = data?.items ?? [];
+  const { groups, total } = employeeAssignments(data?.items ?? []);
 
-  if (!items.length) {
+  if (!total) {
     return (
       <EmptyState
         title="No assigned assets"
@@ -725,42 +849,79 @@ function AssignedReportView({ filters }: { filters: ReportFilters }) {
 
   return (
     <div className="space-y-4">
-      <SummaryCard
-        label="Currently Assigned"
-        value={formatNumber(data?.totalAssigned)}
-        icon={Users}
-        tone="brand"
-        description="Active asset assignments"
-      />
+      {!compact && (
+        <SummaryCard
+          label="Currently Assigned"
+          value={formatNumber(total)}
+          icon={Users}
+          tone="brand"
+          description="Active assignments to employees"
+        />
+      )}
 
-      <ReportTable
-        loading={isFetching}
-        title="Assigned Assets"
-        description="Assets currently assigned to team members."
-      >
-        <TableHeader>
-          <TableRow>
-            <TableHead>Asset</TableHead>
-            <TableHead>Category</TableHead>
-            <TableHead>Assigned To</TableHead>
-            <TableHead>Assigned At</TableHead>
-          </TableRow>
-        </TableHeader>
-
-        <TableBody>
-          {items.map((item) => (
-            <TableRow key={item.id}>
-              <TableCell>{item.name ?? '—'}</TableCell>
-
-              <TableCell>{item.category ?? '—'}</TableCell>
-
-              <TableCell>{item.assignedTo ?? '—'}</TableCell>
-
-              <TableCell className="text-muted-foreground">{formatDate(item.assignedAt)}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </ReportTable>
+      <ReportSlider compact={compact} kind="assigned" items={Array.from(groups)}>
+        {(page) => (
+          <div
+            className={cn(
+              compact
+                ? 'grid w-full grid-flow-col auto-cols-fr gap-4'
+                : 'grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3',
+              isFetching && 'opacity-70',
+            )}
+          >
+            {page.map(([key, entries]) => {
+              const { employee } = entries[0];
+              return (
+                <article
+                  key={key}
+                  className="overflow-hidden rounded-xl border border-border bg-card shadow-card"
+                >
+                  <header className="bg-primary px-4 py-2.5 text-center text-sm font-semibold uppercase tracking-wide text-primary-foreground">
+                    {employee.name}
+                  </header>
+                  <dl className="divide-y divide-border text-sm">
+                    {[
+                      ['Employee ID', employee.code],
+                      ['Organisation', employee.company],
+                      ['Designation', employee.designation],
+                    ].map(
+                      ([label, value]) =>
+                        value && (
+                          <div key={label} className="grid grid-cols-[2fr_3fr] gap-3 px-4 py-2">
+                            <dt className="text-muted-foreground">{label}</dt>
+                            <dd className="break-words">{value}</dd>
+                          </div>
+                        ),
+                    )}
+                  </dl>
+                  <h3 className="bg-success-muted px-4 py-2 text-center text-xs font-semibold uppercase tracking-wide text-success-strong">
+                    Assigned Items ({entries.length})
+                  </h3>
+                  <dl className="divide-y divide-border text-sm">
+                    {entries.map((item) => (
+                      <div
+                        key={item.assignmentId}
+                        className="grid grid-cols-[2fr_3fr] gap-3 px-4 py-2"
+                      >
+                        <dt className="break-words text-muted-foreground">
+                          {item.category || 'Asset'}
+                          <span className="block text-xs">{item.assetTag}</span>
+                        </dt>
+                        <dd className="break-words">
+                          {item.name}
+                          <span className="block text-xs text-muted-foreground">
+                            {item.systemTag || 'Direct'} · {formatDate(item.assignedAt)}
+                          </span>
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </ReportSlider>
     </div>
   );
 }
@@ -769,7 +930,7 @@ function AssignedReportView({ filters }: { filters: ReportFilters }) {
 // DAMAGED REPORT
 // ============================================================
 
-function DamagedReportView({ filters }: { filters: ReportFilters }) {
+function DamagedReportView({ filters, compact }: ViewProps) {
   const { data, isLoading, isFetching, isError, refetch } = useGetDamagedReportQuery(filters);
 
   if (isLoading) {
@@ -793,55 +954,65 @@ function DamagedReportView({ filters }: { filters: ReportFilters }) {
 
   return (
     <div className="space-y-4">
-      <SummaryCard
-        label="Damaged / Repair"
-        value={formatNumber(data?.totalDamaged)}
-        icon={Wrench}
-        tone="danger"
-        description="Assets requiring attention"
-      />
+      {!compact && (
+        <SummaryCard
+          label="Damaged / Repair"
+          value={formatNumber(data?.totalDamaged)}
+          icon={Wrench}
+          tone="danger"
+          description="Assets requiring attention"
+        />
+      )}
 
-      <ReportTable
-        loading={isFetching}
-        title="Damaged & Repair Register"
-        description="Assets marked as damaged, under repair or poor condition."
-      >
-        <TableHeader>
-          <TableRow>
-            <TableHead>Asset</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead>Condition</TableHead>
-            <TableHead>Location</TableHead>
-            <TableHead>Notes</TableHead>
-          </TableRow>
-        </TableHeader>
+      <ReportSlider compact={compact} kind="damaged" items={items}>
+        {(page) => (
+          <ReportTable
+            loading={isFetching}
+            title="Damaged & Repair Register"
+            description="Assets marked as damaged, under repair or poor condition."
+          >
+            <TableHeader>
+              <TableRow>
+                <TableHead>Asset</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Condition</TableHead>
+                <TableHead>Location</TableHead>
+                <TableHead>Notes</TableHead>
+              </TableRow>
+            </TableHeader>
 
-        <TableBody>
-          {items.map((item) => (
-            <TableRow key={item.id}>
-              <TableCell>{item.name ?? '—'}</TableCell>
+            <TableBody>
+              {page.map((item) => (
+                <TableRow key={item.id}>
+                  <TableCell>{item.name ?? '—'}</TableCell>
 
-              <TableCell>
-                {item.status ? <Badge tone={statusTone(item.status)}>{item.status}</Badge> : '—'}
-              </TableCell>
+                  <TableCell>
+                    {item.status ? (
+                      <Badge tone={statusTone(item.status)}>{item.status}</Badge>
+                    ) : (
+                      '—'
+                    )}
+                  </TableCell>
 
-              <TableCell>
-                {item.condition ? (
-                  <Badge tone={statusTone(item.condition)}>{item.condition}</Badge>
-                ) : (
-                  '—'
-                )}
-              </TableCell>
+                  <TableCell>
+                    {item.condition ? (
+                      <Badge tone={statusTone(item.condition)}>{item.condition}</Badge>
+                    ) : (
+                      '—'
+                    )}
+                  </TableCell>
 
-              <TableCell>{item.location ?? '—'}</TableCell>
+                  <TableCell>{item.location ?? '—'}</TableCell>
 
-              <TableCell className="max-w-[300px] truncate text-muted-foreground">
-                {item.notes ?? '—'}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </ReportTable>
+                  <TableCell className="max-w-[300px] truncate text-muted-foreground">
+                    {item.notes ?? '—'}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </ReportTable>
+        )}
+      </ReportSlider>
     </div>
   );
 }
@@ -922,7 +1093,7 @@ function StatusReportView({ filters }: { filters: ReportFilters }) {
 // "Assigned Items" section listing what is assigned to the system.
 // ============================================================
 
-function SystemsReportView({ filters }: { filters: ReportFilters }) {
+function SystemsReportView({ filters, compact }: ViewProps) {
   const {
     data: response,
     isLoading,
@@ -953,99 +1124,109 @@ function SystemsReportView({ filters }: { filters: ReportFilters }) {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <SummaryCard
-          label="Total Systems"
-          value={formatNumber(data?.totalSystems)}
-          icon={Monitor}
-          tone="brand"
-          description="Only the organisation filter applies"
-        />
-
-        {Object.entries(data?.byCompany ?? {}).map(([company, count]) => (
+      {!compact && (
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <SummaryCard
-            key={company}
-            label={company}
-            value={formatNumber(count)}
-            icon={Users}
-            tone="info"
+            label="Total Systems"
+            value={formatNumber(data?.totalSystems)}
+            icon={Monitor}
+            tone="brand"
+            description="Only the organisation filter applies"
           />
-        ))}
-      </div>
 
-      <div
-        className={cn(
-          'grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3',
-          isFetching && 'opacity-70',
-        )}
-      >
-        {items.map((item) => {
-          const specRows = [
-            { label: item.nameLabel, value: item.name, bold: true },
-            { label: 'HOLDER NAME', value: item.holder, bold: true },
-            {
-              label: 'ASSIGNMENT STATUS',
-              value: item.assignmentStatus,
-              bold: true,
-            },
-            ...item.fields.map((field) => ({ ...field, bold: false })),
-          ];
+          {Object.entries(data?.byCompany ?? {}).map(([company, count]) => (
+            <SummaryCard
+              key={company}
+              label={company}
+              value={formatNumber(count)}
+              icon={Users}
+              tone="info"
+            />
+          ))}
+        </div>
+      )}
 
-          return (
-            <article
-              key={item.id}
-              className="overflow-hidden rounded-xl border border-border bg-card shadow-card"
-            >
-              <header className="bg-primary px-4 py-2.5 text-center text-sm font-semibold uppercase tracking-wide text-primary-foreground">
-                {item.company}
-              </header>
+      <ReportSlider compact={compact} kind="systems" items={items}>
+        {(page) => (
+          <div
+            className={cn(
+              compact
+                ? 'grid w-full grid-flow-col auto-cols-fr gap-4'
+                : 'grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3',
+              isFetching && 'opacity-70',
+            )}
+          >
+            {page.map((item) => {
+              const specRows = [
+                { label: item.nameLabel, value: item.name, bold: true },
+                { label: 'HOLDER NAME', value: item.holder, bold: true },
+                {
+                  label: 'ASSIGNMENT STATUS',
+                  value: item.assignmentStatus,
+                  bold: true,
+                },
+                ...item.fields.map((field) => ({ ...field, bold: false })),
+              ];
 
-              <dl className="divide-y divide-border text-sm">
-                {specRows.map((row, index) => (
-                  <div
-                    key={`${row.label}-${index}`}
-                    className="grid grid-cols-[2fr_3fr] items-center gap-3 px-4 py-2"
-                  >
-                    <dt
-                      className={cn(
-                        'text-muted-foreground',
-                        row.bold && 'font-semibold text-foreground',
-                      )}
-                    >
-                      {row.label}
-                    </dt>
-
-                    <dd className={cn('break-words text-foreground', row.bold && 'font-semibold')}>
-                      {row.value}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-
-              {item.assignedItems.length > 0 && (
-                <section>
-                  <h3 className="bg-success-muted px-4 py-2 text-center text-xs font-semibold uppercase tracking-wide text-success-strong">
-                    Assigned Items
-                  </h3>
+              return (
+                <article
+                  key={item.id}
+                  className="overflow-hidden rounded-xl border border-border bg-card shadow-card"
+                >
+                  <header className="bg-primary px-4 py-2.5 text-center text-sm font-semibold uppercase tracking-wide text-primary-foreground">
+                    {item.company}
+                  </header>
 
                   <dl className="divide-y divide-border text-sm">
-                    {item.assignedItems.map((entry, index) => (
+                    {specRows.map((row, index) => (
                       <div
-                        key={`${entry.category}-${index}`}
+                        key={`${row.label}-${index}`}
                         className="grid grid-cols-[2fr_3fr] items-center gap-3 px-4 py-2"
                       >
-                        <dt className="text-muted-foreground">{entry.category}</dt>
+                        <dt
+                          className={cn(
+                            'text-muted-foreground',
+                            row.bold && 'font-semibold text-foreground',
+                          )}
+                        >
+                          {row.label}
+                        </dt>
 
-                        <dd className="break-words text-foreground">{entry.name}</dd>
+                        <dd
+                          className={cn('break-words text-foreground', row.bold && 'font-semibold')}
+                        >
+                          {row.value}
+                        </dd>
                       </div>
                     ))}
                   </dl>
-                </section>
-              )}
-            </article>
-          );
-        })}
-      </div>
+
+                  {item.assignedItems.length > 0 && (
+                    <section>
+                      <h3 className="bg-success-muted px-4 py-2 text-center text-xs font-semibold uppercase tracking-wide text-success-strong">
+                        Assigned Items
+                      </h3>
+
+                      <dl className="divide-y divide-border text-sm">
+                        {item.assignedItems.map((entry, index) => (
+                          <div
+                            key={`${entry.category}-${index}`}
+                            className="grid grid-cols-[2fr_3fr] items-center gap-3 px-4 py-2"
+                          >
+                            <dt className="text-muted-foreground">{entry.category}</dt>
+
+                            <dd className="break-words text-foreground">{entry.name}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </section>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </ReportSlider>
     </div>
   );
 }

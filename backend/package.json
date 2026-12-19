@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "test:cdn": "npm run build && node --test test/cdn.test.cjs test/record-attachments.test.cjs test/sftp.test.cjs",
     "migrate:communication": "node scripts/migrate-communication.cjs",
     "test:communication": "npm run build && node --test test/communication.test.cjs",
     "build": "nest build && tsc-alias -p tsconfig.json",
@@ -33,6 +34,8 @@
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.1",
     "exceljs": "^4.4.0",
+    "express": "^4.22.1",
+    "jszip": "^3.10.2",
     "multer": "^2.4.0",
     "mysql2": "^3.24.3",
     "passport": "^0.7.0",
@@ -41,7 +44,9 @@
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "sequelize": "^6.37.8",
-    "sequelize-typescript": "^2.1.6"
+    "sequelize-typescript": "^2.1.6",
+    "sharp": "^0.34.0",
+    "ssh2": "^1.17.0"
   },
   "devDependencies": {
     "@nestjs/cli": "^10.4.5",
@@ -51,6 +56,7 @@
     "@types/node": "^20.14.0",
     "@types/passport-jwt": "^4.0.1",
     "@types/pdfkit": "^0.17.6",
+    "@types/ssh2": "^1.15.6",
     "tsc-alias": "^1.8.16",
     "typescript": "^5.5.4"
   }

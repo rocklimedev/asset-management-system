@@ -1,3 +1,5 @@
+import { PlacementEditor } from './LocationControls';
+import { changeRack, locationLabel, placement } from './locations';
 import { useMemo, type ReactNode } from 'react';
 import { Route, Trash2, X } from 'lucide-react';
 import type { Connection, Device, NetworkDocument } from '../../types/network';
@@ -206,7 +208,7 @@ export function NetworkInspector({
 
   if (sel.collection === 'areas') {
     const a = d.areas.find((x) => x.id === sel.id)!;
-    eyebrow = 'Area';
+    eyebrow = 'Map zone';
     title = a.name;
     const descendants = new Set([a.id]);
     let changed = true;
@@ -226,7 +228,7 @@ export function NetworkInspector({
     body = (
       <>
         <Section title="Identity">
-          {textField('name', 'Area name')}
+          {textField('name', 'Map zone name')}
           <SelectField
             label="Parent area"
             value={a.parentId || ''}
@@ -254,8 +256,14 @@ export function NetworkInspector({
       <>
         <Section title="Identity">
           {textField('name', 'Rack name')}
+          <PlacementEditor
+            key={r.id + placement(d, r.id)?.spaceId}
+            document={d}
+            entityId={r.id}
+            onChange={onChange}
+          />
           <SelectField
-            label="Physical area"
+            label="Map zone"
             value={r.areaId}
             options={d.areas.map((a) => ({ value: a.id, label: a.name }))}
             onChange={(areaId) => {
@@ -302,19 +310,25 @@ export function NetworkInspector({
         </Section>
 
         <Section title="Location">
+          <PlacementEditor
+            key={v.id + placement(d, v.id)?.spaceId}
+            document={d}
+            entityId={v.id}
+            onChange={onChange}
+          />
           <div className="grid gap-3 sm:grid-cols-2">
             <SelectField
-              label="Physical area"
+              label="Map zone"
               value={v.areaId}
               options={d.areas.map((a) => ({ value: a.id, label: a.name }))}
-              onChange={(areaId) => patch({ areaId, rackId: null })}
+              onChange={(areaId) => onChange(changeRack(d, v.id, null, areaId))}
             />
             <SelectField
               label="Rack"
               value={v.rackId || ''}
               options={racks.map((r) => ({ value: r.id, label: r.name }))}
               emptyLabel="Outside a rack"
-              onChange={(id) => patch({ rackId: id || null })}
+              onChange={(id) => onChange(changeRack(d, v.id, id || null, v.areaId))}
             />
           </div>
         </Section>
@@ -417,6 +431,7 @@ export function NetworkInspector({
         <div className="rounded-lg border border-border bg-muted/40 p-3 text-sm">
           <span className="text-muted-foreground">On device </span>
           <span className="font-medium">{owner?.name ?? 'Unknown device'}</span>
+          {d.locations && owner && <p className="mt-1 text-xs">{locationLabel(d, owner.id)}</p>}
         </div>
         <Section title="Port">
           <div className="grid gap-3 sm:grid-cols-2">
@@ -471,6 +486,7 @@ export function NetworkInspector({
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             {key === 'source' ? 'From' : 'To'}
           </p>
+          {d.locations && <p className="text-sm">{locationLabel(d, end.deviceId)}</p>}
           <SelectField
             label="Device"
             value={end.deviceId}
@@ -478,7 +494,7 @@ export function NetworkInspector({
               .filter((v) => v.id !== other.deviceId)
               .map((v) => ({
                 value: v.id,
-                label: `${v.code || v.name} · ${d.areas.find((a) => a.id === v.areaId)?.name ?? 'No area'}`,
+                label: `${v.code || v.name} · ${d.locations ? locationLabel(d, v.id) : (d.areas.find((a) => a.id === v.areaId)?.name ?? 'No area')}`,
               }))}
             onChange={(id) => patch({ [key]: { deviceId: id, portId: null } })}
           />

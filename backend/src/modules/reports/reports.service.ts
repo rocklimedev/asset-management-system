@@ -267,10 +267,11 @@ export class ReportsService {
           },
           required: true,
           include: [
-            { model: System, include: [Employee] },
+            { model: System, include: [{ model: Employee, include: [Organisation] }] },
             {
               model: Employee,
               as: 'employee',
+              include: [Organisation],
             },
           ],
         },
@@ -282,20 +283,42 @@ export class ReportsService {
       order: [['assetTag', 'ASC']],
     });
 
-    return {
-      generatedAt: new Date(),
-      totalAssigned: assets.length,
-      items: assets.map((asset) => ({
-        id: asset.id,
-        assetTag: asset.assetTag,
-        name: asset.name,
-        category: asset.category?.name ?? null,
-        assignedTo: asset.assignments?.[0]?.system
-          ? `System: ${asset.assignments[0].system!.systemTag} (${asset.assignments[0].system!.employee?.name ?? 'Unassigned'})`
-          : (asset.assignments?.[0]?.employee?.name ?? null),
-        assignedAt: asset.assignments?.[0]?.assignedAt ?? null,
-      })),
-    };
+    const items = assets
+      .flatMap((asset) =>
+        (asset.assignments ?? []).map((assignment) => {
+          const system = assignment.system;
+          const employee = system ? system.employee : assignment.employee;
+          return {
+            id: asset.id,
+            assignmentId: assignment.id,
+            assetTag: asset.assetTag,
+            name: asset.name,
+            category: asset.category?.name ?? null,
+            employee: employee
+              ? {
+                  id: employee.id,
+                  name: employee.name,
+                  code: employee.employeeCode,
+                  company: employee.organisation?.name ?? null,
+                  designation: employee.designation ?? null,
+                }
+              : null,
+            systemId: system?.id ?? null,
+            systemTag: system?.systemTag || system?.name || null,
+            assignedTo: system
+              ? 'System: ' +
+                (system.systemTag || system.name) +
+                ' (' +
+                (employee?.name ?? 'Unassigned') +
+                ')'
+              : (employee?.name ?? null),
+            assignedAt: assignment.assignedAt,
+          };
+        }),
+      )
+      .filter((item) => item.employee?.id && item.employee.name.trim());
+
+    return { generatedAt: new Date(), totalAssigned: items.length, items };
   }
 
   // ============================================================

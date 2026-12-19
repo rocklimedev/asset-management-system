@@ -9,8 +9,7 @@ import { CdnController } from './cdn.controller';
   imports: [
     ConfigModule,
     MulterModule.register({
-      // In-memory buffer — CdnService writes it to our own storage volume.
-      // No third-party storage SDK involved.
+      // Keep uploads in memory until validation and storage selection.
       limits: {
         fileSize: 10 * 1024 * 1024,
       },

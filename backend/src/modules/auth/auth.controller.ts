@@ -1,9 +1,28 @@
 import { Body, Controller, Patch, Post } from '@nestjs/common';
 import { Transform } from 'class-transformer';
-import { IsEmail, IsString, MinLength, MaxLength } from 'class-validator';
+import { zohoAuthorization, zohoEmail } from './zoho-login';
+import { Matches, IsEmail, IsString, MinLength, MaxLength } from 'class-validator';
 import { CurrentUser, AuthUser } from '@/common/decorator/current-user.decorator';
 import { AuthService } from './auth.service';
 import { Public } from '@/common/decorator/public.decorator';
+
+class ZohoStartDto {
+  @Matches(/^[A-Za-z0-9_-]{43}$/)
+  challenge!: string;
+
+  @Matches(/^[A-Za-z0-9_-]{43}$/)
+  state!: string;
+}
+
+class ZohoLoginDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(1024)
+  code!: string;
+
+  @Matches(/^[A-Za-z0-9_-]{43}$/)
+  verifier!: string;
+}
 
 class LoginDto {
   @IsEmail()
@@ -42,6 +61,18 @@ class UpdateProfileDto {
 @Controller('auth')
 export class AuthController {
   constructor(private auth: AuthService) {}
+
+  @Public()
+  @Post('zoho/start')
+  startZoho(@Body() dto: ZohoStartDto) {
+    return { url: zohoAuthorization(dto.state, dto.challenge) };
+  }
+
+  @Public()
+  @Post('zoho/login')
+  async zohoLogin(@Body() dto: ZohoLoginDto) {
+    return this.auth.loginWithZoho(await zohoEmail(dto.code, dto.verifier));
+  }
 
   @Patch('profile')
   updateProfile(@CurrentUser() user: AuthUser, @Body() dto: UpdateProfileDto) {

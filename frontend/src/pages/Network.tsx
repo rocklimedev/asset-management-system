@@ -29,6 +29,9 @@ import type { Connection, ConnectionEnd, Device, NetworkDocument, Port } from '.
 import { NetworkCanvas, type Selection } from '../components/network/NetworkCanvas';
 import { NetworkAutosave, type SaveState } from '../components/network/autosave';
 import { downloadNetwork } from '../components/network/network-export';
+import { LocationFilter } from '../components/network/LocationControls';
+import { arrangeNetwork, overviewCards } from '../components/network/networkViews';
+import { locationScope, place, pathFor } from '../components/network/locations';
 import { NetworkInspector } from '../components/network/NetworkInspector';
 import {
   NetworkExplorer,
@@ -87,10 +90,15 @@ export default function Network() {
   const autosave = useRef<NetworkAutosave | null>(null);
   const loadSequence = useRef(0);
   const [selection, setSelection] = useState<Selection>(null);
-  const [tab, setTab] = useState<Collection>('racks');
+  const [tab, setTab] = useState<Collection>('devices');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState('');
+  const [locationFilter, setLocationFilter] = useState('');
+  const scope = useMemo(
+    () => document && locationScope(document, locationFilter),
+    [document, locationFilter],
+  );
   const [areaId, setAreaId] = useState('');
   const [fitKey, setFitKey] = useState(0);
   const [mode, setMode] = useState<Mode>('select');
@@ -102,8 +110,12 @@ export default function Network() {
   const canvas = useRef<SVGSVGElement>(null);
   const [grid, setGrid] = useState(true);
   const [snap, setSnap] = useState(false);
-  const [showExplorer, setShowExplorer] = useState(true);
-  const [showInspector, setShowInspector] = useState(true);
+  const [showExplorer, setShowExplorer] = useState(false);
+  const [mapView, setMapView] = useState<'physical' | 'network'>('physical');
+  const [locked, setLocked] = useState(false);
+  const [focus, setFocus] = useState(false);
+  const [fullLayout, setFullLayout] = useState(false);
+  const [showInspector, setShowInspector] = useState(false);
   const [traceId, setTraceId] = useState('');
   const history = useRef<NetworkDocument[]>([]),
     redo = useRef<NetworkDocument[]>([]),
@@ -136,6 +148,11 @@ export default function Network() {
   }
 
   function enterMode(next: Mode) {
+    if (next !== 'select') {
+      setFocus(false);
+      setFullLayout(true);
+      if (next === 'connect') setMapView('network');
+    }
     setMode(next);
     setPending(null);
     setError('');
@@ -190,6 +207,7 @@ export default function Network() {
       setMode('select');
       setTraceId('');
       setAreaId('');
+      setLocationFilter('');
       history.current = [];
       redo.current = [];
       setFitKey((k) => k + 1);
@@ -319,9 +337,21 @@ export default function Network() {
       lastHistory.current = 0;
       history.current.push(document!);
       redo.current = [];
-      setDocument(data.document);
+      // Legacy exports have no directory. Retain placements only for surviving owners.
+      const importedMap: NetworkDocument = data.document;
+      if (!importedMap.locations && document?.locations) {
+        const owners = new Set(
+          [...importedMap.racks, ...importedMap.devices.filter((v) => !v.rackId)].map((v) => v.id),
+        );
+        importedMap.locations = {
+          ...document.locations,
+          placements: document.locations.placements.filter((p) => owners.has(p.entityId)),
+        };
+      }
+      setDocument(importedMap);
       setSelection(null);
       setAreaId('');
+      setLocationFilter('');
       setTraceId('');
       setFitKey((k) => k + 1);
       toast.add({
@@ -339,6 +369,8 @@ export default function Network() {
 
   function select(next: Selection) {
     setSelection(next);
+    setShowInspector(!!next);
+    if (!next || next.collection === 'areas') setFocus(false);
     if (next) setTab(next.collection);
   }
 
@@ -426,13 +458,20 @@ export default function Network() {
       id = uid(),
       area = areaId || document.areas[0]?.id;
     if (tab === 'areas')
-      next.areas.push({ id, name: 'New area', parentId: areaId || null, notes: '', x: 0, y: 0 });
+      next.areas.push({
+        id,
+        name: 'New map zone',
+        parentId: areaId || null,
+        notes: '',
+        x: 0,
+        y: 0,
+      });
     if (tab === 'racks') {
-      if (!area) return setError('Create an area first.');
+      if (!area) return setError('Create a map zone first.');
       next.racks.push({ id, name: 'New rack', areaId: area, notes: '', x: 0, y: 0 });
     }
     if (tab === 'devices') {
-      if (!area) return setError('Create an area first.');
+      if (!area) return setError('Create a map zone first.');
       next.devices.push({
         id,
         name: 'New device',
@@ -459,6 +498,7 @@ export default function Network() {
       enterMode('connect');
       return;
     }
+    if (tab === 'racks' || tab === 'devices') place(next, id, locationFilter);
     change(next);
     select({ collection: tab, id });
   }
@@ -484,6 +524,7 @@ export default function Network() {
     if (!ok) return;
     const next = structuredClone(document);
     const lists = next as unknown as Record<string, Array<{ id: string }>>;
+    place(next, selection.id);
     lists[selection.collection] = lists[selection.collection].filter((v) => v.id !== selection.id);
     if (selection.collection === 'devices')
       next.ports = next.ports.filter((p) => p.deviceId !== selection.id);
@@ -515,7 +556,8 @@ export default function Network() {
       }
       if (mod) return;
       if (e.key === 'Escape') {
-        if (mode !== 'select') enterMode('select');
+        if (focus) setFocus(false);
+        else if (mode !== 'select') enterMode('select');
         else if (selection) select(null);
         return;
       }
@@ -537,14 +579,47 @@ export default function Network() {
     () => (document && traceId ? traceCore(document, traceId) : null),
     [document, traceId],
   );
+  const scopedCount = (items: { id: string }[]) =>
+    scope ? items.filter((item) => scope.has(item.id)).length : items.length;
   const unresolved =
-    document?.connections.filter((c) => !c.source.portId || !c.target.portId).length ?? 0;
+    document?.connections.filter(
+      (c) => (!scope || scope.has(c.id)) && (!c.source.portId || !c.target.portId),
+    ).length ?? 0;
   const selectedDevice = selection?.collection === 'devices' ? selection.id : null;
-  const hasFilters = !!(query.trim() || areaId);
+  const hasFilters = !!(query.trim() || areaId || scope);
+
+  const physical = mapView === 'physical';
+  const path = document?.locations
+    ? pathFor(document.locations, locationFilter)
+    : { address: undefined, area: undefined };
+  const cards = useMemo(
+    () =>
+      document &&
+      physical &&
+      !fullLayout &&
+      !selection &&
+      !traceId &&
+      !query.trim() &&
+      !areaId &&
+      mode === 'select'
+        ? overviewCards(document, locationFilter)
+        : [],
+    [document, physical, fullLayout, selection, traceId, query, areaId, mode, locationFilter],
+  );
+  function browse(id: string, full = false) {
+    select(null);
+    setTraceId('');
+    setAreaId('');
+    setQuery('');
+    setLocationFilter(id);
+    setFullLayout(full);
+    enterMode('select');
+  }
 
   function visibleFor(d: NetworkDocument): NetworkItem[] {
     const q = query.trim().toLowerCase();
     return (d[tab] as NetworkItem[]).filter((item) => {
+      if (scope && !scope.has(item.id)) return false;
       if (q && !JSON.stringify(item).toLowerCase().includes(q)) {
         if (tab === 'ports') {
           if (
@@ -593,11 +668,16 @@ export default function Network() {
     warn?: boolean;
   }[] = document
     ? [
-        { key: 'areas', label: 'Areas', count: document.areas.length, icon: Building2 },
-        { key: 'racks', label: 'Racks', count: document.racks.length, icon: LayoutGrid },
-        { key: 'devices', label: 'Devices', count: document.devices.length, icon: Boxes },
-        { key: 'ports', label: 'Ports', count: document.ports.length, icon: Plug },
-        { key: 'connections', label: 'Cables', count: document.connections.length, icon: Cable },
+        { key: 'areas', label: 'Map zones', count: scopedCount(document.areas), icon: Building2 },
+        { key: 'racks', label: 'Racks', count: scopedCount(document.racks), icon: LayoutGrid },
+        { key: 'devices', label: 'Devices', count: scopedCount(document.devices), icon: Boxes },
+        { key: 'ports', label: 'Ports', count: scopedCount(document.ports), icon: Plug },
+        {
+          key: 'connections',
+          label: 'Cables',
+          count: scopedCount(document.connections),
+          icon: Cable,
+        },
         {
           key: 'unresolved',
           label: 'Cables missing ports',
@@ -612,7 +692,7 @@ export default function Network() {
     <div className="mx-auto flex max-w-[1600px] flex-col gap-4 p-6">
       <PageHeader
         title="Network"
-        description="Map sites, racks, equipment, ports and cables. Changes save automatically."
+        description="Explore locations in Physical view or trace cables in Network view. Changes save automatically."
         actions={
           <>
             <Link
@@ -625,7 +705,7 @@ export default function Network() {
               className={buttonVariants({ variant: 'outline', size: 'sm' })}
               to="/network/areas"
             >
-              Manage areas
+              Manage locations
             </Link>
             <span role="status" aria-live="polite">
               <StatusPill
@@ -806,10 +886,55 @@ export default function Network() {
               />
             </div>
 
+            {document.locations && (
+              <details className="w-full">
+                <summary className="cursor-pointer text-sm font-medium">Location filters</summary>
+                <div className="mt-2 grid w-full gap-2 sm:grid-cols-3">
+                  <LocationFilter
+                    directory={document.locations}
+                    value={locationFilter}
+                    onSelect={(id) => browse(id)}
+                  />
+                  <div className="flex flex-wrap items-center gap-2 sm:col-span-3">
+                    <Button
+                      size="sm"
+                      variant={locationFilter === 'missing' ? 'secondary' : 'outline'}
+                      onClick={() => {
+                        setTab('devices');
+                        browse('missing');
+                      }}
+                    >
+                      Needs location ·{' '}
+                      {document.racks.length +
+                        document.devices.filter((v) => !v.rackId).length -
+                        document.locations.placements.length}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={locationFilter === 'review' ? 'secondary' : 'outline'}
+                      onClick={() => {
+                        setTab('devices');
+                        browse('review');
+                      }}
+                    >
+                      Needs review · {document.locations.placements.filter((p) => p.review).length}
+                    </Button>
+                    {locationFilter && (
+                      <Button size="sm" variant="ghost" onClick={() => browse('')}>
+                        Clear location filter
+                      </Button>
+                    )}
+                    <span className="text-xs text-muted-foreground">
+                      Mounted devices inherit their rack’s location.
+                    </span>
+                  </div>
+                </div>
+              </details>
+            )}
             <ToolbarSelect
-              label="Filter by physical area"
+              label="Filter by map zone"
               value={areaId}
-              emptyLabel="All areas"
+              emptyLabel="All map zones"
               options={document.areas.map((a) => ({ value: a.id, label: a.name }))}
               onChange={setAreaId}
             />
@@ -830,7 +955,7 @@ export default function Network() {
               onClick={() => setShowExplorer((visible) => !visible)}
             >
               <PanelLeft />
-              Racks
+              Explorer
             </Button>
             <Button
               variant={showInspector ? 'secondary' : 'outline'}
@@ -936,6 +1061,104 @@ export default function Network() {
             </div>
           )}
 
+          <div className="flex flex-wrap items-center gap-2">
+            <SegmentedControl<'physical' | 'network'>
+              label="Map view"
+              value={mapView}
+              options={[
+                { value: 'physical', label: 'Physical', icon: Building2 },
+                { value: 'network', label: 'Network', icon: Cable },
+              ]}
+              onChange={(value) => {
+                setMapView(value);
+                browse('');
+              }}
+            />
+            {physical && !!document.locations?.addresses.length && (
+              <nav aria-label="Location path" className="flex flex-wrap items-center gap-1 text-sm">
+                <Button size="sm" variant="ghost" onClick={() => browse('')}>
+                  Addresses
+                </Button>
+                {path.address && (
+                  <>
+                    {' '}
+                    /{' '}
+                    <Button size="sm" variant="ghost" onClick={() => browse(path.address!.id)}>
+                      {path.address.name}
+                    </Button>
+                  </>
+                )}
+                {path.address && !path.area && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => browse(path.address!.id, true)}
+                  >
+                    Address layout
+                  </Button>
+                )}
+                {path.area && (
+                  <>
+                    {' '}
+                    / <span>{path.area.name}</span>
+                  </>
+                )}
+                {locationFilter === 'missing' && ' / Needs location'}
+                {locationFilter === 'review' && ' / Needs review'}
+                <Button
+                  size="sm"
+                  variant={fullLayout ? 'secondary' : 'outline'}
+                  onClick={() => browse('', true)}
+                >
+                  Full layout
+                </Button>
+              </nav>
+            )}
+            <div className="ml-auto flex flex-wrap gap-2">
+              {selection && selection.collection !== 'areas' && (
+                <Button
+                  size="sm"
+                  variant={focus ? 'default' : 'outline'}
+                  aria-pressed={focus}
+                  onClick={() => setFocus(!focus)}
+                >
+                  {focus ? 'Exit focus' : 'Focus connections'}
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant={locked ? 'secondary' : 'outline'}
+                aria-pressed={locked}
+                onClick={() => setLocked(!locked)}
+              >
+                {locked ? 'Unlock layout' : 'Lock layout'}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy || locked || (!document.devices.length && !document.racks.length)}
+                onClick={async () => {
+                  if (
+                    !(await confirm({
+                      title: 'Arrange the entire map?',
+                      description:
+                        'All racks and devices will move into rows by address and area. Existing measurements stay in place. You can undo this change.',
+                      confirmLabel: 'Arrange map',
+                    }))
+                  )
+                    return;
+                  lastHistory.current = 0;
+                  change(arrangeNetwork(document));
+                  lastHistory.current = 0;
+                  browse('', true);
+                  setFitKey((k) => k + 1);
+                }}
+              >
+                <LayoutGrid />
+                Auto arrange
+              </Button>
+            </div>
+          </div>
           {/* Workspace: explorer | map | inspector */}
           <div
             className={cn(
@@ -973,6 +1196,11 @@ export default function Network() {
 
             <div className="h-[560px] min-w-0 xl:h-full">
               <NetworkCanvas
+                physical={physical}
+                cards={cards}
+                browse={browse}
+                locked={locked}
+                focus={focus && !!selection}
                 canvasRef={canvas}
                 document={document}
                 onChange={change}
@@ -980,6 +1208,8 @@ export default function Network() {
                 select={select}
                 query={query}
                 areaId={areaId}
+                scope={scope}
+                locationFilter={locationFilter}
                 trace={trace?.map((c) => c.id) || []}
                 fitKey={fitKey}
                 linking={linking}
@@ -995,108 +1225,125 @@ export default function Network() {
                 }
                 onFit={() => setFitKey((k) => k + 1)}
                 overlay={
-                  <div className="flex flex-wrap justify-end gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="bg-card shadow-card"
-                      disabled={
-                        busy ||
-                        (selection?.collection !== 'racks' && selection?.collection !== 'areas')
-                      }
-                      title="Pack equipment and dedicated connected devices close to their racks. Rack positions stay fixed."
-                      onClick={() => {
-                        if (selection?.collection !== 'racks' && selection?.collection !== 'areas')
-                          return;
-                        lastHistory.current = 0;
-                        const isArea = selection.collection === 'areas';
-                        change(
-                          isArea
-                            ? condenseArea(document, selection.id)
-                            : condenseRack(document, selection.id),
-                        );
-                        lastHistory.current = 0;
-                        if (isArea) setShowAreas(true);
-                        setFitKey((k) => k + 1);
-                        toast.add({
-                          title: 'Rack devices condensed',
-                          description:
-                            'Equipment and dedicated connections packed close to their racks.',
-                          type: 'success',
-                        });
-                      }}
-                    >
-                      <LayoutGrid />
-                      {selection?.collection === 'areas' ? 'Condense area' : 'Condense rack'}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="bg-card shadow-card"
-                      disabled={
-                        busy ||
-                        (selection?.collection !== 'racks' && selection?.collection !== 'areas')
-                      }
-                      title="Select a rack or area to pack rack equipment and dedicated connected devices together. Rack positions stay fixed."
-                      onClick={() => {
-                        if (selection?.collection !== 'racks' && selection?.collection !== 'areas')
-                          return;
-                        lastHistory.current = 0;
-                        change(condenseDevices(document, selection.collection, selection.id));
-                        lastHistory.current = 0;
-                        if (selection.collection === 'areas') setShowAreas(true);
-                        setFitKey((k) => k + 1);
-                        toast.add({
-                          title: 'Devices condensed',
-                          description: 'Equipment and dedicated devices packed near their racks.',
-                          type: 'success',
-                        });
-                      }}
-                    >
-                      <Boxes />
-                      Condense devices
-                    </Button>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="outline" size="sm" className="bg-card shadow-card">
-                          <Eye />
-                          View
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-56">
-                        <DropdownMenuLabel>Show on map</DropdownMenuLabel>
-                        <DropdownMenuCheckboxItem
-                          checked={showRackDeviceLines}
-                          onCheckedChange={setShowRackDeviceLines}
-                        >
-                          Rack-to-device lines
-                        </DropdownMenuCheckboxItem>
-                        <DropdownMenuCheckboxItem
-                          checked={showAreas}
-                          onCheckedChange={setShowAreas}
-                        >
-                          Area boundaries
-                        </DropdownMenuCheckboxItem>
-                        <DropdownMenuCheckboxItem
-                          checked={showLabels}
-                          onCheckedChange={setShowLabels}
-                        >
-                          Cable codes
-                        </DropdownMenuCheckboxItem>
-                        <DropdownMenuCheckboxItem checked={grid} onCheckedChange={setGrid}>
-                          Background grid
-                        </DropdownMenuCheckboxItem>
-                        <DropdownMenuCheckboxItem checked={snap} onCheckedChange={setSnap}>
-                          Snap to grid
-                        </DropdownMenuCheckboxItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onSelect={() => setFitKey((k) => k + 1)}>
-                          <Maximize2 />
-                          Fit network to view
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
+                  !cards.length && (
+                    <div className="flex flex-wrap justify-end gap-2">
+                      {(selection?.collection === 'racks' || selection?.collection === 'areas') && (
+                        <>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="bg-card shadow-card"
+                            disabled={
+                              busy ||
+                              locked ||
+                              (selection?.collection !== 'racks' &&
+                                selection?.collection !== 'areas')
+                            }
+                            title="Pack equipment and dedicated connected devices close to their racks. Rack positions stay fixed."
+                            onClick={() => {
+                              if (
+                                selection?.collection !== 'racks' &&
+                                selection?.collection !== 'areas'
+                              )
+                                return;
+                              lastHistory.current = 0;
+                              const isArea = selection.collection === 'areas';
+                              change(
+                                isArea
+                                  ? condenseArea(document, selection.id)
+                                  : condenseRack(document, selection.id),
+                              );
+                              lastHistory.current = 0;
+                              if (isArea) setShowAreas(true);
+                              setFitKey((k) => k + 1);
+                              toast.add({
+                                title: 'Rack devices condensed',
+                                description:
+                                  'Equipment and dedicated connections packed close to their racks.',
+                                type: 'success',
+                              });
+                            }}
+                          >
+                            <LayoutGrid />
+                            {selection?.collection === 'areas' ? 'Condense zone' : 'Condense rack'}
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="bg-card shadow-card"
+                            disabled={
+                              busy ||
+                              locked ||
+                              (selection?.collection !== 'racks' &&
+                                selection?.collection !== 'areas')
+                            }
+                            title="Select a rack or area to pack rack equipment and dedicated connected devices together. Rack positions stay fixed."
+                            onClick={() => {
+                              if (
+                                selection?.collection !== 'racks' &&
+                                selection?.collection !== 'areas'
+                              )
+                                return;
+                              lastHistory.current = 0;
+                              change(condenseDevices(document, selection.collection, selection.id));
+                              lastHistory.current = 0;
+                              if (selection.collection === 'areas') setShowAreas(true);
+                              setFitKey((k) => k + 1);
+                              toast.add({
+                                title: 'Devices condensed',
+                                description:
+                                  'Equipment and dedicated devices packed near their racks.',
+                                type: 'success',
+                              });
+                            }}
+                          >
+                            <Boxes />
+                            Condense devices
+                          </Button>
+                        </>
+                      )}
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="outline" size="sm" className="bg-card shadow-card">
+                            <Eye />
+                            View
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-56">
+                          <DropdownMenuLabel>Show on map</DropdownMenuLabel>
+                          <DropdownMenuCheckboxItem
+                            checked={showRackDeviceLines}
+                            onCheckedChange={setShowRackDeviceLines}
+                          >
+                            Rack-to-device lines
+                          </DropdownMenuCheckboxItem>
+                          <DropdownMenuCheckboxItem
+                            checked={showAreas}
+                            onCheckedChange={setShowAreas}
+                          >
+                            Map zone boundaries
+                          </DropdownMenuCheckboxItem>
+                          <DropdownMenuCheckboxItem
+                            checked={showLabels}
+                            onCheckedChange={setShowLabels}
+                          >
+                            Cable codes
+                          </DropdownMenuCheckboxItem>
+                          <DropdownMenuCheckboxItem checked={grid} onCheckedChange={setGrid}>
+                            Background grid
+                          </DropdownMenuCheckboxItem>
+                          <DropdownMenuCheckboxItem checked={snap} onCheckedChange={setSnap}>
+                            Snap to grid
+                          </DropdownMenuCheckboxItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem onSelect={() => setFitKey((k) => k + 1)}>
+                            <Maximize2 />
+                            Fit network to view
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                  )
                 }
               />
             </div>

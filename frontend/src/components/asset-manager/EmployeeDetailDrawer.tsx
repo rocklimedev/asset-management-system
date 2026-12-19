@@ -1,5 +1,9 @@
 import { Link } from 'react-router-dom';
 import React from 'react';
+import { AssetPool, type UpgradeTarget } from './AssetPool';
+import { useGetActiveAssetAssignmentsByEmployeeQuery } from '../../services/api/asset.api';
+import { useGetRoleAccessQuery } from '../../services/api/role.api';
+import { useEquipmentSignoff } from './useEquipmentSignoff';
 import EmployeeCredentials from './EmployeeCredentials';
 import dayjs from 'dayjs';
 
@@ -142,11 +146,20 @@ const SummaryCard = ({
 };
 
 const EmployeeDetailDrawer = ({ employee, open, onClose, onEdit }: EmployeeDetailDrawerProps) => {
+  const { downloadSignoff, downloadingId } = useEquipmentSignoff();
+  const [upgrade, setUpgrade] = React.useState<UpgradeTarget>();
+  const { data: access } = useGetRoleAccessQuery(undefined, { skip: !open });
+  const canUpgrade = access?.permissions.includes('assets:write');
+  const { currentData: activeAssignments } = useGetActiveAssetAssignmentsByEmployeeQuery(
+    employee?.id ?? '',
+    { skip: !open || !employee },
+  );
+  React.useEffect(() => setUpgrade(undefined), [open, employee?.id]);
   if (!employee) {
     return null;
   }
 
-  const assignments = employee.assignments || [];
+  const assignments = activeAssignments ?? employee.assignments ?? [];
   const reports = employee.reports || [];
 
   return (
@@ -289,6 +302,7 @@ const EmployeeDetailDrawer = ({ employee, open, onClose, onEdit }: EmployeeDetai
                         <TableHead>Asset</TableHead>
                         <TableHead>Asset Tag</TableHead>
                         <TableHead>Assigned</TableHead>
+                        {canUpgrade && <TableHead>Action</TableHead>}
                       </TableRow>
                     </TableHeader>
 
@@ -304,6 +318,9 @@ const EmployeeDetailDrawer = ({ employee, open, onClose, onEdit }: EmployeeDetai
 
                           <TableCell>
                             {assignment.asset?.assetTag || assignment.assetTag || '-'}
+                            <div className="text-xs text-muted-foreground">
+                              {assignment.assetUnit?.unitCode || assignment.assetUnit?.serialNumber}
+                            </div>
                           </TableCell>
 
                           <TableCell>
@@ -311,6 +328,30 @@ const EmployeeDetailDrawer = ({ employee, open, onClose, onEdit }: EmployeeDetai
                               ? dayjs(assignment.assignedAt).format('DD MMM YYYY')
                               : '-'}
                           </TableCell>
+                          {canUpgrade && (
+                            <TableCell>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={!assignment.id}
+                                onClick={() =>
+                                  setUpgrade({
+                                    assignmentId: assignment.id,
+                                    employeeId: employee.id,
+                                    name: [
+                                      assignment.asset?.name || 'Asset',
+                                      assignment.assetUnit?.unitCode ||
+                                        assignment.assetUnit?.serialNumber,
+                                    ]
+                                      .filter(Boolean)
+                                      .join(' · '),
+                                  })
+                                }
+                              >
+                                Upgrade
+                              </Button>
+                            </TableCell>
+                          )}
                         </TableRow>
                       ))}
                     </TableBody>
@@ -347,6 +388,15 @@ const EmployeeDetailDrawer = ({ employee, open, onClose, onEdit }: EmployeeDetai
           </div>
 
           <DrawerFooter>
+            <Button
+              variant="outline"
+              disabled={downloadingId === employee.id}
+              onClick={() => downloadSignoff(employee)}
+            >
+              {downloadingId === employee.id
+                ? 'Preparing document…'
+                : 'Download equipment sign-off (.docx)'}
+            </Button>
             <DrawerClose asChild>
               <Button variant="outline">Close</Button>
             </DrawerClose>
@@ -357,6 +407,14 @@ const EmployeeDetailDrawer = ({ employee, open, onClose, onEdit }: EmployeeDetai
             </Button>
           </DrawerFooter>
         </div>
+        {open && upgrade && upgrade.employeeId === employee.id && (
+          <AssetPool
+            open
+            employee={employee}
+            upgrade={upgrade}
+            onClose={() => setUpgrade(undefined)}
+          />
+        )}
       </DrawerContent>
     </Drawer>
   );

@@ -238,9 +238,9 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
           <DialogTitle>{system ? 'Edit system' : 'New system'}</DialogTitle>
 
           <DialogDescription>
-            A system groups the assets and hardware specifications that make up a desktop PC or
-            laptop. Organisation is optional. Choose a laptop and employee below, or leave
-            assignment for later.
+            A system groups the assets and computer parts that make up a desktop PC or laptop.
+            Organisation is optional. Choose a laptop and employee below, or leave assignment for
+            later.
           </DialogDescription>
         </DialogHeader>
 
@@ -394,7 +394,7 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
             <div className="flex items-center gap-2 border-b pb-3">
               <Cpu className="h-4 w-4" />
               <div>
-                <h3 className="font-medium">Hardware Specifications</h3>
+                <h3 className="font-medium">Computer Parts</h3>
                 <p className="text-xs text-muted-foreground">
                   Core hardware configuration of this system.
                 </p>
@@ -603,7 +603,7 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
           <div className="space-y-3">
             <div className="flex items-center gap-2">
               <HardDrive className="h-4 w-4" />
-              <Label htmlFor="spec-notes">Specification Notes</Label>
+              <Label htmlFor="spec-notes">Computer Parts Notes</Label>
             </div>
             <Textarea
               id="spec-notes"
@@ -617,7 +617,7 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
           {(['computerParts', 'accessories'] as const).map((field) => (
             <div key={field} className="space-y-2">
               <Label htmlFor={field}>
-                {field === 'computerParts' ? 'Computer Parts' : 'Accessories'}
+                {field === 'computerParts' ? 'Additional Parts' : 'Accessories'}
               </Label>
               <Textarea
                 id={field}
@@ -636,13 +636,11 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
             </div>
           ))}
           {system && loadingSpecs && (
-            <p className="text-xs text-muted-foreground">Loading existing specifications…</p>
+            <p className="text-xs text-muted-foreground">Loading computer parts…</p>
           )}
 
           {system && specsError && (
-            <p className="text-sm text-destructive">
-              Could not load existing system specifications.
-            </p>
+            <p className="text-sm text-destructive">Could not load computer parts.</p>
           )}
 
           <div className="flex items-center justify-end gap-2 border-t pt-4">

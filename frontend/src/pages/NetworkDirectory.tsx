@@ -6,6 +6,8 @@ import { useLazyNetworkQuery, useSaveNetworkMutation } from '../services/api/net
 import { useAuth } from '../services/context/AuthContext';
 import type { NetworkDocument } from '../types/network';
 import type { Selection } from '../components/network/NetworkCanvas';
+import { LocationFilter, LocationManager } from '../components/network/LocationControls';
+import { locationScope, place } from '../components/network/locations';
 import { NetworkExplorer } from '../components/network/NetworkExplorer';
 import { NetworkInspector } from '../components/network/NetworkInspector';
 import { deletionReason, uid, withinArea } from '../components/network/topology';
@@ -38,6 +40,8 @@ export default function NetworkDirectory({ collection }: { collection: 'racks' |
   const [revision, setRevision] = useState(0);
   const [selection, setSelection] = useState<Selection>(null);
   const [query, setQuery] = useState('');
+  const [locationFilter, setLocationFilter] = useState('');
+  const scope = document && locationScope(document, locationFilter);
   const [areaId, setAreaId] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -47,7 +51,7 @@ export default function NetworkDirectory({ collection }: { collection: 'racks' |
   const loadSequence = useRef(0);
   const serialized = document ? JSON.stringify(document) : '';
   const dirty = !!document && serialized !== baseline;
-  const title = collection === 'racks' ? 'Network Racks' : 'Network Areas';
+  const title = collection === 'racks' ? 'Network Racks' : 'Network Locations';
 
   async function load() {
     if (
@@ -165,13 +169,21 @@ export default function NetworkDirectory({ collection }: { collection: 'racks' |
     const next = structuredClone(document),
       id = uid();
     if (collection === 'areas')
-      next.areas.push({ id, name: 'New area', parentId: areaId || null, notes: '', x: 0, y: 0 });
+      next.areas.push({
+        id,
+        name: 'New map zone',
+        parentId: areaId || null,
+        notes: '',
+        x: 0,
+        y: 0,
+      });
     else {
       const targetArea = areaId || next.areas[0]?.id;
       if (!targetArea) {
-        setError('Create a network area before adding a rack.');
+        setError('Create a map zone before adding a rack.');
         return;
       }
+      place(next, id, locationFilter);
       next.racks.push({ id, name: 'New rack', areaId: targetArea, notes: '', x: 0, y: 0 });
     }
     setDocument(next);
@@ -198,6 +210,7 @@ export default function NetworkDirectory({ collection }: { collection: 'racks' |
       return;
     const next = structuredClone(document);
     const lists = next as unknown as Record<string, Array<{ id: string }>>;
+    place(next, selection.id);
     lists[selection.collection] = lists[selection.collection].filter((v) => v.id !== selection.id);
     if (selection.collection === 'devices')
       next.ports = next.ports.filter((p) => p.deviceId !== selection.id);
@@ -228,6 +241,7 @@ export default function NetworkDirectory({ collection }: { collection: 'racks' |
   const items =
     document?.[collection].filter(
       (item) =>
+        (!scope || scope.has(item.id)) &&
         withinArea(document, 'areaId' in item ? item.areaId : item.id, areaId) &&
         `${item.name} ${item.notes} ${'areaId' in item ? document.areas.find((a) => a.id === item.areaId)?.name || '' : ''}`
           .toLowerCase()
@@ -240,8 +254,8 @@ export default function NetworkDirectory({ collection }: { collection: 'racks' |
         title={title}
         description={
           collection === 'racks'
-            ? 'Manage racks, their physical areas and equipment. Changes save automatically.'
-            : 'Manage physical areas and their hierarchy. Changes save automatically.'
+            ? 'Manage racks, their locations and equipment. Changes save automatically.'
+            : 'Manage addresses, areas, spaces and diagram zones. Changes save automatically.'
         }
         actions={
           <>
@@ -295,7 +309,7 @@ export default function NetworkDirectory({ collection }: { collection: 'racks' |
           to="/network/areas"
           aria-current={collection === 'areas' ? 'page' : undefined}
         >
-          Areas
+          Locations
         </Link>
       </nav>
       {error && (
@@ -315,22 +329,46 @@ export default function NetworkDirectory({ collection }: { collection: 'racks' |
         />
       ) : (
         <>
+          {collection === 'areas' && document.locations && (
+            <LocationManager
+              key={loadSequence.current}
+              document={document}
+              onChange={(next) => {
+                if (!busy) setDocument(next);
+              }}
+            />
+          )}
+          {collection === 'areas' && !document.locations && (
+            <p role="status" className="rounded-lg border p-3 text-sm">
+              Run network migration 013 to enable addresses, areas and spaces. Existing map zones
+              remain available below.
+            </p>
+          )}
           <div className="flex flex-wrap gap-3 rounded-xl border border-border bg-card p-3">
+            {collection === 'racks' && document.locations && (
+              <div className="grid w-full gap-2 sm:grid-cols-3">
+                <LocationFilter
+                  directory={document.locations}
+                  value={locationFilter}
+                  onSelect={setLocationFilter}
+                />
+              </div>
+            )}
             <Input
               type="search"
-              aria-label={`Search ${collection}`}
-              placeholder={`Search ${collection}`}
+              aria-label={collection === 'areas' ? 'Search map zones' : 'Search racks'}
+              placeholder={collection === 'areas' ? 'Search map zones' : 'Search racks'}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               className="sm:max-w-sm"
             />
             <select
-              aria-label="Filter by area"
+              aria-label="Filter by map zone"
               className="h-10 rounded-md border border-input bg-background px-3 text-sm"
               value={areaId}
               onChange={(e) => setAreaId(e.target.value)}
             >
-              <option value="">All areas</option>
+              <option value="">All map zones</option>
               {document.areas.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name}
@@ -350,7 +388,7 @@ export default function NetworkDirectory({ collection }: { collection: 'racks' |
                 selection={selection}
                 onSelect={setSelection}
                 onAdd={add}
-                hasFilters={!!query || !!areaId}
+                hasFilters={!!query || !!areaId || !!scope}
               />
             </section>
             <aside
@@ -374,7 +412,7 @@ export default function NetworkDirectory({ collection }: { collection: 'racks' |
               ) : (
                 <div className="p-6">
                   <EmptyState
-                    title={`Select ${collection === 'racks' ? 'a rack' : 'an area'}`}
+                    title={`Select ${collection === 'racks' ? 'a rack' : 'a map zone'}`}
                     description="Choose an item to view and edit its details, or add a new one."
                   />
                 </div>
