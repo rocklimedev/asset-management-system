@@ -107,6 +107,7 @@ interface CreateAssetModalProps {
     organisationId?: string;
     locationId?: string;
     recipient: string;
+    replaces?: string;
     onCreated: (asset: { id: string; name: string }) => Promise<void>;
   };
 
@@ -268,7 +269,7 @@ function createEmptyUnit(
     deviceId: '',
     pcPassword: '',
     cellularIdentities: [],
-    status: defaults?.status === 'IDLE' ? 'AVAILABLE' : defaults?.status ?? 'AVAILABLE',
+    status: defaults?.status === 'IDLE' ? 'AVAILABLE' : (defaults?.status ?? 'AVAILABLE'),
     condition: defaults?.condition ?? 'GOOD',
     locationId: '',
     notes: '',
@@ -329,7 +330,13 @@ function assetToFormValues(asset: Asset): AssetFormValues {
 // COMPONENT
 // ============================================================
 
-export function CreateAssetModal({ open, onClose, asset, locations = [], pool }: CreateAssetModalProps) {
+export function CreateAssetModal({
+  open,
+  onClose,
+  asset,
+  locations = [],
+  pool,
+}: CreateAssetModalProps) {
   const attachments = usePendingAttachments(open, asset?.id);
   const savedId = useRef<string>();
   useEffect(() => {
@@ -670,11 +677,14 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
       return 'Please select a category.';
     }
 
-    if (values.status === 'IDLE' && units.some(unit => unit.status === 'ASSIGNED')) {
+    if (values.status === 'IDLE' && units.some((unit) => unit.status === 'ASSIGNED')) {
       return 'Return assigned units before marking the asset idle.';
     }
 
-    if (pool && (values.status !== 'AVAILABLE' || !units.some(unit => unit.status === 'AVAILABLE'))) {
+    if (
+      pool &&
+      (values.status !== 'AVAILABLE' || !units.some((unit) => unit.status === 'AVAILABLE'))
+    ) {
       return 'Set the default status and at least one unit to Available for assignment.';
     }
 
@@ -931,9 +941,13 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
             </h2>
 
             <p className="text-xs text-muted-foreground">
-              {pool
-                ? `Saving adds this asset to Inventory and assigns one available unit to ${pool.recipient}.`
-                : isEditMode ? 'Update the asset details.' : 'Add a new asset and its unit records.'}
+              {pool?.replaces
+                ? `Saving adds this asset to Inventory, assigns one unit to ${pool.recipient} and returns ${pool.replaces} to stock.`
+                : pool
+                  ? `Saving adds this asset to Inventory and assigns one available unit to ${pool.recipient}.`
+                  : isEditMode
+                    ? 'Update the asset details.'
+                    : 'Add a new asset and its unit records.'}
             </p>
           </div>
 
@@ -1088,7 +1102,8 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
 
                   setField('status', status);
 
-                  if (status === 'IDLE' || (values.status === 'IDLE' && status === 'AVAILABLE')) return;
+                  if (status === 'IDLE' || (values.status === 'IDLE' && status === 'AVAILABLE'))
+                    return;
                   setUnits((current) =>
                     current.map((unit) => ({
                       ...unit,
@@ -1100,9 +1115,18 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
                 className={SELECT_CLASSES}
               >
                 <option value="">Select status</option>
-                {!pool && <option value="IDLE" disabled={Boolean(asset?.quantityAssigned ||
-                  asset?.assignments?.some(row => row.status === 'ACTIVE') ||
-                  units.some(unit => unit.status === 'ASSIGNED'))}>Idle</option>}
+                {!pool && (
+                  <option
+                    value="IDLE"
+                    disabled={Boolean(
+                      asset?.quantityAssigned ||
+                      asset?.assignments?.some((row) => row.status === 'ACTIVE') ||
+                      units.some((unit) => unit.status === 'ASSIGNED'),
+                    )}
+                  >
+                    Idle
+                  </option>
+                )}
 
                 {STATUS_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -1568,7 +1592,11 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
                   : 'Creating...'
                 : isEditMode
                   ? 'Save changes'
-                  : pool ? 'Create and assign' : 'Create asset'}
+                  : pool?.replaces
+                    ? 'Create and upgrade'
+                    : pool
+                      ? 'Create and assign'
+                      : 'Create asset'}
             </Button>
           </div>
         </form>

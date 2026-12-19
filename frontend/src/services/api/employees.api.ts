@@ -267,6 +267,21 @@ export const employeesApi = createApi({
 
   tagTypes: ['Team member', 'Organisation'],
   endpoints: (builder) => ({
+    downloadSignoff: builder.mutation<null, { id: string; name: string }>({
+      query: ({ id, name }) => ({
+        url: `/employees/${id}/equipment-signoff`,
+        responseHandler: async (response) => {
+          if (!response.ok) return response.json();
+          const link = document.createElement('a');
+          link.href = URL.createObjectURL(await response.blob());
+          link.download = `Equipment Sign-off - ${name.replace(/[\\/:*?"<>|]/g, '_')}.docx`;
+          link.click();
+          window.setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+          return null;
+        },
+      }),
+    }),
+
     // ============================================================
     // GET ALL EMPLOYEES
     // GET /employees
@@ -524,6 +539,7 @@ export const employeesApi = createApi({
 
 export const {
   useGetEmployeesQuery,
+  useDownloadSignoffMutation,
   useGetEmployeeQuery,
   useCreateEmployeeMutation,
   useUpdateEmployeeMutation,

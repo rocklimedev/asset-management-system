@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 
-import { useLoginMutation } from '../api/auth.api';
+import { type LoginRequest, useLoginMutation } from '../api/auth.api';
 
 // ============================================================
 // TYPES
@@ -34,7 +34,7 @@ interface AuthContextType {
   isAuthenticated: boolean;
   loading: boolean;
 
-  login: (email: string, password: string) => Promise<LoginResponse>;
+  login: (request: LoginRequest) => Promise<LoginResponse>;
 
   logout: () => void;
 
@@ -237,12 +237,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // ==========================================================
 
   const login = useCallback(
-    async (email: string, password: string): Promise<LoginResponse> => {
+    async (request: LoginRequest): Promise<LoginResponse> => {
       try {
-        const response = await loginMutation({
-          email,
-          password,
-        }).unwrap();
+        const response = await loginMutation(request).unwrap();
 
         // ----------------------------------------------------
         // SUPPORT MULTIPLE TOKEN FORMATS

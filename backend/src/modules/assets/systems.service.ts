@@ -1,3 +1,4 @@
+import { RecordAttachmentsService } from './record-attachments.service';
 import {
   BadRequestException,
   ConflictException,
@@ -34,6 +35,7 @@ export class SystemsService {
   constructor(
     @InjectConnection() private readonly db: Sequelize,
     private readonly audit: AuditService,
+    private readonly media: RecordAttachmentsService,
   ) {}
 
   // ============================================================
@@ -438,6 +440,10 @@ export class SystemsService {
       // DELETE SYSTEM
       // ========================================================
 
+      if (system.attachments?.length) {
+        const files = system.attachments;
+        transaction.afterCommit(() => this.media.cleanup('systems', system.id, files));
+      }
       await system.destroy({
         transaction,
       });

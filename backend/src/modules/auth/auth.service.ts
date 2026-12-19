@@ -70,6 +70,19 @@ export class AuthService {
   // ============================================================
 
   async login(email: string, password: string) {
+    const user = await this.activeUser(email);
+    if (!(await bcrypt.compare(password, user.passwordHash)))
+      throw new UnauthorizedException('Invalid email or password.');
+    return this.session(user);
+  }
+
+  async loginWithZoho(email: string) {
+    const user = await this.activeUser(email);
+    if (user.email.toLowerCase() !== email) throw new UnauthorizedException();
+    return this.session(user);
+  }
+
+  private async activeUser(email: string) {
     const user = await this.userModel.findOne({
       where: {
         email,
@@ -102,12 +115,10 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password.');
     }
 
-    const validPassword = await bcrypt.compare(password, user.passwordHash);
+    return user;
+  }
 
-    if (!validPassword) {
-      throw new UnauthorizedException('Invalid email or password.');
-    }
-
+  private async session(user: User) {
     // UUID is used directly as JWT subject.
     const token = await this.jwt.signAsync({
       sub: user.id,

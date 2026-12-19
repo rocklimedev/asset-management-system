@@ -1,3 +1,4 @@
+import { static as serveStatic } from 'express';
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { AppModule } from './app.module';
@@ -6,6 +7,26 @@ import { registerBodyParsers } from './common/body-parsers';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   registerBodyParsers(app);
+  // Only new public images. The legacy local root can also contain invoices.
+  if ((process.env.CDN_STORAGE_DRIVER || 'local') === 'local') {
+    const images = serveStatic(process.env.CDN_STORAGE_ROOT || './storage/cdn', {
+      index: false,
+      redirect: false,
+    });
+    app.use(
+      '/uploads',
+      (
+        req: import('express').Request,
+        res: import('express').Response,
+        next: import('express').NextFunction,
+      ) => {
+        if (!/^\/(?:[\w-]+\/)+v2\/images\/[a-f0-9-]{36}\.(jpg|png|webp)$/.test(req.path))
+          return next();
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        return images(req, res, next);
+      },
+    );
+  }
 
   // ============================
   // CORS

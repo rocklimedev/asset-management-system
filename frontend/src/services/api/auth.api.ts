@@ -5,10 +5,12 @@ import { BACKEND } from '../../lib/api';
 // TYPES
 // ============================================================
 
-export interface LoginRequest {
-  email: string;
-  password: string;
-}
+export type LoginRequest =
+  | { code: string; verifier: string }
+  | {
+      email: string;
+      password: string;
+    };
 
 export interface AuthUser {
   id: string;
@@ -80,13 +82,10 @@ export const authApi = createApi({
     // ============================================================
 
     login: builder.mutation<LoginApiResponse, LoginRequest>({
-      query: ({ email, password }) => ({
-        url: '/auth/login',
+      query: (body) => ({
+        url: 'code' in body ? '/auth/zoho/login' : '/auth/login',
         method: 'POST',
-        body: {
-          email,
-          password,
-        },
+        body,
       }),
     }),
   }),

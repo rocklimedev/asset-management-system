@@ -144,3 +144,54 @@ test('failed UUID conversion rolls back without changing the schema',async()=>{
  const invalid=structuredClone(seed);invalid.devices[0].areaId='missing';const fake=migrationDb(invalid);
  await assert.rejects(upgradeNetworkUuids(fake.db,schema));assert.equal(fake.state().rolledBack,true);assert.equal(fake.state().committed,false);assert.equal(fake.calls.some(c=>c.sql?.startsWith('ALTER TABLE')),false);
 });
+
+test('location directory survives export and rejects duplicate names, broken parents or invalid placements', () => {
+  const d = structuredClone(seed);
+  const address = U('location','address'), area = U('location','area'), space = U('location','space');
+  d.locations = {
+    addresses: [{id:address,name:'Site',parentId:null}],
+    areas: [{id:area,name:'Upper Ground',parentId:address}],
+    spaces: [{id:space,name:'Room',parentId:area}],
+    placements: [{entityId:d.racks[0].id,spaceId:space,review:true}],
+  };
+  validateNetwork(d);
+  assert.deepEqual(upgradeNetwork(d),d);
+  for (const change of [
+    l => l.areas.push({id:U('location','another'),name:' UPPER  ground ',parentId:address}),
+    l => l.spaces[0].parentId = address,
+    l => l.placements.push(l.placements[0]),
+    l => l.placements[0].spaceId = area,
+    l => l.placements[0].entityId = d.devices.find(v=>v.rackId).id,
+    l => l.placements[0].review = 'yes',
+  ]) {
+    const copy = structuredClone(d);
+    change(copy.locations);
+    assert.throws(()=>validateNetwork(copy),e=>e.getStatus()===400);
+  }
+});
+
+test('a stale client cannot silently remove the directory',async()=>{
+  const map={document:{...seed,locations:{addresses:[],areas:[],spaces:[],placements:[]}},revision:5};
+  const controller=new NetworkController({sequelize:{transaction:cb=>cb({LOCK:{UPDATE:1}})},findByPk:async()=>map},{});
+  await assert.rejects(controller.save({revision:5,document:seed},{id:'user'}),e=>e.getStatus()===409);
+});
+
+test('address canvas bounds survive validation and reject invalid sizes', () => {
+  const d = structuredClone(seed);
+  const frame = {x:-100,y:50,width:800,height:600};
+  d.locations = {addresses:[{id:U('address','resizable'),name:'Office',parentId:null,frame}],areas:[],spaces:[],placements:[]};
+  validateNetwork(d);
+  frame.width = -1;
+  assert.throws(() => validateNetwork(d), /Invalid address boundary/);
+});
+
+test('area canvas bounds are validated independently from address bounds', () => {
+  const d = structuredClone(seed);
+  const id = U('address','site');
+  const frame = {x:20,y:100,width:720,height:500};
+  d.locations = {addresses:[{id,name:'Office',parentId:null}],
+    areas:[{id:U('area','floor'),parentId:id,name:'Floor',frame}],spaces:[],placements:[]};
+  validateNetwork(d);
+  frame.height = 0;
+  assert.throws(() => validateNetwork(d), /Invalid area boundary/);
+});

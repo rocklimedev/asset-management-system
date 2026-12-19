@@ -1,3 +1,4 @@
+import { locationLabel } from './locations';
 import type { Connection, ConnectionEnd, NetworkDocument } from '../../types/network';
 export const uid = () => crypto.randomUUID();
 
@@ -5,10 +6,14 @@ export const uid = () => crypto.randomUUID();
 export function rackDeviceConnectionIds(d: NetworkDocument): Set<string> {
   const owner = new Map<string, string>();
   for (const rack of d.racks) for (const id of rackGroup(d, rack.id)) owner.set(id, rack.id);
-  return new Set(d.connections.filter((c) => {
-    const rack = owner.get(c.source.deviceId);
-    return rack !== undefined && rack === owner.get(c.target.deviceId);
-  }).map((c) => c.id));
+  return new Set(
+    d.connections
+      .filter((c) => {
+        const rack = owner.get(c.source.deviceId);
+        return rack !== undefined && rack === owner.get(c.target.deviceId);
+      })
+      .map((c) => c.id),
+  );
 }
 
 /** Only absorb unassigned components whose sole rack boundary is this rack. */
@@ -259,7 +264,7 @@ export function endLabel(d: NetworkDocument, end: ConnectionEnd) {
     ' · ' +
     (port ? 'Port ' + port.label : 'Port unassigned') +
     ' · ' +
-    (area?.name || 'Unknown area')
+    (d.locations && device ? locationLabel(d, device.id) : area?.name || 'Unknown area')
   );
 }
 export function portConnection(d: NetworkDocument, id: string, except?: string) {

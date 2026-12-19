@@ -1,6 +1,10 @@
-import { IsOptional, IsString, IsUUID } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, IsUUID } from 'class-validator';
 
 export class AssignAssetDto {
+  @IsOptional()
+  @IsBoolean()
+  preventDuplicateForEmployee?: boolean;
+
   @IsOptional()
   @IsUUID()
   employeeId?: string;
@@ -17,4 +21,16 @@ export class AssignAssetDto {
   @IsOptional()
   @IsString()
   notes?: string;
+}
+
+export class UpgradeAssetDto {
+  @IsUUID()
+  assignmentId!: string;
+
+  @IsUUID()
+  employeeId!: string;
+
+  @IsOptional()
+  @IsUUID()
+  systemId?: string;
 }

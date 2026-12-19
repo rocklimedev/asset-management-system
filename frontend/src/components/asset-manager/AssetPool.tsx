@@ -1,3 +1,4 @@
+import { MediaImage } from '../attachments/MediaImage';
 import { TablePagination } from '../list/TablePagination';
 import { CreateAssetModal } from './CreateAssetModal';
 import type { ComponentProps } from 'react';
@@ -8,6 +9,7 @@ import {
   useGetAssetPoolQuery,
   useGetAssetCategoriesQuery,
   useAssignAssetMutation,
+  useUpgradeAssetMutation,
   useGetAssetsQuery,
 } from '../../services/api/asset.api';
 
@@ -31,7 +33,15 @@ import type { AssetPoolItem, SystemRecord } from '../../services/api/asset.api';
 // TYPES
 // ============================================================
 
+export interface UpgradeTarget {
+  assignmentId: string;
+  name: string;
+  employeeId: string;
+  systemId?: string;
+}
+
 interface AssetPoolProps {
+  upgrade?: UpgradeTarget;
   open: boolean;
   employee?: Employee | null;
   system?: SystemRecord | null;
@@ -58,19 +68,20 @@ function getErrorMessage(error: unknown, fallback: string): string {
 // COMPONENT
 // ============================================================
 
-export function AssetPool({ open, employee, system, onClose }: AssetPoolProps) {
+export function AssetPool({ open, employee, system, upgrade, onClose }: AssetPoolProps) {
   const [creation, setCreation] = useState<ComponentProps<typeof CreateAssetModal>['pool']>();
   const [categoryId, setCategoryId] = useState('');
   const { data: categories = [] } = useGetAssetCategoriesQuery({ isActive: true }, { skip: !open });
   useEffect(() => {
     setCreation(undefined);
     if (open) {
-      setCategoryId(system?.categoryId ?? '');
-      setKind(system?.categoryId ? 'HARDWARE' : '');
+      if (upgrade) setSearch('');
+      setCategoryId(upgrade ? '' : (system?.categoryId ?? ''));
+      setKind(!upgrade && system?.categoryId ? 'HARDWARE' : '');
       setPage(1);
       setPicked(null);
     }
-  }, [open, system?.id, system?.categoryId, employee?.id]);
+  }, [open, system?.id, system?.categoryId, employee?.id, upgrade?.assignmentId]);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [kind, setKind] = useState<'' | 'HARDWARE' | 'SOFTWARE'>('');
@@ -101,7 +112,9 @@ export function AssetPool({ open, employee, system, onClose }: AssetPoolProps) {
     },
   );
 
-  const [assignAsset, { isLoading: isAssigning }] = useAssignAssetMutation();
+  const [assignAsset, { isLoading: assigning }] = useAssignAssetMutation();
+  const [upgradeAsset, { isLoading: upgrading }] = useUpgradeAssetMutation();
+  const isAssigning = assigning || upgrading;
 
   const items = data?.items ?? [];
   const {
@@ -118,7 +131,10 @@ export function AssetPool({ open, employee, system, onClose }: AssetPoolProps) {
     { skip: !open || !search.trim() || !data || items.length > 0 || isFetching || isError },
   );
   const selectedCategory = categories.find((category) => category.id === categoryId);
-  const recipient = system?.name ?? employee?.name ?? 'this person';
+  const recipient =
+    upgrade && system?.employee?.name
+      ? system.name + ' (' + system.employee.name + ')'
+      : (system?.name ?? employee?.name ?? 'this person');
 
   // ============================================================
   // ASSIGN
@@ -128,13 +144,26 @@ export function AssetPool({ open, employee, system, onClose }: AssetPoolProps) {
     if (!employee && !system) return;
 
     try {
-      await assignAsset({
-        id: asset.id,
-        ...(system ? { systemId: system.id } : { employeeId: employee!.id }),
-      }).unwrap();
+      if (upgrade) {
+        await upgradeAsset({
+          id: asset.id,
+          assignmentId: upgrade.assignmentId,
+          employeeId: upgrade.employeeId,
+          systemId: upgrade.systemId,
+        }).unwrap();
+      } else {
+        await assignAsset({
+          id: asset.id,
+          ...(system ? { systemId: system.id } : { employeeId: employee!.id }),
+        }).unwrap();
+      }
 
       toast.add({
-        title: created ? 'Asset created and assigned' : 'Equipment given',
+        title: upgrade
+          ? 'Equipment upgraded'
+          : created
+            ? 'Asset created and assigned'
+            : 'Equipment given',
         description: `${asset.name} is now with ${recipient}.`,
         type: 'success',
       });
@@ -151,8 +180,15 @@ export function AssetPool({ open, employee, system, onClose }: AssetPoolProps) {
         setPicked(asset);
       }
       toast.add({
-        title: created ? 'Saved in Inventory, but assignment failed' : "Couldn't give this item",
-        description: getErrorMessage(error, created ? 'Retry assignment below.' : 'Nothing was changed. Please try again.'),
+        title: created
+          ? 'Saved in Inventory, but assignment failed'
+          : upgrade
+            ? 'Upgrade failed'
+            : "Couldn't give this item",
+        description: getErrorMessage(
+          error,
+          created ? 'Retry assignment below.' : 'Nothing was changed. Please try again.',
+        ),
         type: 'error',
       });
     }
@@ -170,7 +206,7 @@ export function AssetPool({ open, employee, system, onClose }: AssetPoolProps) {
     <Dialog
       open={open}
       onOpenChange={(value) => {
-        if (!value) {
+        if (!value && !isAssigning) {
           onClose();
         }
       }}
@@ -199,19 +235,23 @@ export function AssetPool({ open, employee, system, onClose }: AssetPoolProps) {
         <DialogHeader className="border-b border-border bg-background px-6 py-4 text-left">
           <DialogTitle className="flex items-center gap-2 text-base font-semibold text-foreground">
             <Package className="h-4 w-4 text-muted-foreground" />
-            {system
-              ? `Add to ${system.name}`
-              : employee
-                ? `Give equipment to ${employee.name}`
-                : 'Give equipment'}
+            {upgrade
+              ? `Upgrade ${upgrade.name}`
+              : system
+                ? `Add to ${system.name}`
+                : employee
+                  ? `Give equipment to ${employee.name}`
+                  : 'Give equipment'}
           </DialogTitle>
 
           <DialogDescription className="text-sm text-muted-foreground">
-            {system
-              ? `Pick an item from stock to add to ${system.name}.`
-              : employee
-                ? 'These items are in stock. Choose one, then confirm.'
-                : 'Choose an item from stock.'}
+            {upgrade
+              ? `Choose a replacement for ${recipient}. The current unit will return to stock. Search by name to add a missing item.`
+              : system
+                ? `Pick an item from stock to add to ${system.name}.`
+                : employee
+                  ? 'These items are in stock. Choose one, then confirm.'
+                  : 'Choose an item from stock.'}
           </DialogDescription>
         </DialogHeader>
 
@@ -315,25 +355,36 @@ export function AssetPool({ open, employee, system, onClose }: AssetPoolProps) {
                 !isFetching &&
                 !checkingCatalogue &&
                 !catalogueError &&
-                catalogue?.total === 0 && search.trim() && (system || employee) && !picked && (
+                catalogue?.total === 0 &&
+                search.trim() &&
+                (system || employee) &&
+                !picked && (
                   <div className="mt-3 space-y-3 text-center">
                     <p className="break-words text-sm">
-                      Add “{search.trim()}” to Inventory and assign one unit to <strong>{recipient}</strong>?
+                      Add “{search.trim()}” to Inventory and assign one unit to{' '}
+                      <strong>{recipient}</strong>?
                     </p>
                     <div className="flex justify-center gap-2">
                       <Button type="button" variant="outline" onClick={() => setSearch('')}>
                         No, clear search
                       </Button>
-                      <Button type="button" onClick={() => setCreation({
-                        name: search.trim(),
-                        kind: kind || selectedCategory?.type || 'HARDWARE',
-                        categoryId,
-                        organisationId: system?.organisationId || employee?.organisationId || undefined,
-                        locationId: employee?.locationId || undefined,
-                        recipient,
-                        onCreated: asset => handleAssign(asset, true),
-                      })}>
-                        Yes, enter details
+                      <Button
+                        type="button"
+                        onClick={() =>
+                          setCreation({
+                            name: search.trim(),
+                            kind: kind || selectedCategory?.type || 'HARDWARE',
+                            categoryId,
+                            organisationId:
+                              system?.organisationId || employee?.organisationId || undefined,
+                            locationId: employee?.locationId || undefined,
+                            recipient,
+                            replaces: upgrade?.name,
+                            onCreated: (asset) => handleAssign(asset, true),
+                          })
+                        }
+                      >
+                        {upgrade ? 'Add replacement' : 'Yes, enter details'}
                       </Button>
                     </div>
                   </div>
@@ -364,7 +415,7 @@ export function AssetPool({ open, employee, system, onClose }: AssetPoolProps) {
 
                   <div className="flex min-w-0 items-center gap-3">
                     {asset.imageUrl ? (
-                      <img
+                      <MediaImage
                         src={asset.imageUrl}
                         alt=""
                         className="
@@ -451,10 +502,13 @@ export function AssetPool({ open, employee, system, onClose }: AssetPoolProps) {
             className="flex flex-col gap-3 border-t border-primary-border bg-primary-muted px-6 py-4 sm:flex-row sm:items-center sm:justify-between"
           >
             <p className="text-sm text-foreground">
-              {system ? 'Add' : 'Give'} <span className="font-semibold">{picked.name}</span> to{' '}
+              {upgrade ? 'Assign' : system ? 'Add' : 'Give'}{' '}
+              <span className="font-semibold">{picked.name}</span> to{' '}
               <span className="font-semibold">{recipient}</span>?
               <span className="mt-0.5 block text-xs text-muted-foreground">
-                It will appear under {system ? 'this computer' : 'their equipment'} straight away.
+                {upgrade
+                  ? `Return ${upgrade.name} to available stock.`
+                  : `It will appear under ${system ? 'this computer' : 'their equipment'} straight away.`}
               </span>
             </p>
 
@@ -475,7 +529,13 @@ export function AssetPool({ open, employee, system, onClose }: AssetPoolProps) {
                 disabled={isAssigning}
                 onClick={() => handleAssign(picked)}
               >
-                {isAssigning ? 'Giving…' : 'Yes, give it'}
+                {upgrade
+                  ? isAssigning
+                    ? 'Upgrading…'
+                    : 'Confirm upgrade'
+                  : isAssigning
+                    ? 'Giving…'
+                    : 'Yes, give it'}
               </Button>
             </div>
           </div>

@@ -1,8 +1,7 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs'),ts=require('typescript');
 require.extensions['.ts']=(module,filename)=>module._compile(ts.transpileModule(fs.readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,filename);
 const {traceCore,portConnection,deletionReason,endLabel,withinArea,uid}=require('../src/components/network/topology.ts');
-const seed=require('../../backend/seeds/network-map.json');
-const {networkUuid:U,isNetworkUuid}=require('../../backend/src/modules/network/network.ids.ts');
+const seed=require('./network-fixture.cjs');
 const {moveRack,moveArea}=require('../src/components/network/topology.ts');
 const {condenseRack,condenseArea,condenseDevices,rackGroup}=require('../src/components/network/topology.ts');
 
@@ -138,7 +137,7 @@ test('rack movement carries equipment and connected unassigned devices without m
  assert.ok(Math.hypot(moved.devices.find(v=>v.id==='camera').x-50,moved.devices.find(v=>v.id==='camera').y+10)<1000);
 });
 test('traces an endpoint across racks to the core, including marked assumed links',()=>{
- const path=traceCore(seed,U('devices','SO_ACECAM'));assert.ok(path);assert.equal(path[0].id,U('connections','access-SO_ACECAM'));assert.ok(path.some(c=>c.verification==='assumed'));assert.equal(path.at(-1).id,U('connections','k6'));
+ const path=traceCore(seed,'SO_ACECAM');assert.ok(path);assert.equal(path[0].id,'access-SO_ACECAM');assert.ok(path.some(c=>c.verification==='assumed'));assert.equal(path.at(-1).id,'k6');
 });
 
 test('compact rack movement packs endpoints in a tight block beside the rack and preserves port assignments',()=>{
@@ -181,17 +180,163 @@ test('tight rack layout leaves clearance for tall port cards without moving rack
  assert.deepEqual(condenseRack(packed,'rack'),packed);
 });
 
-test('disconnected devices have no recorded core route',()=>{const d=structuredClone(seed);d.connections=d.connections.filter(c=>c.id!==U('connections','k4'));assert.equal(traceCore(d,U('devices','SO_ACECAM')),null);});
-test('planned connections are excluded from documented reachability',()=>{const d=structuredClone(seed);d.connections.find(c=>c.id===U('connections','k6')).status='planned';assert.equal(traceCore(d,U('devices','SO_ACECAM')),null);});
+test('disconnected devices have no recorded core route',()=>{const d=structuredClone(seed);d.connections=d.connections.filter(c=>c.id!=='k4');assert.equal(traceCore(d,'SO_ACECAM'),null);});
+test('planned connections are excluded from documented reachability',()=>{const d=structuredClone(seed);d.connections.find(c=>c.id==='k6').status='planned';assert.equal(traceCore(d,'SO_ACECAM'),null);});
 test('port occupancy and deletion rules preserve connected entities',()=>{
- assert.equal(portConnection(seed,U('ports','port-UG-1')).id,U('connections','access-UG_MECAM1'));assert.equal(portConnection(seed,U('ports','port-UG-9')),undefined);
- assert.ok(deletionReason(seed,'ports',U('ports','port-UG-1')));assert.equal(deletionReason(seed,'ports',U('ports','port-UG-9')),null);
- assert.ok(deletionReason(seed,'racks',U('racks','rack-UG')));assert.ok(deletionReason(seed,'devices',U('devices','UG_MECAM1')));assert.ok(deletionReason(seed,'areas',seed.racks[0].areaId));
+ assert.equal(portConnection(seed,'port-UG-1').id,'access-UG_MECAM1');assert.equal(portConnection(seed,'port-UG-9'),undefined);
+ assert.ok(deletionReason(seed,'ports','port-UG-1'));assert.equal(deletionReason(seed,'ports','port-UG-9'),null);
+ assert.ok(deletionReason(seed,'racks','rack-UG'));assert.ok(deletionReason(seed,'devices','UG_MECAM1'));assert.ok(deletionReason(seed,'areas',seed.racks[0].areaId));
 });
 test('connection label includes the physical area and assigned port',()=>{
- const c=seed.connections.find(c=>c.id===U('connections','access-UG_MECAM1'));assert.match(endLabel(seed,c.source),/Port 1/);assert.match(endLabel(seed,c.target),/Main Entry Gate/);assert.match(endLabel(seed,c.target),/Port unassigned/);
+ const c=seed.connections.find(c=>c.id==='access-UG_MECAM1');assert.match(endLabel(seed,c.source),/Port 1/);assert.match(endLabel(seed,c.target),/Main Entry Gate/);assert.match(endLabel(seed,c.target),/Port unassigned/);
 });
 
 test('parent area filters include nested locations but not unrelated areas',()=>{const d=structuredClone(seed);const root=d.areas[0],child=d.areas.at(-1);child.parentId=root.id;assert.equal(withinArea(d,child.id,root.id),true);assert.equal(withinArea(d,root.id,child.id),false);assert.equal(withinArea(d,child.id,''),true);});
 
-test('new editor entities receive bare UUIDs',()=>{const value=uid();assert.ok(isNetworkUuid(value));assert.equal(value.length,36);assert.notEqual(uid(),value);});
+test('new editor entities receive bare UUIDs',()=>{const value=uid();assert.match(value,/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);assert.equal(value.length,36);assert.notEqual(uid(),value);});
+
+const { locationScope, locationLabel, changeRack, place, placement } = require('../src/components/network/locations.ts');
+
+test('location filters include rack members, ports and crossing cables without relocating the remote end', () => {
+  const d = structuredClone(seed);
+  const c = d.connections.find(c => c.source.portId && d.devices.find(v => v.id === c.source.deviceId)?.rackId &&
+    !d.devices.find(v => v.id === c.target.deviceId)?.rackId);
+  const v = d.devices.find(v => v.id === c.source.deviceId);
+  d.locations = {
+    addresses: [{id:'addr',name:'Office',parentId:null}],
+    areas: [{id:'floor',name:'Ground',parentId:'addr'}],
+    spaces: [{id:'room',name:'Hall',parentId:'floor'}],
+    placements: [],
+  };
+  place(d, v.rackId, 'room', true);
+  for (const filter of ['addr','floor','room','review']) {
+    const ids = locationScope(d, filter);
+    for (const id of [v.rackId,v.id,v.areaId,c.source.portId,c.id]) assert.ok(ids.has(id));
+    assert.ok(!ids.has(c.target.deviceId));
+  }
+  assert.ok(locationScope(d,'missing').has(c.target.deviceId));
+  assert.equal(locationLabel(d,v.id),'Office / Ground / Hall · Review');
+  const detached = changeRack(d, v.id, null, v.areaId);
+  assert.equal(placement(detached, v.id).spaceId, 'room');
+  place(detached, v.id, 'room');
+  assert.ok(!locationScope(detached,'review').has(v.id));
+  const mounted = changeRack(detached, v.id, v.rackId, v.areaId);
+  assert.equal(mounted.locations.placements.length, 1);
+  assert.equal(placement(mounted,v.id).review,true);
+  assert.deepEqual(mounted.devices,d.devices);
+});
+
+test('canvas encloses equipment, folds groups and moves mounted devices with their area', () => {
+  const { canvasLocations, moveLocation } = require('../src/components/network/locations.ts');
+  const d = {
+    racks: [{id:'rack',x:25,y:100}],
+    devices: [{id:'mounted',rackId:'rack',x:25,y:120},{id:'free',rackId:null,x:400,y:80}],
+    ports: [], connections: seed.connections,
+    locations: {
+      addresses: [{id:'home'}, {id:'other'}],
+      areas: [{id:'floor',parentId:'home'}],
+      spaces: [{id:'room',parentId:'floor'}, {id:'hall',parentId:'floor'}],
+      placements: [{entityId:'rack',spaceId:'room'},{entityId:'free',spaceId:'hall',review:true}],
+    },
+  };
+  d.ports = [];
+  const original = structuredClone(d);
+  const {boxes} = canvasLocations(d);
+  assert.deepEqual(boxes.map(b => b.kind), ['Address','Area','Address']);
+  const area = boxes.find(b => b.id === 'floor');
+  assert.deepEqual([...area.members], ['rack','mounted','free']);
+  for (const v of [...d.devices,...d.racks]) {
+    assert.ok(v.x > area.x && v.x < area.x + area.width);
+    assert.ok(v.y > area.y && v.y < area.y + area.height);
+  }
+  const moved = moveLocation(d, area.members, 100, 200);
+  assert.equal(moved.devices[0].x,125);
+  assert.equal(moved.racks[0].y,300);
+  assert.equal(canvasLocations(moved).boxes[1].x,area.x+100);
+  moved.devices[1].x += 800;
+  assert.ok(canvasLocations(moved).boxes[1].width > area.width);
+  const folded = canvasLocations(d,'',new Set(['home']));
+  assert.equal(folded.hidden.get('mounted').id,'home');
+  assert.ok(!folded.boxes.some(b => b.id === 'floor'));
+  assert.deepEqual([...canvasLocations(d,'room').boxes[1].members], ['rack','mounted']);
+  for (const box of boxes.filter(b => b.parentId)) {
+    const parent = boxes.find(b => b.id === box.parentId);
+    assert.ok(box.x > parent.x && box.x + box.width < parent.x + parent.width);
+    assert.ok(box.y > parent.y && box.y + box.height < parent.y + parent.height);
+  }
+  assert.deepEqual(canvasLocations(d,'room').boxes.map(b => b.id), ['home','floor']);
+  assert.deepEqual([...canvasLocations(d,'review').boxes[1].members], ['free']);
+  assert.deepEqual(canvasLocations(d,'missing').boxes, []);
+  assert.deepEqual(d, original);
+});
+
+test('address resize reserves canvas space without moving equipment and resets to fit', () => {
+  const {canvasLocations, resizeLocation, moveLocation} = require('../src/components/network/locations.ts');
+  const d = {racks:[], ports:[], devices:[{id:'v',x:10,y:15,rackId:null}], locations:{
+    addresses:[{id:'a'}],areas:[{id:'floor',parentId:'a'}],spaces:[{id:'s',parentId:'floor'}],
+    placements:[{entityId:'v',spaceId:'s'}],
+  }};
+  const box = doc => canvasLocations(doc).boxes[0];
+  const initial = box(d);
+  const resized = JSON.parse(JSON.stringify(resizeLocation(d,'a',initial,500,300)));
+  assert.deepEqual(resized.devices,d.devices);
+  assert.equal(box(resized).width,initial.width+500);
+  assert.equal(box(resized).height,initial.height+300);
+  const arranged = moveLocation(resized,initial.members,100,100,'floor');
+  assert.deepEqual(box(arranged),box(resized));
+  const moved = moveLocation(arranged,initial.members,50,25,'a');
+  assert.equal(box(moved).x,initial.x+50);
+  assert.equal(box(moved).width,initial.width+500);
+  assert.equal(box(resizeLocation(moved,'a')).width,initial.width);
+  assert.equal(box(resizeLocation(d,'a',initial,-500,-500)).width,initial.width);
+});
+
+const {overviewCards, equipmentFocus, arrangeNetwork} = require('../src/components/network/networkViews.ts');
+function viewMap() {
+  return {
+    racks:[{id:'rack',x:0,y:0}],
+    devices:['a','b','c','d'].map((id,i)=>({id,rackId:i<2?'rack':null,x:0,y:0})),
+    ports:Array.from({length:48},(_,i)=>({id:String(i),deviceId:'a'})),
+    connections:[['a','c'],['c','d']].map(([a,b],i)=>({id:'c'+i,source:{deviceId:a},target:{deviceId:b},verification:i?'assumed':'confirmed',status:'active'})),
+    locations:{
+      addresses:[{id:'site',name:'Office',frame:{x:10,y:10,width:1200,height:900}}],
+      areas:[{id:'floor',parentId:'site',name:'Floor'},{id:'store',parentId:'site',name:'Store'}],
+      spaces:[{id:'s',parentId:'floor'},{id:'t',parentId:'store'}],
+      placements:[{entityId:'rack',spaceId:'s'},{entityId:'c',spaceId:'t'}],
+    },
+  };
+}
+test('physical navigation counts inherited devices, crossing cables and unassigned equipment',()=>{
+  const d=viewMap();
+  const [office, missing]=overviewCards(d,'');
+  assert.deepEqual(office,{id:'site',name:'Office',areas:2,racks:1,devices:3,cables:2,review:1});
+  assert.equal(missing.devices,1);
+  assert.deepEqual(overviewCards(d,'site').map(c=>c.devices),[2,1]);
+  assert.deepEqual(overviewCards(d,'floor'),[]);
+  assert.deepEqual(overviewCards(d,'missing'),[]);
+});
+test('focus includes immediate neighbours without following their other cables',()=>{
+  const d=viewMap();
+  const one=equipmentFocus(d,{collection:'devices',id:'a'});
+  assert.deepEqual([...one.cables],['c0']);
+  assert.deepEqual([...one.ids],['a','c','rack']);
+  const rack=equipmentFocus(d,{collection:'racks',id:'rack'});
+  assert.deepEqual([...rack.ids],['rack','a','b','c']);
+  assert.equal(equipmentFocus(d,null).cables.size,0);
+});
+test('auto arrange separates areas and high port count devices without changing connections',()=>{
+  const d=viewMap(), before=structuredClone(d);
+  const next=arrangeNetwork(d);
+  assert.deepEqual(d,before);
+  assert.deepEqual(next.connections,d.connections);
+  assert.deepEqual(next.locations.placements,d.locations.placements);
+  assert.ok(next.devices[1].y-next.devices[0].y>260);
+  assert.deepEqual(arrangeNetwork(next),next);
+  const {canvasLocations,resizeLocation,moveLocation}=require('../src/components/network/locations.ts');
+  const [,a,b]=canvasLocations(next).boxes;
+  assert.ok(a.y+a.height<b.y);
+  const expanded=resizeLocation(next,a.id,a,200,200);
+  const moved=moveLocation(expanded,a.members,25,50,a.id);
+  assert.equal(canvasLocations(moved).boxes[1].x,a.x+25);
+  assert.equal(canvasLocations(moved).boxes[1].width,a.width+200);
+});

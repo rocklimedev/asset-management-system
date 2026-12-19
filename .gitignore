@@ -6,3 +6,6 @@ vps-deploy-key
 vps-deploy-key.pub
 # Local CDN uploads
 backend/storage/cdn/
+backend/storage/private/
+secrets/
+backend/secrets/

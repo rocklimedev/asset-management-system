@@ -9,6 +9,11 @@ services:
 
     environment:
       NODE_ENV: production
+      CDN_PRIVATE_ROOT: /app/storage/private
+
+    volumes:
+      - private-documents:/app/storage/private
+      - public-images:/app/storage/cdn
 
     env_file:
       - ./.env
@@ -19,3 +24,7 @@ services:
 networks:
   app-network:
     driver: bridge
+
+volumes:
+  private-documents:
+  public-images:

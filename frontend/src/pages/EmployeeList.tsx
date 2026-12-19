@@ -7,6 +7,7 @@ import {
   Search,
   Plus,
   RefreshCw,
+  Download,
   Eye,
   Pencil,
   UserMinus,
@@ -61,6 +62,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 import EmployeeDetailDrawer from '../components/asset-manager/EmployeeDetailDrawer';
+import { useEquipmentSignoff } from '../components/asset-manager/useEquipmentSignoff';
 import EmployeeAssetModal from '../components/asset-manager/EmployeeAssetModal';
 
 import EmployeeFormModal, {
@@ -279,6 +281,7 @@ const EmployeeList: React.FC = () => {
   // API
   // ============================================================
 
+  const { downloadSignoff, downloadingId } = useEquipmentSignoff();
   const { data, isLoading, isFetching, isError, refetch } = useGetEmployeesQuery({
     search: search || undefined,
     organisationId,
@@ -813,6 +816,15 @@ const EmployeeList: React.FC = () => {
                                   label: 'View details',
                                   icon: Eye,
                                   onSelect: () => openDetails(employee),
+                                },
+                                {
+                                  label:
+                                    downloadingId === employee.id
+                                      ? 'Preparing document…'
+                                      : 'Download equipment sign-off (.docx)',
+                                  icon: Download,
+                                  disabled: downloadingId === employee.id,
+                                  onSelect: () => downloadSignoff(employee),
                                 },
                                 {
                                   label: 'Edit team member',

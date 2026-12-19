@@ -53,6 +53,60 @@ export function validateNetwork(input: unknown): asserts input is NetworkDocumen
     for (const k of ['code', 'model', 'ip', 'mac'] as const)
       if (!text(v[k], 255)) fail('Invalid device ' + k + '.');
   }
+  if (d.locations !== undefined) {
+    const directory = d.locations;
+    if (!object(directory)) fail('Invalid location directory.');
+    for (const level of ['addresses', 'areas'] as const) {
+      if (!Array.isArray(directory[level])) continue;
+      for (const node of directory[level]) {
+        const frame = node?.frame;
+        if (
+          frame !== undefined &&
+          (!object(frame) ||
+            !number(frame.x) ||
+            !number(frame.y) ||
+            !number(frame.width) ||
+            !number(frame.height) ||
+            frame.width < 320 ||
+            frame.height < 92)
+        )
+          fail(level === 'addresses' ? 'Invalid address boundary.' : 'Invalid area boundary.');
+      }
+    }
+    let parents = new Set<string | null>([null]);
+    for (const level of ['addresses', 'areas', 'spaces'] as const) {
+      const nodes = directory[level];
+      if (!Array.isArray(nodes)) fail('Missing location level: ' + level);
+      const names = new Set<string>();
+      for (const node of nodes) {
+        if (
+          !object(node) ||
+          !isNetworkUuid(node.id) ||
+          ids.has(node.id) ||
+          !parents.has(node.parentId) ||
+          !text(node.name, 255) ||
+          !node.name.trim()
+        )
+          fail('Invalid location or parent in ' + level);
+        const key = node.parentId + ':' + node.name.trim().replace(/\s+/g, ' ').toLowerCase();
+        if (names.has(key)) fail('Duplicate location under the same parent.');
+        names.add(key);
+        ids.add(node.id);
+      }
+      parents = new Set(nodes.map((node) => node.id));
+    }
+    const eligible = new Set([...d.racks, ...d.devices.filter((v) => !v.rackId)].map((v) => v.id));
+    if (!Array.isArray(directory.placements)) fail('Missing network placements.');
+    for (const placement of directory.placements) {
+      if (
+        !object(placement) ||
+        !eligible.delete(placement.entityId) ||
+        !parents.has(placement.spaceId) ||
+        (placement.review !== undefined && typeof placement.review !== 'boolean')
+      )
+        fail('Place each rack or standalone device once in an existing space.');
+    }
+  }
   const devices = new Set(d.devices.map((v) => v.id)),
     labels = new Set<string>();
   const media = ['copper', 'fiber', 'wireless', 'unknown'];

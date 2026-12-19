@@ -1,7 +1,16 @@
-import { BadRequestException, Injectable, InternalServerErrorException } from '@nestjs/common';
+import {
+  Logger,
+  ForbiddenException,
+  NotFoundException,
+  BadRequestException,
+  Injectable,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'crypto';
 import * as fs from 'fs/promises';
+import sharp from 'sharp';
+import { SftpStorage } from './sftp-storage';
 import * as path from 'path';
 
 export interface CdnUploadFile {
@@ -13,6 +22,7 @@ export interface CdnUploadFile {
 export interface CdnUploadOptions {
   resourceType: string;
   resourceId?: string;
+  ownerId?: string;
   purpose: 'image' | 'invoice' | 'document';
 }
 export interface CdnUploadResult {
@@ -33,12 +43,30 @@ export const CDN_MAX_FILE_SIZE = 10 * 1024 * 1024;
 export class CdnService {
   constructor(private readonly config: ConfigService) {}
 
+  private sftp?: SftpStorage;
+
+  onModuleInit() {
+    const driver = this.provider;
+    if (this.config.get('NODE_ENV') === 'production' && !this.config.get('CDN_STORAGE_DRIVER'))
+      throw new Error('CDN_STORAGE_DRIVER is required in production.');
+    this.buildUrl('check.jpg');
+    const roots = [this.storageRoot, this.privateRoot].map((root) => root + path.sep);
+    if (roots[0].startsWith(roots[1]) || roots[1].startsWith(roots[0]))
+      throw new Error('CDN_PRIVATE_ROOT and CDN_STORAGE_ROOT must be separate directories.');
+    if (driver === 'sftp') this.sftp = new SftpStorage(this.config);
+    if (driver === 'http') this.httpEndpoint();
+  }
+
+  private get privateRoot() {
+    return path.resolve(this.config.get<string>('CDN_PRIVATE_ROOT') || './storage/private');
+  }
+
   private get storageRoot(): string {
     return path.resolve(this.config.get<string>('CDN_STORAGE_ROOT') || './storage/cdn');
   }
   private get provider(): string {
     const provider = this.config.get<string>('CDN_STORAGE_DRIVER') || 'local';
-    if (!['local', 'http'].includes(provider)) {
+    if (!['local', 'sftp', 'http'].includes(provider)) {
       throw new InternalServerErrorException('Unsupported CDN storage driver.');
     }
     return provider;
@@ -63,30 +91,43 @@ export class CdnService {
   }
   private localPath(key: string): string {
     this.validateKey(key);
-    const target = path.resolve(this.storageRoot, key);
-    const relative = path.relative(this.storageRoot, target);
+    const root = key.startsWith('private/') ? this.privateRoot : this.storageRoot;
+    const target = path.resolve(root, key.replace(/^private\//, ''));
+    const relative = path.relative(root, target);
     if (relative.startsWith('..') || path.isAbsolute(relative))
       throw new BadRequestException('Invalid CDN file key.');
     return target;
   }
   buildUrl(key: string): string {
     this.validateKey(key);
-    const base = this.config.get<string>('CDN_PUBLIC_BASE_URL');
-    if (!base) throw new InternalServerErrorException('CDN_PUBLIC_BASE_URL is not configured.');
+    if (key.startsWith('private/'))
+      throw new BadRequestException('Private files have no public URL.');
+    const origin = this.config.get<string>('CDN_BASE_URL');
+    const base = origin
+      ? origin.replace(/\/+$/, '') + '/uploads'
+      : this.config.get<string>('CDN_PUBLIC_BASE_URL') ||
+        (this.provider === 'local' && this.config.get('NODE_ENV') !== 'production'
+          ? 'http://localhost:4000/uploads'
+          : '');
+    if (!base || (this.provider === 'sftp' && !origin))
+      throw new Error('CDN_BASE_URL is required.');
     let url: URL;
     try {
       url = new URL(base);
     } catch {
-      throw new InternalServerErrorException('Invalid CDN_PUBLIC_BASE_URL.');
+      throw new InternalServerErrorException('Invalid CDN base URL.');
     }
     if (
       !['http:', 'https:'].includes(url.protocol) ||
+      (origin && url.pathname !== '/uploads') ||
+      ((this.provider !== 'local' || this.config.get('NODE_ENV') === 'production') &&
+        url.protocol !== 'https:') ||
       url.username ||
       url.password ||
       url.search ||
       url.hash
     ) {
-      throw new InternalServerErrorException('Invalid CDN_PUBLIC_BASE_URL.');
+      throw new InternalServerErrorException('Invalid CDN base URL.');
     }
     return base.replace(/[/]+$/, '') + '/' + key;
   }
@@ -101,11 +142,7 @@ export class CdnService {
     if (mime === 'application/pdf') return buffer.subarray(0, 5).toString() === '%PDF-';
     return false;
   }
-  private async remoteRequest(
-    method: 'PUT' | 'DELETE',
-    key: string,
-    file?: CdnUploadFile,
-  ): Promise<void> {
+  private httpEndpoint() {
     const endpoint = this.config.get<string>('CDN_API_URL');
     const token = this.config.get<string>('CDN_API_TOKEN');
     if (!endpoint || !token)
@@ -123,6 +160,13 @@ export class CdnService {
         'CDN_API_URL must be an HTTPS URL without credentials, query or fragment.',
       );
     }
+    if (url.hostname.replace(/\.$/, '') === 'media-asset-management.spsyndicate.net')
+      throw new Error('Use SFTP for the read-only CDN.');
+    return { endpoint, token };
+  }
+
+  private async remoteRequest(method: 'PUT' | 'DELETE', key: string, file?: CdnUploadFile) {
+    const { endpoint, token } = this.httpEndpoint();
     try {
       const response = await fetch(endpoint.replace(/[/]+$/, '') + '/' + this.validateKey(key), {
         method,
@@ -161,28 +205,66 @@ export class CdnService {
     const limit = options.purpose === 'image' ? 5 * 1024 * 1024 : CDN_MAX_FILE_SIZE;
     if (file.size !== file.buffer.length || file.buffer.length > limit)
       throw new BadRequestException('File exceeds the size limit or has an invalid size.');
+    const name = file.originalname;
+    if (
+      name !== undefined &&
+      (name.length > 255 || /[\\/:\p{Cc}\p{Cf}]/u.test(name) || !name.trim() || /^\.+$/.test(name))
+    )
+      throw new BadRequestException('Invalid filename.');
+    const isPrivate = options.purpose !== 'image';
     const key = [
+      ...(isPrivate ? ['private'] : []),
+      ...(options.ownerId ? ['standalone', this.segment(options.ownerId)] : []),
       this.segment(options.resourceType),
       ...(options.resourceId ? [this.segment(options.resourceId)] : []),
+      'v2',
       options.purpose + 's',
       randomUUID() + '.' + extension,
     ].join('/');
-    const url = this.buildUrl(key);
-    if (this.provider === 'http') await this.remoteRequest('PUT', key, file);
-    else {
+    const url = isPrivate ? '/api/cdn/private?key=' + encodeURIComponent(key) : this.buildUrl(key);
+    let data = file.buffer;
+    if (!isPrivate) {
+      try {
+        const input = sharp(data, { limitInputPixels: 25000000, failOn: 'warning' });
+        const metadata = await input.metadata();
+        if ('image/' + metadata.format !== file.mimetype || (metadata.pages || 1) > 1)
+          throw new Error();
+        data = await input.rotate().toBuffer();
+      } catch {
+        throw new BadRequestException('Upload a valid, single-frame image up to 25 megapixels.');
+      }
+      if (data.length > limit) throw new BadRequestException('Processed image exceeds 5 MB.');
+    }
+    if (!isPrivate && this.provider === 'sftp') {
+      if (!this.sftp) throw new Error('SFTP storage is not initialized.');
+      await this.sftp.put(key, data);
+    } else if (!isPrivate && this.provider === 'http') {
+      await this.remoteRequest('PUT', key, { ...file, buffer: data, size: data.length });
+    } else {
       const target = this.localPath(key);
       try {
-        await fs.mkdir(path.dirname(target), { recursive: true });
-        await fs.writeFile(target, file.buffer, { flag: 'wx' });
+        await fs.mkdir(path.dirname(target), { recursive: true, mode: isPrivate ? 0o700 : 0o755 });
+        const handle = await fs.open(target, 'wx', isPrivate ? 0o600 : 0o644);
+        try {
+          await handle.writeFile(data).finally(() => handle.close());
+        } catch (error) {
+          await fs.unlink(target).catch(() => undefined);
+          throw error;
+        }
       } catch {
-        throw new InternalServerErrorException('Failed to store the CDN file.');
+        throw new InternalServerErrorException('Failed to store the file.');
       }
     }
-    return { key, url, mimeType: file.mimetype, size: file.buffer.length };
+    return { key, url, mimeType: file.mimetype, size: data.length };
   }
   async deleteFile(key: string): Promise<void> {
     this.validateKey(key);
-    if (this.provider === 'http') return this.remoteRequest('DELETE', key);
+    if (!key.startsWith('private/') && this.provider === 'sftp') {
+      if (!this.sftp) throw new Error('SFTP storage is not initialized.');
+      return this.sftp.delete(key);
+    }
+    if (!key.startsWith('private/') && this.provider === 'http')
+      return this.remoteRequest('DELETE', key);
     try {
       await fs.unlink(this.localPath(key));
     } catch (error) {
@@ -190,11 +272,31 @@ export class CdnService {
         throw new InternalServerErrorException('Failed to delete the CDN file.');
     }
   }
-  // Compatibility for existing asset image callers and stored keys.
-  uploadAssetImage(file: CdnUploadFile | undefined): Promise<CdnUploadResult> {
-    return this.upload(file, { resourceType: 'assets', purpose: 'image' });
+  assertOwner(key: string, ownerId: string) {
+    this.validateKey(key);
+    const prefix = 'standalone/' + this.segment(ownerId) + '/';
+    if (!key.startsWith(prefix) && !key.startsWith('private/' + prefix))
+      throw new ForbiddenException('This file is not owned by your account.');
   }
-  async deleteAssetImage(key: string | null | undefined): Promise<void> {
-    if (key) await this.deleteFile(key);
+
+  async readPrivate(key: string) {
+    if (!key.startsWith('private/')) throw new NotFoundException();
+    const target = this.localPath(key);
+    return fs.readFile(target).catch(() => {
+      throw new NotFoundException('Document unavailable.');
+    });
+  }
+
+  async cleanup(key: string) {
+    try {
+      await this.deleteFile(key);
+    } catch {
+      try {
+        await this.deleteFile(key);
+        return;
+      } catch {
+        Logger.warn('Storage cleanup pending for object ' + key.split('/').pop(), 'CDN');
+      }
+    }
   }
 }

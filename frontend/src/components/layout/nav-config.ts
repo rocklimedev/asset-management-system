@@ -101,8 +101,8 @@ export const NAV_GROUPS: NavGroup[] = [
       },
       {
         to: '/network/areas',
-        label: 'Areas',
-        description: 'Manage physical network areas',
+        label: 'Locations',
+        description: 'Addresses, areas, spaces and map zones',
         icon: Building2,
       },
       {
@@ -160,5 +160,5 @@ export const ROUTE_LABELS: Record<string, string> = {
   settings: 'Settings',
   connectors: 'Connectors',
   racks: 'Racks',
-  areas: 'Areas',
+  areas: 'Locations',
 };
