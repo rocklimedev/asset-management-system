@@ -7,8 +7,9 @@ export class CreateEmployeeDto {
   // BASIC INFORMATION
   // ----------------------------------------------------------
 
+  @IsOptional()
   @IsString()
-  employeeCode!: string;
+  employeeCode?: string;
 
   @IsString()
   name!: string;

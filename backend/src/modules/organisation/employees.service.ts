@@ -1,10 +1,11 @@
+import { companyPrefix, nextCode } from '../serial-codes';
 import { AssetUnit } from '../assets/models/asset-unit.model';
 import { equipmentSignoff } from './equipment-signoff';
 import { System } from '../assets/models/system.model';
 import { AssetsService } from '../assets/assets.service';
 import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
-import { Op, WhereOptions } from 'sequelize';
+import { UniqueConstraintError, Op, WhereOptions } from 'sequelize';
 
 import { CreateEmployeeDto } from './dto/create-employee.dto';
 import { UpdateEmployeeDto } from './dto/update-employee.dto';
@@ -335,24 +336,30 @@ export class EmployeesService {
   // ============================================================
 
   async create(dto: CreateEmployeeDto, actor: AuthUser) {
-    const employee = await this.employeeModel.create({
-      ...dto,
-
-      joiningDate: dto.joiningDate ? new Date(dto.joiningDate) : null,
-    } as Employee);
-
-    // ------------------------------------------------------------
-    // AUDIT
-    // ------------------------------------------------------------
-
-    await this.audit.log({
-      userId: actor.id,
-      action: 'EMPLOYEE_CREATED',
-      entity: 'Employee',
-      entityId: employee.id,
-    });
-
-    return employee;
+    const organisation = dto.organisationId ? await Organisation.findByPk(dto.organisationId) : null;
+    if (dto.organisationId && !organisation) throw new NotFoundException('Organisation not found.');
+    const prefix = companyPrefix(organisation) + '-EMP';
+    // Concurrent inserts can pick the same serial. Retry only code collisions.
+    for (let attempt = 0; ; attempt++) {
+      const rows = await this.employeeModel.findAll({
+        attributes: ['employeeCode'], raw: true, paranoid: false,
+      });
+      const employeeCode = nextCode(prefix, rows.map(row => row.employeeCode), 3);
+      try {
+        const employee = await this.employeeModel.create({
+          ...dto,
+          employeeCode,
+          joiningDate: dto.joiningDate ? new Date(dto.joiningDate) : null,
+        } as Employee);
+        await this.audit.log({
+          userId: actor.id, action: 'EMPLOYEE_CREATED', entity: 'Employee', entityId: employee.id,
+        });
+        return employee;
+      } catch (error) {
+        if (!(error instanceof UniqueConstraintError) || attempt >= 5 ||
+            !Object.keys(error.fields).some(field => /employeeCode/i.test(field))) throw error;
+      }
+    }
   }
 
   // ============================================================

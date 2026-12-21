@@ -165,7 +165,7 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
         name: editor.name.trim(),
         computerParts: editor.computerParts.trim() || null,
         accessories: editor.accessories.trim() || null,
-        systemTag: editor.systemTag.trim(),
+        ...(system && { systemTag: editor.systemTag.trim() }),
         notes: editor.notes.trim() || null,
         organisationId: editor.organisationId || null,
       };
@@ -319,9 +319,10 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
                 <Label htmlFor="system-tag">System tag</Label>
                 <Input
                   id="system-tag"
-                  required
+                  readOnly={!system}
+                  required={!!system}
                   maxLength={100}
-                  placeholder="COMP-001"
+                  placeholder="Assigned on save"
                   value={editor.systemTag}
                   onChange={(e) => setEditor((c) => ({ ...c, systemTag: e.target.value }))}
                 />
@@ -656,7 +657,7 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
                 Boolean(laptop && !laptop.assetUnitId) ||
                 !editor.categoryId ||
                 !editor.name.trim() ||
-                !editor.systemTag.trim()
+                Boolean(system && !editor.systemTag.trim())
               }
             >
               {busy ? 'Saving…' : system ? 'Save changes' : 'Create system'}
