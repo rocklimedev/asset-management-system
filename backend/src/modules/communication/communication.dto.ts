@@ -41,16 +41,10 @@ export class AssignProfileDto {
 export class ProvisionDto {
   @IsOptional() @IsEmail() @MaxLength(254) email?: string;
   @IsOptional() @IsString() @Matches(/^[a-z0-9.-]+$/) @MaxLength(253) domain?: string;
-  // A request-only secret; never copied into workflow data, logs or responses.
-  @ValidateIf((_o, value) => value !== undefined)
-  @IsString()
-  @MinLength(12)
-  @MaxLength(128)
-  temporaryPassword?: string;
   @IsString() @Matches(/^[A-Za-z0-9_-]{8,100}$/) idempotencyKey!: string;
 }
 export class RetryDto extends ProvisionDto {
-  @IsOptional() @IsIn(['MAIL', 'CLIQ', 'CHANNELS', 'WELCOME', 'ACTIVATION']) step?: string;
+  @IsOptional() @IsIn(['CLIQ', 'CHANNELS', 'ACTIVATION']) step?: string;
 }
 export class ActivationDto {
   @IsString() @MinLength(10) @MaxLength(500) confirmation!: string;

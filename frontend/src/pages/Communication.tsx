@@ -29,7 +29,7 @@ export default function Communication() {
     <div className="mx-auto max-w-6xl space-y-6 p-6">
       <PageHeader
         title="Communication"
-        description="Zoho Mail, Cliq channels, bots and employee onboarding in one place."
+        description="Zoho Cliq channels, bots and employee onboarding in one place."
         actions={
           <Link to="/settings/connectors" className={buttonVariants({ variant: 'outline' })}>
             <Plug aria-hidden="true" />

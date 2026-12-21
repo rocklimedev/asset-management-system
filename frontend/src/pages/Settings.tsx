@@ -317,7 +317,7 @@ export default function Settings() {
             Connectors
           </CardTitle>
           <CardDescription>
-            Connect Zoho Mail and Cliq, check connection health and manage access.
+            Connect Zoho Cliq, check connection health and manage access.
           </CardDescription>
         </CardHeader>
         <Link to="/settings/connectors" className={buttonVariants()}>

@@ -37,7 +37,7 @@ export function CommunicationSetup({
           <CardHeader>
             <CardTitle>Connect your communication tools</CardTitle>
             <CardDescription>
-              Authorize Zoho Mail and Cliq before onboarding employees.
+              Authorize Zoho Cliq before onboarding employees.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -52,8 +52,7 @@ export function CommunicationSetup({
               </p>
             )}
             <p className="text-sm text-muted-foreground">
-              Use connector settings to authorize the organisation, enable Mail and Cliq, and test
-              both connections. Your administrator also needs to configure the welcome email sender.
+              Use connector settings to authorize Zoho Cliq and test the connection.
             </p>
             <div className="flex flex-wrap gap-2">
               <Link

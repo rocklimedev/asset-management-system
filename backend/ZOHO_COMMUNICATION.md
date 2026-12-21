@@ -1,29 +1,8 @@
 # Zoho integration and employee communication
 
-## Welcome email setup
+## Cliq-only access
 
-Full onboarding now runs MAIL, CLIQ, CHANNELS, WELCOME, then ACTIVATION. WELCOME
-sends plaintext sign-in guidance and assigned channel names to the employee's company
-mailbox. Passwords are never included; IT must deliver initial credentials separately.
-Activation remains a separate administrator attestation. Existing completed tasks are
-preserved; the next provisioning run adds the WELCOME task. No new schema migration
-is needed beyond migration 011.
-
-Configure `ZOHO_WELCOME_ACCOUNT_ID` and `ZOHO_WELCOME_FROM` for the sender mailbox
-owned by the OAuth-authenticated account. Reconnect Zoho to grant the newly required
-`ZohoMail.messages.CREATE` scope. The sender must match that authenticated account,
-as specified by https://www.zoho.com/mail/help/api/post-send-an-email.html.
-Use the existing Communication page to assign a profile, review channels and run
-full onboarding. Configure and test against a test employee before live rollout.
-
-Successful welcome sends are checkpointed and skipped on retries. An attempted send
-without a confirmed response is blocked with `WELCOME_DELIVERY_REQUIRES_RECONCILIATION`
-on retry. An administrator must inspect the sender's Sent folder/provider records.
-If sent, mark the employee's `WELCOME_DELIVERY` integration log as COMPLETED and retry
-WELCOME. Only after verifying that it was never sent should an administrator remove
-that delivery marker and retry. Do not clear markers solely because of a timeout.
-Task completion means Zoho accepted the message, not that the recipient read it or
-that final delivery is guaranteed. No welcome messages are sent during deployment.
+Onboarding uses existing email addresses. To retire a combined grant, disconnect after updating the backend and connect again with Cliq permissions.
 
 ## Existing architecture and implementation choices
 
@@ -54,8 +33,7 @@ Modules:
 
 * `src/modules/zoho-auth`: data-center allowlist, OAuth state, code exchange, encrypted
   access/refresh tokens, expiry, distributed refresh locking, revocation, safe error filter.
-* `src/modules/connectors`: typed provider registry, shared Zoho HTTP adapter, Mail and
-  Cliq providers, connector health, lifecycle and capability discovery. Communication
+* `src/modules/connectors`: typed provider registry, shared Zoho HTTP adapter, Cliq provider, connector health, lifecycle and capability discovery. Communication
   never reads tokens or constructs Zoho API requests.
 * `src/modules/communication`: validated DTOs, naming/domain policy, profile/channel
   management, employee plan snapshots, provisioning, verification, retries and audit trail.
@@ -76,16 +54,9 @@ Reviewed November 13, 2026:
 * [OAuth server applications](https://www.zoho.com/developer/oauth/web-server-apps/overview.html)
 * [OAuth token revocation](https://www.zoho.com/developer/oauth/revoke-oauth-token.html)
 * [OAuth data centers](https://www.zoho.com/developer/oauth/multi-dc-support.html)
-* [Mail API data centers](https://www.zoho.com/mail/help/api/getting-started-with-api.html)
-* [Mail account creation](https://www.zoho.com/mail/help/api/post-add-user-to-org.html)
-* [Mail identity lookup](https://www.zoho.com/mail/help/api/get-single-user.html)
-* [Authenticated Mail accounts](https://www.zoho.com/mail/help/api/get-all-users-accounts.html)
 * [Cliq v2 Users and Channels](https://www.zoho.com/cliq/help/restapi/v2/)
 
-The adapter intentionally uses the documented v2 Cliq API requested in the brief;
-Zoho also publishes v3. Mail uses `/api/organization/{zoid}/accounts`, with an independent
-Mail account ID and Zoho user ID. Cliq uses `/api/v2/users/{email}` to resolve its user ID,
-and `/api/v2/users` for optional invitations. Mail creation does not prove Cliq eligibility.
+Cliq uses /api/v2/users/{email} for lookup and /api/v2/users for invitations.
 Cliq supports channel/team IDs during invitation, but this implementation assigns channels
 separately, after resolving an active identity in the configured organization. Membership
 calls use `/api/v2/channels/{channel_id}/members` and stable `user_ids`, never channel names.
@@ -95,9 +66,6 @@ Scopes (no `.ALL` grants requested):
 
 | Scope | Purpose |
 | --- | --- |
-| `ZohoMail.organization.accounts.READ` | Availability checks, account verification and organization access test |
-| `ZohoMail.organization.accounts.CREATE` | Create a company Mail account |
-| `ZohoMail.accounts.READ` | Read the connected administrator's own Mail identity for status |
 | `ZohoCliq.Users.READ` | Resolve an employee's separate Cliq identity and activation status |
 | `ZohoCliq.Users.CREATE` | Optional Cliq invitation / provisioning |
 | `ZohoCliq.Channels.READ` | Channel directory and membership verification |
@@ -108,9 +76,7 @@ Scopes (no `.ALL` grants requested):
 The status response reports required, granted and missing scopes. If an OAuth exchange
 omits its scope field, the exact consent request is retained. Scope possession alone
 does not prove organization privileges: connection tests and real operations enforce
-remote authorization and update connector health. Organization ID is configured explicitly;
-organization name is nullable because partner organization access is not requested.
-Connected account email is populated by a successful Mail connection test.
+remote authorization. The connection verifies the Cliq organization on reconnect.
 
 ## Setup and configuration
 
@@ -126,8 +92,7 @@ Connected account email is populated by a successful Mail connection test.
    the corresponding DC in the console if using a client registered in another DC.
 4. Generate a separate 32-byte key using the command below. Back it up securely alongside
    encrypted database backups. Do not change it without re-encrypting or reconnecting.
-5. Fill `COMMUNICATION_COMPANY_DOMAINS` with your actual verified Zoho Mail domains;
-   the task's sample domain is not hardcoded. Choose a naming template.
+5. Set COMMUNICATION_COMPANY_DOMAINS to approved domains.
 6. Run the migration and start the backend from `backend/`:
 
 ```powershell
@@ -151,20 +116,16 @@ The migration was supplied but has not been executed against your real database.
 | `JWT_SECRET`, `PORT` | Existing authentication secret and server port |
 | `ZOHO_DATA_CENTER` | `in` default; `us`, `eu`, `au`, `jp`, `ca`, `sa`, `cn` also supported |
 | `ZOHO_ACCOUNTS_BASE_URL` | Optional Accounts origin matching the selected DC |
-| `ZOHO_API_BASE_URL` | Optional Mail origin matching the selected DC (not `zohoapis`) |
 | `ZOHO_CLIQ_BASE_URL` | Optional Cliq origin matching the selected DC |
 | `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET` | Server application credentials |
 | `ZOHO_REDIRECT_URI` | Exact registered backend callback URL |
-| `ZOHO_ORGANIZATION_ID` | Numeric Zoho Mail organization ID (`zoid`), not an internal organization UUID |
 | `ZOHO_TOKEN_ENCRYPTION_KEY` | 64 hex characters from 32 random bytes |
 | `ZOHO_ADDITIONAL_SCOPES` | Optional additional officially supported OAuth scopes |
 | `ZOHO_CLIQ_ALLOW_CREATE` | Set `true` only when admin API invitations are approved; default false |
 | `COMMUNICATION_COMPANY_DOMAINS` | Comma-separated company domains, first is default |
 | `COMMUNICATION_EMAIL_PATTERN` | Default `{first}.{last}`; supports `{first}`, `{last}`, `{initial}` and literal valid local-part characters |
 
-India origins are `https://accounts.zoho.in`, `https://mail.zoho.in`,
-`https://cliq.zoho.in`. Canada uses `accounts.zohocloud.ca`, `mail.zohocloud.ca`,
-`cliq.zohocloud.ca`. Other supported DCs use their documented `zoho` domain.
+India uses accounts.zoho.in and cliq.zoho.in.
 Remove explicit URL overrides when changing DC; arbitrary origins are rejected to prevent
 credential exfiltration. Callback-supplied `accounts-server` is never used as an HTTP target.
 Changing the configured organization/DC while communication mappings exist is rejected
@@ -181,7 +142,7 @@ IDs in paths are internal UUIDs; external Zoho IDs are stored separately.
 | --- | --- | --- |
 | GET `integrations/zoho/auth/url` | `integrations:manage` | `{authorizationUrl,expiresIn}`; navigate browser to URL |
 | GET `integrations/zoho/auth/callback` | Single-use state and initiating admin's current grant | Zoho sends `state`, `code` or `error`; returns safe status JSON |
-| GET `integrations/zoho/status` | `integrations:read` | Organization, account email, DC, token health/expiry, timestamps and scopes |
+| GET `integrations/zoho/status` | `integrations:read` | Organization, DC, token health/expiry, timestamps and scopes |
 | POST `integrations/zoho/reconnect` | `integrations:manage` | New consent URL |
 | POST `integrations/zoho/disconnect` | `integrations:manage` | Revoke refresh token and clear stored tokens; preserve employee records |
 | POST `integrations/zoho/test-connection` | `integrations:manage` | `{items:[{provider,healthy}]}`; inspect per-provider status for errors |
@@ -202,11 +163,10 @@ IDs in paths are internal UUIDs; external Zoho IDs are stored separately.
 | GET `communication/bots/:id` | `communication:read` | One bot summary plus handler types; numeric Cliq bot ID only |
 | POST `communication/employees/:employeeId/preview` | `communication:read` | Assignment body below; resolves desired channels without writes |
 | POST `communication/employees/:employeeId/assign-profile` | `communication:employees:manage` | Save assignment snapshot and reset channel task |
-| POST `communication/employees/:employeeId/provision-email` | `communication:employees:provision` | Provision body; run through Mail verification |
 | POST `communication/employees/:employeeId/provision-cliq` | `communication:employees:provision` | Provision body; run through active Cliq verification |
 | POST `communication/employees/:employeeId/onboard` | `communication:employees:provision` | Provision body; run all steps |
-| POST `communication/employees/:employeeId/sync-channels` | `communication:employees:manage` | Provision body; reverify channel memberships; requires Mail/Cliq tasks complete |
-| POST `communication/employees/:employeeId/retry` | `communication:employees:provision` | Provision body plus optional `step`: MAIL / CLIQ / CHANNELS / WELCOME / ACTIVATION |
+| POST `communication/employees/:employeeId/sync-channels` | `communication:employees:manage` | Provision body; reverify channel memberships; requires Cliq tasks complete |
+| POST `communication/employees/:employeeId/retry` | `communication:employees:provision` | Provision body plus optional `step`: CLIQ / CHANNELS / ACTIVATION |
 | GET `communication/employees/:employeeId/status` | `communication:read` | Account, workflow, tasks, plan and assignments |
 | GET `communication/employees/:employeeId/logs` | `communication:read` | Last 200 safe audit events |
 | DELETE `communication/employees/:employeeId/channels/:channelId` | `communication:employees:manage` | Explicit verified removal; first remove channel from employee's plan |
@@ -250,11 +210,7 @@ Provision body:
 }
 ```
 
-Optionally send an authorized `email` override and request-only `temporaryPassword`
-(12–128 characters meeting your Zoho password policy). Submit secrets over HTTPS from
-a secure UI/client, never via URL, shared examples, command history or debug logging.
-Initial create needs the temporary password; retrying verified accounts does not.
-Neither secret is stored in the workflow, idempotency request, logs or response.
+Optionally supply an existing company email using the email field.
 
 State response shape (fields shown selectively):
 
@@ -263,14 +219,11 @@ State response shape (fields shown selectively):
   "employeeId": "33333333-3333-4333-8333-333333333333",
   "account": {
     "email": "rahul.sharma@company.example",
-    "mailAccountId": "123000001",
-    "mailUserId": "12345",
     "cliqUserId": "12345",
     "activationStatus": "REQUIRES_MANUAL_ACTION"
   },
   "workflow": { "status": "REQUIRES_MANUAL_ACTION" },
   "tasks": [
-    { "taskType": "MAIL", "status": "COMPLETED", "attemptCount": 1 },
     { "taskType": "CLIQ", "status": "COMPLETED", "attemptCount": 1 },
     { "taskType": "CHANNELS", "status": "COMPLETED", "attemptCount": 2 },
     { "taskType": "ACTIVATION", "status": "REQUIRES_MANUAL_ACTION", "lastError": "ADMIN_SECURE_ACTIVATION_REQUIRED" }
@@ -306,7 +259,7 @@ require a single primary database; do not route lock statements across replica c
 
 Idempotency keys identify the employee, requested email/domain, operation and optional
 retry step. Reusing a key for different intent returns 409. Successful tasks are retained;
-retrying a failed channel step never recreates Mail/Cliq users. Use a new key when invoking
+retrying a failed channel step never recreates Cliq users. Use a new key when invoking
 a different endpoint or changing the desired operation. Explicit channel sync rechecks
 completed memberships. Lock contention returns 409; retry with bounded backoff.
 
@@ -317,16 +270,13 @@ requires administrator reconciliation instead of risking a second create. Check 
 Admin Console, create the reserved identity there if definitively absent, then retry.
 The same principle prevents repeated Cliq invitations after uncertain results.
 
-Mail creation sets `oneTimePassword=true`. The operator must follow the organization's
-approved secure activation/reset process in Zoho Admin Console. The app does not send
-passwords, invent an activation link, store a recoverable initial password or claim it
-can verify an employee's first-login password change through these APIs. Activation is
+Activation is
 an explicit administrator attestation, separately audited. Until then the activation
 step remains manual. Do not enter passwords or activation tokens in confirmation text.
 
 Cliq creation can return accepted invitations or partial failures; an invitation alone
 is not treated as an active user. Accept invitations in Zoho first, then retry. The
-connected user must have appropriate Mail organization and Cliq admin/channel rights.
+connected user must have appropriate Cliq admin/channel rights.
 OAuth scopes do not override those rights, license limits, channel permissions, SSO or
 Zoho One/Directory-managed user policies. If People integration requires additional
 scopes, add only the documented scopes required by your organization. No live tenant
@@ -355,7 +305,7 @@ node --test test/*.test.cjs
 The integration test file uses mocked Zoho HTTP and storage; ordinary tests require no
 live credentials. It covers URL/state/callback, encryption, refresh concurrency, revoked
 tokens, current revocation transport, connector registration, email collision handling,
-Mail creation/verification, separate Cliq identities, membership deduplication,
+separate Cliq identities, membership deduplication,
 pagination, partial failure/retry, ambiguous creation recovery, DTO validation and RBAC.
 It does not replace a real MySQL migration or real-tenant acceptance test.
 
@@ -377,21 +327,16 @@ Manual acceptance:
 3. Request the authorization URL using an authorized administrator JWT. Open it in that
    administrator's browser, consent with the correct organization's Zoho admin account,
    and confirm the callback reports CONNECTED without token values.
-4. Test both connectors. Confirm connected account email, DC and health; verify the
-   organization ID and administrator identity in Zoho Console. Test scope/privilege
-   failures before enabling invitations.
+4. Test Cliq before enabling invitations.
 5. Sync the channel directory, create a profile using returned local mapping UUIDs,
    preview and assign it to the existing test employee. Confirm the chosen channels.
-6. Start onboarding with a new idempotency key and a securely supplied temporary password.
-   Check Mail account ID and Zoho user ID, then separately check the active Cliq identity.
+6. Start onboarding with a new idempotency key and check the Cliq identity.
    If an invitation is pending, accept it and retry with the same intended operation.
 7. Verify memberships in both the API and Cliq UI. Confirm membership writes use external
    channel/user IDs and a repeated onboard request creates no extra account or membership.
 8. Complete the approved secure first-login/reset process. Call confirm-activation with
    an administrator confirmation, and verify the full workflow becomes COMPLETED.
-9. Simulate a channel permission failure or disable the Cliq connector after Mail
-   completes. Inspect step/error/attempt records, restore access and retry. Confirm the
-   Mail ID stays unchanged. Test a channel-only retry and an explicit membership sync.
+9. Test channel retries and verify the Cliq identity stays unchanged.
 10. Create another test employee with the same name. Confirm a numeric email suffix.
     Check that an outside-domain override is rejected and an occupied override conflicts.
 11. In a test DB only, expire `tokenExpiresAt`, make concurrent provider requests and

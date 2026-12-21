@@ -58,7 +58,7 @@ export class ZohoTokenService {
       );
     return data;
   }
-  async save(data: any, refresh?: string) {
+  async save(data: any, org: string, refresh?: string) {
     if (
       typeof data.access_token !== 'string' ||
       !data.access_token ||
@@ -81,7 +81,7 @@ export class ZohoTokenService {
         expires: new Date(Date.now() + Number(data.expires_in) * 1000),
         scopes: scopes.length ? JSON.stringify(scopes) : null,
         dc: config.dc,
-        org: config.organizationId,
+        org,
       },
     );
   }
@@ -95,7 +95,7 @@ export class ZohoTokenService {
             !row ||
             row.status !== 'CONNECTED' ||
             row.dataCenter !== zohoConfig().dc ||
-            row.organizationId !== zohoConfig().organizationId
+            !row.organizationId
           )
             throw new ZohoFailure('RECONNECT_REQUIRED');
           if (new Date(row.tokenExpiresAt).getTime() > Date.now() + 60000)
@@ -109,7 +109,7 @@ export class ZohoTokenService {
               client_id: config.clientId,
               client_secret: config.clientSecret,
             });
-            await this.save(result, refresh);
+            await this.save(result, row.organizationId, refresh);
             return result.access_token as string;
           } catch (error) {
             await this.store.run(
