@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8" /><title>Connect Cliq</title>
+<p>Return to the app to continue.</p>
+<script>
+  const params = new URLSearchParams(location.hash.slice(1));
+  history.replaceState(null, '', location.pathname);
+  const channel = new BroadcastChannel('cliq-' + params.get('state'));
+  channel.postMessage(params.get('code'));
+  channel.close();
+  window.close();
+</script>

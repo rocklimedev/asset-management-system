@@ -84,15 +84,6 @@ export class CommunicationController {
   ) {
     return this.service.assign(id, dto, actor.id);
   }
-  @Post('employees/:employeeId/provision-email')
-  @RequirePermissions('communication:employees:provision')
-  mail(
-    @Param('employeeId', ParseUUIDPipe) id: string,
-    @Body() dto: ProvisionDto,
-    @CurrentUser() actor: AuthUser,
-  ) {
-    return this.service.provision(id, dto, actor.id, 'MAIL');
-  }
   @Post('employees/:employeeId/provision-cliq')
   @RequirePermissions('communication:employees:provision')
   cliq(

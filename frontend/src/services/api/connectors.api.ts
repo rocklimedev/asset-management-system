@@ -8,6 +8,7 @@ export interface ZohoStatus {
   dataCenter?: string;
   tokenHealth?: string;
   lastAuthenticatedAt?: string;
+  scopes?: string[];
   missingScopes: string[];
 }
 

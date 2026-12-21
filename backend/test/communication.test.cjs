@@ -5,7 +5,7 @@ const { createHash } = require('node:crypto');
 const { CredentialCrypto } = require('../dist/modules/credentials/credential-crypto');
 const { ZohoAuthService } = require('../dist/modules/zoho-auth/zoho-auth.service');
 const { ZohoTokenService, ZohoFailure } = require('../dist/modules/zoho-auth/zoho-token.service');
-const { ZohoMailConnector, ZohoCliqConnector } = require('../dist/modules/connectors/zoho.providers');
+const { ZohoCliqConnector } = require('../dist/modules/connectors/zoho.providers');
 const { ConnectorRegistry } = require('../dist/modules/connectors/connectors.module');
 const { ZohoHttpService } = require('../dist/modules/connectors/zoho-http.service');
 const { IntegrationStore } = require('../dist/modules/connectors/integration.store');
@@ -15,57 +15,8 @@ const { REQUIRED_SCOPES, zohoConfig } = require('../dist/modules/zoho-auth/zoho-
 const originalFetch = global.fetch;
 afterEach(() => { global.fetch = originalFetch; });
 
-test('welcome uses authenticated sender, plaintext guidance and no credentials', async () => {
-  process.env.ZOHO_WELCOME_ACCOUNT_ID = '987';
-  process.env.ZOHO_WELCOME_FROM = 'it@company.test';
-  let request;
-  const connector = new ZohoMailConnector({ request: async (...args) => {
-    request = args; return { data: { messageId: 'message-1' } };
-  } }, {}, {});
-  await connector.sendWelcome('new@company.test', 'New Employee', ['Engineering']);
-  assert.equal(request[1], '/api/accounts/987/messages');
-  assert.equal(request[3].fromAddress, 'it@company.test');
-  assert.equal(request[3].toAddress, 'new@company.test');
-  assert.equal(request[3].mailFormat, 'plaintext');
-  assert.match(request[3].content, /Engineering/);
-  assert.match(request[3].content, /separate secure channel/);
-  delete process.env.ZOHO_WELCOME_ACCOUNT_ID;
-  delete process.env.ZOHO_WELCOME_FROM;
-  await assert.rejects(connector.sendWelcome('new@company.test', 'New', []), /WELCOME_SENDER/);
-});
-
-test('welcome checkpoints prevent duplicate sends after success or ambiguous delivery', async () => {
-  process.env.ZOHO_WELCOME_ACCOUNT_ID = '987';
-  process.env.ZOHO_WELCOME_FROM = 'it@company.test';
-  let delivery, sends = 0, ambiguous = false;
-  const store = {
-    one: async () => delivery ? { status: delivery } : null,
-    rows: async () => [{ channelName: 'Engineering' }],
-    log: async () => { delivery = 'IN_PROGRESS'; },
-    run: async () => { delivery = 'COMPLETED'; },
-  };
-  const service = new CommunicationService(store, { mail: { sendWelcome: async () => {
-    sends++;
-    if (ambiguous) throw new ZohoFailure('API_UNAVAILABLE_OR_AMBIGUOUS', true);
-  } } });
-  service.account = async () => ({ email: 'new@company.test' });
-  const employee = { id: 'employee', name: 'New Employee' };
-  try {
-    await service.welcome(employee, 'admin');
-    await service.welcome(employee, 'admin');
-    assert.equal(sends, 1);
-    delivery = undefined;
-    ambiguous = true;
-    await assert.rejects(service.welcome(employee, 'admin'), /AMBIGUOUS/);
-    await assert.rejects(service.welcome(employee, 'admin'), /RECONCILIATION/);
-    assert.equal(sends, 2);
-  } finally {
-    delete process.env.ZOHO_WELCOME_ACCOUNT_ID;
-    delete process.env.ZOHO_WELCOME_FROM;
-  }
-});
 Object.assign(process.env, { ZOHO_DATA_CENTER: 'in', ZOHO_CLIENT_ID: 'client', ZOHO_CLIENT_SECRET: 'secret',
-  ZOHO_REDIRECT_URI: 'https://example.test/api/integrations/zoho/auth/callback', ZOHO_ORGANIZATION_ID: '123',
+  ZOHO_REDIRECT_URI: 'https://example.test/api/integrations/zoho/auth/callback',
   ZOHO_TOKEN_ENCRYPTION_KEY: 'ab'.repeat(32), COMMUNICATION_COMPANY_DOMAINS: 'company.test' });
 
 test('OAuth URL uses India endpoints, minimal scopes and opaque stored state', async () => {
@@ -76,17 +27,22 @@ test('OAuth URL uses India endpoints, minimal scopes and opaque stored state', a
   assert.equal(url.origin, 'https://accounts.zoho.in');
   assert.equal(url.searchParams.get('access_type'), 'offline');
   assert.deepEqual(url.searchParams.get('scope').split(','), REQUIRED_SCOPES);
+  assert.ok(REQUIRED_SCOPES.every(s => s.startsWith('ZohoCliq.')));
   const state = url.searchParams.get('state');
   assert.equal(writes[0].params.hash, createHash('sha256').update(state).digest('hex'));
   assert.ok(!JSON.stringify(writes).includes(state));
 });
 
-test('OAuth callback consumes state once, validates admin and saves exchanged tokens', async () => {
+test('OAuth callback consumes state once, validates admin and saves exchanged tokens', async t => {
+  t.mock.method(global, 'fetch', async url => {
+    assert.equal(url, 'https://cliq.zoho.in/api/v2/users?limit=5');
+    return Response.json({data:[{zoid:123}]});
+  });
   let used = false, saved, exchange;
   const store = { locked: async (_key, action) => action(), log: async () => {},
-    one: async sql => sql.includes('zoho_oauth_states') ? used ? undefined : { actorId: 'admin', dataCenter: 'in', organizationId: '123', scopes: REQUIRED_SCOPES } : { scopes: REQUIRED_SCOPES, status: 'CONNECTED' },
+    one: async sql => sql.includes('zoho_oauth_states') ? used ? undefined : { actorId: 'admin', dataCenter: 'in', organizationId: '', scopes: REQUIRED_SCOPES } : { scopes: REQUIRED_SCOPES, status: 'CONNECTED' },
     run: async sql => { if (sql.includes('usedAt')) used = true; } };
-  const auth = new ZohoAuthService(store, { tokenRequest: async (_path, params) => { exchange = params; return { access_token: 'access', refresh_token: 'refresh', expires_in: 3600 }; }, save: async data => { saved = data; } });
+  const auth = new ZohoAuthService(store, { tokenRequest: async (_path, params) => { exchange = params; return { access_token: 'access', refresh_token: 'refresh', expires_in: 3600 }; }, save: async (data, org) => { assert.equal(org, "123"); saved = data; } });
   const result = await auth.callback('opaque-state', 'code');
   assert.equal(exchange.grant_type, 'authorization_code');
   assert.equal(saved.scope, REQUIRED_SCOPES.join(','));
@@ -153,13 +109,12 @@ test('token revocation sends Basic client authentication and accepts empty succe
 });
 
 test('registry rejects duplicate or unsupported providers and capabilities', () => {
-  const mail = { provider: 'zoho-mail', getCapabilities: () => ['mail.create'] };
   const cliq = { provider: 'zoho-cliq', getCapabilities: () => ['channels.add'] };
-  const registry = new ConnectorRegistry(mail, cliq);
+  const registry = new ConnectorRegistry(cliq);
   assert.equal(registry.get('zoho-cliq', 'channels.add'), cliq);
   assert.throws(() => registry.get('zoho-mail', 'channels.add'));
   assert.throws(() => registry.get('github'));
-  assert.throws(() => registry.register(mail));
+  assert.throws(() => registry.register(cliq));
 });
 
 test('email policy supports custom naming, numeric collisions and domain validation', async () => {
@@ -171,20 +126,8 @@ test('email policy supports custom naming, numeric collisions and domain validat
   await assert.rejects(availableEmail('Rahul Sharma', 'evil.test', undefined, exists), /company domain/);
 });
 
-test('Mail creates a separate account with one-time password and verifies returned identity', async () => {
-  const calls = [];
-  const http = { request: async (...args) => { calls.push(args); return args[2] === 'POST' ? { data: { accountId: 'mail-id', zuid: 'user-id' } }
-    : { data: { accountId: 'mail-id', zuid: 'user-id', primaryEmailAddress: 'rahul@company.test', enabled: true, mailboxStatus: 'enabled' } }; } };
-  const provider = new ZohoMailConnector(http, {}, {});
-  assert.equal((await provider.create('rahul@company.test', 'Rahul Sharma', 'temporary-secret')).id, 'mail-id');
-  assert.equal(calls[0][1], '/api/organization/123/accounts');
-  assert.equal(calls[0][3].oneTimePassword, true);
-  assert.equal(calls[0][3].role, 'member');
-  assert.equal(calls.length, 2);
-});
-
 test('Cliq rejects inactive or cross-organization identity as a usable account', async () => {
-  const provider = new ZohoCliqConnector({ request: async () => ({ data: { id: 'cliq-id', zoid: '123', email_id: 'rahul@company.test', status: 'invited' } }) }, {});
+  const provider = new ZohoCliqConnector({ request: async () => ({ data: { id: 'cliq-id', zoid: '123', email_id: 'rahul@company.test', status: 'invited' } }) }, {organizationId: async () => '123'});
   assert.equal((await provider.lookup('rahul@company.test')).active, false);
   provider.http = { request: async () => ({ data: { id: 'cliq-id', zoid: '999', email_id: 'rahul@company.test', status: 'active' } }) };
   await assert.rejects(provider.lookup('rahul@company.test'), /MISMATCH/);
@@ -207,12 +150,12 @@ test('HTTP rejects permission and rate limits, redacts errors and blocks disable
   const writes = [];
   const service = new ZohoHttpService({ one: async () => ({ enabled: true }), run: async (_s, v) => writes.push(v) }, { getAccessToken: async () => 'token' });
   global.fetch = async () => new Response(JSON.stringify({ message: 'echoed-password' }), { status: 403 });
-  await assert.rejects(service.request('zoho-mail', '/api/test', 'POST', { password: 'secret' }), /PERMISSION_DENIED/);
+  await assert.rejects(service.request('zoho-cliq', '/api/test', 'POST', { password: 'secret' }), /PERMISSION_DENIED/);
   assert.ok(!JSON.stringify(writes).includes('password'));
   global.fetch = async () => new Response('{}', { status: 429 });
   await assert.rejects(service.request('zoho-cliq', '/api/v2/test', 'POST'), /RATE_LIMITED/);
   service.store = { one: async () => ({ enabled: false }) };
-  await assert.rejects(service.request('zoho-mail', '/api/test'), /CONNECTOR_DISABLED/);
+  await assert.rejects(service.request('zoho-cliq', '/api/test'), /CONNECTOR_DISABLED/);
 });
 
 test('pagination traverses all pages and refuses a missing continuation token', async () => {
@@ -251,37 +194,24 @@ test('partial onboarding failure persists successful tasks; retry resumes failed
       if (sql.includes('UPDATE onboarding_tasks SET status=:status')) statuses[params.type] = params.status;
     } };
   const service = new CommunicationService(store, {});
-  let mailCreates = 0, cliqCreates = 0, channelAttempts = 0;
+  let cliqCreates = 0, channelAttempts = 0;
   service.employee = async id => ({ id, name: 'Rahul Sharma' });
-  service.provisionMail = async () => { mailCreates++; };
   service.provisionCliq = async () => { cliqCreates++; };
-  service.welcome = async () => {};
   service.assignChannels = async () => { if (++channelAttempts === 1) throw new ZohoFailure('RATE_LIMITED', true); };
   service.account = async () => ({ activationStatus: 'COMPLETED' });
   service.status = async () => ({ statuses: { ...statuses } });
   const dto = { idempotencyKey: 'request-123', temporaryPassword: 'never-store-this' };
   const first = await service.provision('employee', dto, 'admin');
-  assert.equal(first.statuses.MAIL, 'COMPLETED');
+  assert.equal(first.statuses.CLIQ, 'COMPLETED');
   assert.equal(first.statuses.CHANNELS, 'RETRY_REQUIRED');
   const second = await service.provision('employee', dto, 'admin');
   assert.ok(Object.values(second.statuses).every(status => status === 'COMPLETED'));
-  assert.equal(mailCreates, 1); assert.equal(cliqCreates, 1); assert.equal(channelAttempts, 2);
+  assert.equal(cliqCreates, 1); assert.equal(channelAttempts, 2);
   assert.equal(attempts.CHANNELS, 2);
   assert.ok(!JSON.stringify(audit).includes('never-store-this'));
   await assert.rejects(service.provision('employee', { ...dto, email: 'other@company.test' }, 'admin'), /different input/);
 });
 
-test('ambiguous Mail create is reconciled by lookup without another create', async () => {
-  let creates = 0, saved;
-  const account = { email: 'rahul@company.test', createAttempted: 1 };
-  const store = { one: async () => account, run: async (_sql, params) => { saved = params; } };
-  const service = new CommunicationService(store, { mail: { lookup: async () => ({ id: 'mail', userId: 'user', enabled: true }), create: async () => { creates++; } } });
-  await service.provisionMail({ id: 'employee', name: 'Rahul' }, {});
-  assert.equal(creates, 0); assert.equal(saved.mailId, 'mail');
-  service.registry.mail.lookup = async () => null;
-  await assert.rejects(service.provisionMail({ id: 'employee', name: 'Rahul' }, { temporaryPassword: 'secret' }), /AMBIGUOUS/);
-  assert.equal(creates, 0);
-});
 
 test('RBAC denies employees and requires permission on every integration mutation', () => {
   const { CommunicationController } = require('../dist/modules/communication/communication.module');
@@ -291,7 +221,7 @@ test('RBAC denies employees and requires permission on every integration mutatio
   const { Reflector } = require('@nestjs/core');
   const { PERMISSIONS_KEY } = require('../dist/common/decorator/roles.decorator');
   const guard = new RolesGuard(new Reflector());
-  for (const [Controller, names] of [[CommunicationController, ['createProfile', 'updateProfile', 'deleteProfile', 'syncChannels', 'assign', 'mail', 'cliq', 'onboard', 'syncMemberships', 'retry', 'removeMember', 'activation']],
+  for (const [Controller, names] of [[CommunicationController, ['createProfile', 'updateProfile', 'deleteProfile', 'syncChannels', 'assign', 'cliq', 'onboard', 'syncMemberships', 'retry', 'removeMember', 'activation']],
     [ZohoAuthController, ['url', 'reconnect', 'disconnect']], [ConnectorsController, ['test', 'toggle']]]) {
     for (const name of names) {
       const handler = Controller.prototype[name];
@@ -304,11 +234,10 @@ test('RBAC denies employees and requires permission on every integration mutatio
   }
 });
 
-test('DTOs reject invalid emails, unknown channel IDs and null temporary passwords', async () => {
+test('DTOs reject invalid emails, unknown channel IDs ', async () => {
   const { plainToInstance } = require('class-transformer');
   const { validate } = require('class-validator');
   const { ProvisionDto, ProfileDto, UpdateProfileDto } = require('../dist/modules/communication/communication.dto');
-  assert.ok((await validate(plainToInstance(ProvisionDto, { idempotencyKey: 'request-123', temporaryPassword: null }))).length);
   assert.ok((await validate(plainToInstance(ProvisionDto, { idempotencyKey: 'request-123', email: 'invalid' }))).length);
   assert.ok((await validate(plainToInstance(ProfileDto, { name: 'Backend', code: 'BACKEND', channelIds: ['not-uuid'] }))).length);
   assert.ok((await validate(plainToInstance(UpdateProfileDto, { channelIds: null }))).length);
@@ -317,7 +246,7 @@ test('DTOs reject invalid emails, unknown channel IDs and null temporary passwor
 test('connection status contains metadata and permission gaps without selecting tokens', async () => {
   const auth = new ZohoAuthService({ one: async sql => {
     assert.ok(!sql.includes('encryptedAccessToken') && !sql.includes('encryptedRefreshToken'));
-    return { organizationId: '123', dataCenter: 'in', status: 'CONNECTED', scopes: JSON.stringify(['ZohoMail.accounts.READ']) };
+    return { organizationId: '123', dataCenter: 'in', status: 'CONNECTED', scopes: JSON.stringify(['ZohoCliq.Users.READ']) };
   } }, {});
   const status = await auth.status();
   assert.equal(status.organizationId, '123');
@@ -331,7 +260,7 @@ test('Cliq invitation is separate, gated by configuration and checked for partia
   const provider = new ZohoCliqConnector({ request: async (_p, path, method, body) => {
     if (method === 'POST') { created++; assert.equal(path, '/api/v2/users'); assert.equal(body.users[0].email_id, 'rahul@company.test'); return { data: { success_users: ['rahul@company.test'], failed_users: {} } }; }
     return { data: { id: '1234', zoid: '123', email_id: 'rahul@company.test', status: 'active' } };
-  } }, {});
+  } }, {organizationId: async () => '123'});
   try {
     process.env.ZOHO_CLIQ_ALLOW_CREATE = 'false';
     await assert.rejects(provider.create('rahul@company.test', 'Rahul Sharma'), /ADMIN_INVITATION_REQUIRED/);
@@ -385,7 +314,6 @@ test('Canada uses the official zohocloud.ca origins', () => {
   try {
     process.env.ZOHO_DATA_CENTER = 'ca';
     assert.equal(zohoConfig().accounts, 'https://accounts.zohocloud.ca');
-    assert.equal(zohoConfig().mail, 'https://mail.zohocloud.ca');
     assert.equal(zohoConfig().cliq, 'https://cliq.zohocloud.ca');
   } finally { process.env.ZOHO_DATA_CENTER = old; }
 });
@@ -420,4 +348,33 @@ test('bots use v3 cursor pagination, validate responses and expose only safe fie
     /Bot not found/,
   );
   assert.ok(REQUIRED_SCOPES.includes('ZohoCliq.Bots.READ'));
+});
+
+test('missing, ambiguous and changed Cliq organizations never replace tokens', async t => {
+  let accounts, writes = 0;
+  t.mock.method(global, 'fetch', async () => Response.json({data: accounts}));
+  const auth = new ZohoAuthService({
+    locked: async (_, fn) => fn(), run: async () => {}, log: async () => {},
+    one: async () => ({dataCenter:'in', organizationId:'123', scopes:REQUIRED_SCOPES}),
+  }, {tokenRequest: async () => ({access_token:'access'}), save: async () => writes++});
+  for (accounts of [[], [{zoid:'123'}, {zoid:'456'}], [{zoid:'456'}]])
+    await assert.rejects(auth.callback('state', 'code'), /organization/);
+  assert.equal(writes, 0);
+});
+
+test('legacy connection pins the Cliq organization without requesting Mail', async t => {
+  const writes = [];
+  const store = {
+    one: async () => ({ organizationId:'111', dataCenter:'in', scopes:['ZohoMail.accounts.READ'] }),
+    run: async (_, params) => writes.push(params), log: async () => {},
+  };
+  t.mock.method(global, 'fetch', async url => {
+    assert.equal(url, 'https://cliq.zoho.in/api/v2/users?limit=5');
+    return Response.json({ data:[{zoid:'222'}] });
+  });
+  const auth = new ZohoAuthService(store, { crypto() {}, getAccessToken: async () => 'token' });
+  const result = await auth.authorize('admin');
+  assert.equal(writes[0].expected, '222');
+  assert.equal(writes[1].org, '222');
+  assert.doesNotMatch(result.authorizationUrl, /ZohoMail/);
 });

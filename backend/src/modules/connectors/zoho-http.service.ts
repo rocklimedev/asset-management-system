@@ -10,7 +10,7 @@ export class ZohoHttpService {
     private readonly tokens: ZohoTokenService,
   ) {}
   async request(
-    provider: 'zoho-mail' | 'zoho-cliq',
+    provider: 'zoho-cliq',
     path: string,
     method = 'GET',
     body?: unknown,
@@ -28,7 +28,7 @@ export class ZohoHttpService {
       for (let attempt = 0; attempt < 3; attempt++) {
         let response: Response;
         try {
-          response = await fetch(`${provider === 'zoho-mail' ? config.mail : config.cliq}${path}`, {
+          response = await fetch(`${config.cliq}${path}`, {
             method,
             body: body === undefined ? undefined : JSON.stringify(body),
             redirect: 'error',

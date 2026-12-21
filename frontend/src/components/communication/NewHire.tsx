@@ -107,7 +107,7 @@ export function NewHire({ channels, profiles }: { channels: Channel[]; profiles:
       <CardHeader className="flex-col gap-1">
         <CardTitle>Add a new hire</CardTitle>
         <CardDescription>
-          Creates the employee record. Their company mailbox and Cliq access are created in the next
+          Creates the employee record. Their Cliq access is configured in the next
           steps, only after you start provisioning.
         </CardDescription>
       </CardHeader>
@@ -151,7 +151,7 @@ export function NewHire({ channels, profiles }: { channels: Channel[]; profiles:
             <p id="hire-email-help" className="text-xs text-muted-foreground">
               {emailInvalid
                 ? 'Enter a valid email address.'
-                : 'Personal or existing email. The company mailbox is created separately.'}
+                : 'Enter an existing email address.'}
             </p>
           </div>
           <div className="space-y-2">

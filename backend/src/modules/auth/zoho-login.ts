@@ -3,10 +3,7 @@ import { isEmail } from 'class-validator';
 import { zohoConfig } from '../zoho-auth/zoho-oauth.config';
 
 function settings() {
-  const { accounts, clientId, clientSecret } = zohoConfig();
-  const redirect =
-    process.env.ZOHO_LOGIN_REDIRECT_URI ||
-    (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5173/login');
+  const { accounts, clientId, clientSecret, redirect } = zohoConfig();
   if (!clientId || !clientSecret || !/^(https:\/\/|http:\/\/localhost[:/])/.test(redirect))
     throw new ServiceUnavailableException('Zoho login is not configured.');
   return { accounts, clientId, clientSecret, redirect };
@@ -19,7 +16,7 @@ export function zohoAuthorization(state: string, challenge: string) {
     redirect_uri: redirect,
     response_type: 'code',
     scope: 'email',
-    state,
+    state: 'login.' + state,
     code_challenge: challenge,
     code_challenge_method: 'S256',
   });

@@ -14,17 +14,15 @@ import { RequirePermissions } from '../../common/decorator/roles.decorator';
 import { CurrentUser, AuthUser } from '../../common/decorator/current-user.decorator';
 import { ZohoAuthModule } from '../zoho-auth/zoho-auth.module';
 import { IntegrationStore } from './integration.store';
-import { Connector, ZohoMailConnector, ZohoCliqConnector } from './zoho.providers';
+import { Connector, ZohoCliqConnector } from './zoho.providers';
 import { ZohoHttpService } from './zoho-http.service';
 
 @Injectable()
 export class ConnectorRegistry {
   private readonly providers = new Map<string, Connector>();
   constructor(
-    readonly mail: ZohoMailConnector,
     readonly cliq: ZohoCliqConnector,
   ) {
-    this.register(mail);
     this.register(cliq);
   }
   register(connector: Connector) {
@@ -53,7 +51,7 @@ export class ConnectorsController {
   ) {}
   @Get() async list() {
     const items = await this.store.rows(
-      'SELECT provider,name,description,enabled,health,lastSuccessfulRequest,lastError FROM connectors ORDER BY provider',
+      'SELECT provider,name,description,enabled,health,lastSuccessfulRequest,lastError FROM connectors WHERE provider=\'zoho-cliq\'',
     );
     return {
       items: await Promise.all(
@@ -128,7 +126,7 @@ export class ZohoHealthController {
 }
 @Module({
   imports: [ZohoAuthModule],
-  providers: [ZohoHttpService, ZohoMailConnector, ZohoCliqConnector, ConnectorRegistry],
+  providers: [ZohoHttpService, ZohoCliqConnector, ConnectorRegistry],
   controllers: [ConnectorsController, ZohoHealthController],
   exports: [ConnectorRegistry, ZohoAuthModule],
 })

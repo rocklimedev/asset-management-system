@@ -246,7 +246,7 @@ export class CommunicationService {
       employeeId,
       account:
         (await this.store.one(
-          'SELECT employeeId,email,mailAccountId,mailUserId,cliqUserId,activationStatus FROM employee_communication_accounts WHERE employeeId=:employeeId',
+          'SELECT employeeId,email,cliqUserId,activationStatus FROM employee_communication_accounts WHERE employeeId=:employeeId',
           { employeeId },
         )) || null,
       plan:
@@ -259,7 +259,7 @@ export class CommunicationService {
           employeeId,
         })) || null,
       tasks: await this.store.rows(
-        'SELECT * FROM onboarding_tasks WHERE employeeId=:employeeId ORDER BY taskOrder',
+        'SELECT * FROM onboarding_tasks WHERE employeeId=:employeeId AND taskType IN (\'CLIQ\',\'CHANNELS\',\'ACTIVATION\') ORDER BY taskOrder',
         { employeeId },
       ),
       assignments: await this.store.rows(
@@ -281,7 +281,7 @@ export class CommunicationService {
       VALUES (:id,:employeeId,'PENDING',:actorId,NOW())`,
       { id: randomUUID(), employeeId, actorId },
     );
-    for (const [index, type] of ['MAIL', 'CLIQ', 'CHANNELS', 'WELCOME', 'ACTIVATION'].entries()) {
+    for (const [index, type] of ['CLIQ', 'CHANNELS', 'ACTIVATION'].entries()) {
       await this.store.run(
         `INSERT IGNORE INTO onboarding_tasks (id,employeeId,taskType,taskOrder,status,attemptCount)
         VALUES (:id,:employeeId,:type,:index,'PENDING',0)`,
@@ -343,7 +343,7 @@ export class CommunicationService {
     onlyStep?: string,
     reverify = false,
   ) {
-    return this.store.locked('communication:mail-allocation', () =>
+    return this.store.locked('communication:email-allocation', () =>
       this.store.locked(`employee:${employeeId}`, async () => {
         const employee = await this.employee(employeeId);
         // Idempotency identifies intent, never includes temporary credentials.
@@ -381,11 +381,7 @@ export class CommunicationService {
         );
         if (onlyStep) {
           const dependencies: Record<string, string[]> = {
-            MAIL: [],
-            CLIQ: ['MAIL'],
-            CHANNELS: ['MAIL', 'CLIQ'],
-            WELCOME: ['MAIL', 'CLIQ', 'CHANNELS'],
-            ACTIVATION: ['MAIL'],
+            CLIQ: [], CHANNELS: ['CLIQ'], ACTIVATION: ['CLIQ'],
           };
           const completed = await this.store.rows(
             "SELECT taskType FROM onboarding_tasks WHERE employeeId=:employeeId AND status='COMPLETED'",
@@ -398,15 +394,8 @@ export class CommunicationService {
           )
             throw new ConflictException('Complete prerequisite steps first');
         }
-        if (!onlyStep || onlyStep === 'MAIL') {
-          if (
-            !(await this.task(employeeId, 'MAIL', actorId, () => this.provisionMail(employee, dto)))
-          )
-            return this.status(employeeId);
-        }
-        if (until === 'MAIL') return this.finish(employeeId);
         if (!onlyStep || onlyStep === 'CLIQ') {
-          if (!(await this.task(employeeId, 'CLIQ', actorId, () => this.provisionCliq(employee))))
+          if (!(await this.task(employeeId, 'CLIQ', actorId, () => this.provisionCliq(employee, dto))))
             return this.status(employeeId);
         }
         if (until === 'CLIQ') return this.finish(employeeId);
@@ -414,14 +403,6 @@ export class CommunicationService {
           if (
             !(await this.task(employeeId, 'CHANNELS', actorId, () =>
               this.assignChannels(employeeId),
-            ))
-          )
-            return this.status(employeeId);
-        }
-        if (!onlyStep || onlyStep === 'WELCOME') {
-          if (
-            !(await this.task(employeeId, 'WELCOME', actorId, () =>
-              this.welcome(employee, actorId),
             ))
           )
             return this.status(employeeId);
@@ -442,41 +423,10 @@ export class CommunicationService {
       'SELECT * FROM employee_communication_accounts WHERE employeeId=:employeeId',
       { employeeId },
     );
-    if (!account) throw new ZohoFailure('MAIL_ACCOUNT_REQUIRED');
+    if (!account) throw new ZohoFailure('EMAIL_REQUIRED');
     return account;
   }
-  private async welcome(employee: Record<string, any>, actorId: string) {
-    const prior = await this.store.one(
-      "SELECT status FROM integration_logs WHERE entityId=:employeeId AND operation='WELCOME_DELIVERY' LIMIT 1",
-      { employeeId: employee.id },
-    );
-    if (prior?.status === 'COMPLETED') return;
-    if (prior) throw new ZohoFailure('WELCOME_DELIVERY_REQUIRES_RECONCILIATION');
-    // Validate configuration before recording a potentially irreversible send.
-    if (
-      !/^\d+$/.test(process.env.ZOHO_WELCOME_ACCOUNT_ID || '') ||
-      !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(process.env.ZOHO_WELCOME_FROM || '')
-    )
-      throw new ZohoFailure('WELCOME_SENDER_NOT_CONFIGURED');
-    const account = await this.account(employee.id);
-    const channels = await this.store.rows(
-      `SELECT c.channelName FROM employee_communication_assignments a
-       JOIN communication_channels c ON c.id=a.channelId WHERE a.employeeId=:employeeId AND a.status='COMPLETED'`,
-      { employeeId: employee.id },
-    );
-    // A timeout or process crash must not cause a duplicate welcome email on retry.
-    await this.store.log('WELCOME_DELIVERY', employee.id, 'IN_PROGRESS', actorId);
-    await this.registry.mail.sendWelcome(
-      account.email,
-      employee.name,
-      channels.map((c) => c.channelName),
-    );
-    await this.store.run(
-      "UPDATE integration_logs SET status='COMPLETED' WHERE entityId=:employeeId AND operation='WELCOME_DELIVERY'",
-      { employeeId: employee.id },
-    );
-  }
-  private async provisionMail(employee: Record<string, any>, dto: ProvisionDto) {
+  private async provisionCliq(employee: Record<string, any>, dto: ProvisionDto) {
     let account = await this.store.one(
       'SELECT * FROM employee_communication_accounts WHERE employeeId=:id',
       { id: employee.id },
@@ -501,7 +451,7 @@ export class CommunicationService {
             })
           )
             return true;
-          return !!(await this.registry.mail.lookup(candidate));
+          return false;
         },
       );
       await this.store.run(
@@ -513,34 +463,6 @@ export class CommunicationService {
     }
     if (dto.email && dto.email.toLowerCase() !== account.email)
       throw new ZohoFailure('EMAIL_ALREADY_RESERVED');
-    let remote = await this.registry.mail.lookup(account.email);
-    if (remote && !account.mailAccountId && !account.createAttempted)
-      throw new ZohoFailure('EMAIL_CONFLICT_REQUIRES_RECONCILIATION');
-    if (!remote) {
-      if (account.mailAccountId || account.createAttempted)
-        throw new ZohoFailure('MAIL_CREATION_AMBIGUOUS_RECONCILE_IN_ADMIN_CONSOLE');
-      if (!dto.temporaryPassword) throw new ZohoFailure('TEMPORARY_PASSWORD_REQUIRED');
-      await this.store.run(
-        'UPDATE employee_communication_accounts SET createAttempted=1 WHERE employeeId=:id',
-        { id: employee.id },
-      );
-      remote = await this.registry.mail.create(account.email, employee.name, dto.temporaryPassword);
-    }
-    if (!remote.enabled) throw new ZohoFailure('MAIL_VERIFICATION_PENDING', true);
-    if (account.mailAccountId && remote.id !== account.mailAccountId)
-      throw new ZohoFailure('MAIL_IDENTITY_CHANGED');
-    await this.store.run(
-      `UPDATE employee_communication_accounts SET mailAccountId=:mailId,mailUserId=:userId WHERE employeeId=:id`,
-      {
-        id: employee.id,
-        mailId: remote.id,
-        userId: remote.userId,
-      },
-    );
-  }
-  private async provisionCliq(employee: Record<string, any>) {
-    const account = await this.account(employee.id);
-    if (!account.mailAccountId) throw new ZohoFailure('MAIL_ACCOUNT_REQUIRED');
     let user = await this.registry.cliq.lookup(account.email);
     if (!user) {
       if (account.cliqCreateAttempted)
@@ -624,7 +546,7 @@ export class CommunicationService {
   async confirmActivation(employeeId: string, _dto: ActivationDto, actorId: string) {
     return this.store.locked(`employee:${employeeId}`, async () => {
       const account = await this.account(employeeId);
-      if (!account.mailAccountId) throw new ConflictException('Provision Mail first');
+      if (!account.cliqUserId) throw new ConflictException('Provision Cliq first');
       await this.store.run(
         "UPDATE employee_communication_accounts SET activationStatus='COMPLETED' WHERE employeeId=:employeeId",
         { employeeId },
@@ -639,10 +561,10 @@ export class CommunicationService {
   }
   private async finish(employeeId: string) {
     const tasks = await this.store.rows(
-      'SELECT status FROM onboarding_tasks WHERE employeeId=:employeeId',
+      'SELECT status FROM onboarding_tasks WHERE employeeId=:employeeId AND taskType IN (\'CLIQ\',\'CHANNELS\',\'ACTIVATION\')',
       { employeeId },
     );
-    const completed = tasks.length === 5 && tasks.every((t) => t.status === 'COMPLETED');
+    const completed = tasks.length === 3 && tasks.every((t) => t.status === 'COMPLETED');
     const status = completed
       ? 'COMPLETED'
       : tasks.find((t) => ['FAILED', 'RETRY_REQUIRED', 'REQUIRES_MANUAL_ACTION'].includes(t.status))

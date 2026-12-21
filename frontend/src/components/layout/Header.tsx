@@ -1,3 +1,4 @@
+import { CliqMini } from './CliqMini';
 import { ChevronDown, ChevronRight, LogOut, Menu, Moon, Search, Settings, Sun } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -136,6 +137,7 @@ export function Header({ onMobileMenu }: { onMobileMenu: () => void }) {
           </button>
         </div>
 
+        {user && <CliqMini key={user.id} id={user.id} />}
         <button
           type="button"
           onClick={toggleTheme}

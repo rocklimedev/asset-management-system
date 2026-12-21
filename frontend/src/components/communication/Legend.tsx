@@ -12,11 +12,11 @@ export const ONBOARDING_STAGES = [
   },
   {
     label: 'Company email',
-    description: 'Create the company mailbox in Zoho Mail. The name follows your naming pattern.',
+    description: 'Choose the company email used for Cliq.',
   },
   {
     label: 'Review and onboard',
-    description: 'Zoho accounts are created, channels are joined, and the welcome email is sent.',
+    description: 'Link or invite the Cliq user and assign their channels.',
   },
   {
     label: 'Activation and activity',

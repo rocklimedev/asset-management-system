@@ -69,8 +69,7 @@ export function OverviewPage() {
             Welcome a new hire in one guided flow
           </h2>
           <p className="text-muted-foreground">
-            Create the employee, assign their channels, create their Zoho Mail and Cliq accounts,
-            and send the welcome email. Each step is checked, so you can see exactly what is left.
+            Create the employee, set up Cliq access and assign their team channels.
           </p>
         </div>
         <div className="flex flex-wrap gap-3">

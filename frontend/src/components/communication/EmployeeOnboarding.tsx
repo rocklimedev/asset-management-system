@@ -47,7 +47,6 @@ export function EmployeeWorkspace({
   const [step, setStep] = useState(0);
   const [email, setEmail] = useState('');
   const [domain, setDomain] = useState('');
-  const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
@@ -77,7 +76,7 @@ export function EmployeeWorkspace({
     if (
       !(await confirm({
         title: operation === 'sync-channels' ? 'Sync employee channels?' : 'Run Zoho provisioning?',
-        description: `This can create or update Zoho accounts and channel memberships for ${employee.name}.${operation === 'onboard' || step === 'WELCOME' ? ' It also sends a welcome email to the company mailbox.' : ''} Review the assigned plan before continuing.`,
+        description: `This can create or update Zoho accounts and channel memberships for ${employee.name}. Review the assigned plan before continuing.`,
         confirmLabel: 'Continue',
       }))
     )
@@ -99,7 +98,6 @@ export function EmployeeWorkspace({
             idempotencyKey: key,
             ...(email.trim() ? { email: email.trim() } : {}),
             ...(domain.trim() ? { domain: domain.trim() } : {}),
-            ...(password ? { temporaryPassword: password } : {}),
             ...(step ? { step } : {}),
           },
         }).unwrap();
@@ -108,12 +106,10 @@ export function EmployeeWorkspace({
           `Workflow: ${(result.workflow?.status || 'PENDING').replace(/_/g, ' ')}. Review each step below.`,
         );
       } finally {
-        setPassword('');
         provisionState.reset();
       }
     });
   };
-  const invalidPassword = !!password && (password.length < 12 || password.length > 128);
   const invalidEmail = !!email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const invalidDomain = !!domain.trim() && !/^[a-z0-9.-]+$/.test(domain.trim());
   return (
@@ -323,10 +319,7 @@ export function EmployeeWorkspace({
                   <CardTitle>Provision Zoho accounts</CardTitle>
                   <CardDescription>
                     Use the company domain configured on the server, or provide an approved domain
-                    or email override. Mail creation requires a temporary password of 12–128
-                    characters. Full onboarding sends a welcome email to the company mailbox with
-                    sign-in guidance and team channels. Share initial credentials separately through
-                    a secure channel.
+                    or enter the employee’s existing company email for Cliq.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -353,30 +346,9 @@ export function EmployeeWorkspace({
                       />
                     </div>
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="comm-password">Temporary password</Label>
-                    <Input
-                      id="comm-password"
-                      type="password"
-                      autoComplete="new-password"
-                      minLength={12}
-                      maxLength={128}
-                      disabled={busy}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                    />
-                    {invalidPassword && (
-                      <p className="text-sm text-destructive">Use 12–128 characters.</p>
-                    )}
-                  </div>
                   {(invalidEmail || invalidDomain) && (
                     <p role="alert" className="text-sm text-destructive">
                       Enter a valid company email address and domain.
-                    </p>
-                  )}
-                  {!data.account?.mailAccountId && !password && (
-                    <p className="text-sm text-muted-foreground">
-                      Enter a temporary password to create the mailbox.
                     </p>
                   )}
                   {editingPlan && (
@@ -427,8 +399,7 @@ export function EmployeeWorkspace({
                     </div>
                   </dl>
                   <p className="text-sm text-muted-foreground">
-                    Full onboarding creates Mail and Cliq accounts, applies the saved channels, and
-                    sends a welcome email. Complete secure activation afterward.
+                    Onboarding links or invites a Cliq user and applies the saved channels.
                   </p>
                   <Button variant="outline" disabled={busy} onClick={() => setStep(1)}>
                     Edit email details
@@ -437,7 +408,6 @@ export function EmployeeWorkspace({
                     {(
                       [
                         ['onboard', 'Run full onboarding'],
-                        ['provision-email', 'Provision Mail'],
                         ['provision-cliq', 'Provision Cliq'],
                         ['sync-channels', 'Sync employee channels'],
                       ] as const
@@ -447,11 +417,9 @@ export function EmployeeWorkspace({
                         variant={operation === 'onboard' ? 'default' : 'outline'}
                         disabled={
                           busy ||
-                          invalidPassword ||
                           invalidEmail ||
                           invalidDomain ||
-                          editingPlan ||
-                          (operation === 'onboard' && !data.account?.mailAccountId && !password)
+                          editingPlan
                         }
                         onClick={() => void provisionAccount(operation)}
                       >
@@ -487,12 +455,6 @@ export function EmployeeWorkspace({
                   </div>
                   <dl className="grid gap-3 text-sm sm:grid-cols-3">
                     <div>
-                      <dt className="text-muted-foreground">Mail account</dt>
-                      <dd className="break-all">
-                        {data.account?.mailAccountId || 'Not provisioned'}
-                      </dd>
-                    </div>
-                    <div>
                       <dt className="text-muted-foreground">Cliq user</dt>
                       <dd className="break-all">{data.account?.cliqUserId || 'Not provisioned'}</dd>
                     </div>
@@ -513,7 +475,7 @@ export function EmployeeWorkspace({
                     >
                       <div className="space-y-1">
                         <p className="text-sm font-medium">
-                          {task.taskType === 'WELCOME' ? 'Welcome email' : task.taskType} ·{' '}
+                          {task.taskType} ·{' '}
                           {task.attemptCount} attempts
                         </p>
                         <Status value={task.status} />
@@ -525,7 +487,7 @@ export function EmployeeWorkspace({
                         <Button
                           variant="outline"
                           size="sm"
-                          disabled={busy || invalidPassword}
+                          disabled={busy}
                           onClick={() => void provisionAccount('retry', task.taskType)}
                         >
                           Retry step
@@ -562,7 +524,7 @@ export function EmployeeWorkspace({
                     disabled={
                       busy ||
                       confirmation.trim().length < 10 ||
-                      !data.account?.mailAccountId ||
+                      !data.account?.cliqUserId ||
                       data.account.activationStatus === 'COMPLETED'
                     }
                     onClick={async () => {
@@ -634,11 +596,7 @@ export function EmployeeWorkspace({
               disabled={
                 busy ||
                 (step === 0 && (editingPlan || !data.plan)) ||
-                (step === 1 &&
-                  (invalidPassword ||
-                    invalidEmail ||
-                    invalidDomain ||
-                    (!data.account?.mailAccountId && !password)))
+                (step === 1 && (invalidEmail || invalidDomain))
               }
               onClick={() => setStep(step + 1)}
             >
@@ -676,7 +634,7 @@ export function EmployeeOnboarding({
         <div>
           <h2 className="text-lg font-semibold">Employee onboarding</h2>
           <p className="text-sm text-muted-foreground">
-            Provision Zoho Mail and Cliq for someone already in your team.
+            Provision Zoho Cliq for someone already in your team.
           </p>
         </div>
         <Link to="/communication/new-hire" className={buttonVariants({ variant: 'outline' })}>

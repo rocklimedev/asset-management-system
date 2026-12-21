@@ -1,10 +1,6 @@
 import { ServiceUnavailableException } from '@nestjs/common';
 
 export const REQUIRED_SCOPES = [
-  'ZohoMail.organization.accounts.READ',
-  'ZohoMail.organization.accounts.CREATE',
-  'ZohoMail.accounts.READ',
-  'ZohoMail.messages.CREATE',
   'ZohoCliq.Users.READ',
   'ZohoCliq.Users.CREATE',
   'ZohoCliq.Channels.READ',
@@ -35,7 +31,6 @@ export function zohoConfig() {
   return {
     dc,
     accounts: endpoint('ZOHO_ACCOUNTS_BASE_URL', 'accounts'),
-    mail: endpoint('ZOHO_API_BASE_URL', 'mail'),
     cliq: endpoint('ZOHO_CLIQ_BASE_URL', 'cliq'),
     scopes: [
       ...new Set([
@@ -43,13 +38,12 @@ export function zohoConfig() {
         ...(process.env.ZOHO_ADDITIONAL_SCOPES || '')
           .split(',')
           .map((s) => s.trim())
-          .filter(Boolean),
+          .filter(s => /^ZohoCliq\.[A-Za-z0-9_.]+$/.test(s)),
       ]),
     ],
     clientId: process.env.ZOHO_CLIENT_ID || '',
     clientSecret: process.env.ZOHO_CLIENT_SECRET || '',
     redirect: process.env.ZOHO_REDIRECT_URI || '',
-    organizationId: process.env.ZOHO_ORGANIZATION_ID || '',
   };
 }
 export function requireOAuthConfig() {
@@ -57,11 +51,10 @@ export function requireOAuthConfig() {
   if (
     !config.clientId ||
     !config.clientSecret ||
-    !config.redirect ||
-    !/^\d+$/.test(config.organizationId)
+    !config.redirect
   )
     throw new ServiceUnavailableException(
-      'Configure Zoho client, redirect URI and organization ID first.',
+      'Configure Zoho client and redirect URI first.',
     );
   const uri = new URL(config.redirect);
   if (uri.protocol !== 'https:' && !(uri.protocol === 'http:' && uri.hostname === 'localhost'))
