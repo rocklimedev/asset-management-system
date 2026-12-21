@@ -367,7 +367,7 @@ const EmployeeList: React.FC = () => {
   // ============================================================
 
   const handleSubmit = async () => {
-    if (!form.employeeCode.trim()) {
+    if (editingEmployee && !form.employeeCode.trim()) {
       return;
     }
 
@@ -376,7 +376,7 @@ const EmployeeList: React.FC = () => {
     }
 
     const payload: CreateEmployeeRequest = {
-      employeeCode: form.employeeCode.trim(),
+      ...(editingEmployee && { employeeCode: form.employeeCode.trim() }),
       name: form.name.trim(),
       email: form.email.trim() || undefined,
       phone: form.phone.trim() || undefined,

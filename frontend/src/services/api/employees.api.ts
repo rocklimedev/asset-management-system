@@ -136,7 +136,7 @@ export interface EmployeeResponse {
 // ============================================================
 
 export interface CreateEmployeeRequest {
-  employeeCode: string;
+  employeeCode?: string;
   name: string;
 
   email?: string;

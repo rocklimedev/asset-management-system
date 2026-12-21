@@ -16,7 +16,6 @@ import { ErrorNotice, selectClass } from './shared';
 
 type HireForm = {
   name: string;
-  employeeCode: string;
   email: string;
   designation: string;
   organisationId: string;
@@ -24,7 +23,6 @@ type HireForm = {
 
 const EMPTY: HireForm = {
   name: '',
-  employeeCode: '',
   email: '',
   designation: '',
   organisationId: '',
@@ -52,7 +50,7 @@ export function NewHire({ channels, profiles }: { channels: Channel[]; profiles:
 
   const emailInvalid = !!form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim());
   const canSubmit =
-    !!form.name.trim() && !!form.employeeCode.trim() && !!form.email.trim() && !emailInvalid;
+    !!form.name.trim() && !!form.email.trim() && !emailInvalid;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -61,7 +59,6 @@ export function NewHire({ channels, profiles }: { channels: Channel[]; profiles:
     try {
       const response = await createEmployee({
         name: form.name.trim(),
-        employeeCode: form.employeeCode.trim(),
         email: form.email.trim(),
         status: 'ACTIVE',
         ...(form.designation.trim() ? { designation: form.designation.trim() } : {}),
@@ -136,9 +133,7 @@ export function NewHire({ channels, profiles }: { channels: Channel[]; profiles:
             <Input
               id="hire-code"
               autoComplete="off"
-              value={form.employeeCode}
-              onChange={update('employeeCode')}
-              required
+              readOnly placeholder="Assigned on save"
             />
           </div>
           <div className="space-y-2">

@@ -155,7 +155,7 @@ export interface SystemInput {
   computerParts?: string | null;
   accessories?: string | null;
   categoryId?: string | null;
-  systemTag: string;
+  systemTag?: string;
   name?: string | null;
   employeeId?: string | null;
   notes?: string | null;

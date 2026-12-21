@@ -15,11 +15,12 @@ export class CreateSystemDto {
   // SYSTEM TAG
   // ============================================================
 
+  @IsOptional()
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @IsNotEmpty()
   @MaxLength(100)
-  systemTag!: string;
+  systemTag?: string;
 
   // ============================================================
   // NAME
