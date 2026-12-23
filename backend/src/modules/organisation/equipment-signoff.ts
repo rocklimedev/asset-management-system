@@ -5,10 +5,11 @@ import type { Employee } from './models/employees.model';
 import type { AssetAssignment } from '../assets/models/asset-assignment.model';
 import type { System } from '../assets/models/system.model';
 
-function systemEquipment(system: System) {
-  const { name, systemTag, specs } = system;
-  const heading = systemTag && systemTag !== name ? name + ' (' + systemTag + ')' : name;
+function systemEquipment(system: System, laptop?: AssetAssignment) {
+  const { systemTag, specs } = system;
+  const heading = laptop ? systemTag + ' — ' + laptop.asset!.name : systemTag;
   const details = [
+    ['Serial number', laptop?.assetUnit ? laptop.assetUnit.serialNumber : laptop?.asset?.serialNumber],
     ['Processor', specs?.processor],
     ['RAM', specs?.ram],
     ['Storage', specs?.localStorage],
@@ -50,14 +51,18 @@ function escapeXml(value: string) {
 }
 
 export async function equipmentSignoff(employee: Employee) {
-  const items = (employee.assignments ?? []).map(equipment);
+  const computers: string[] = [];
+  const peripherals: string[] = [];
   for (const system of employee.systems ?? []) {
-    const tag = system.systemTag || system.name;
-    items.push(systemEquipment(system));
+    const laptop = system.assignments?.find(
+      ({ asset }) => asset?.category?.name.trim().toLowerCase() === 'laptop',
+    );
+    computers.push(systemEquipment(system, laptop));
     for (const component of system.assignments ?? []) {
-      items.push(equipment(component) + ' — ' + tag);
+      if (component !== laptop) peripherals.push(equipment(component) + ' — ' + system.systemTag);
     }
   }
+  const items = [...computers, ...peripherals, ...(employee.assignments ?? []).map(equipment)];
   if (!items.length) return null;
 
   const zip = await JSZip.loadAsync(await readFile(join(__dirname, 'equipment-signoff.docx')));

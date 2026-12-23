@@ -105,6 +105,9 @@ export function SystemDetailDrawer({
     skip: !system?.employeeId,
   });
   const directAssets = employeeAssignments.filter((a) => !a.systemId && a.status === 'ACTIVE');
+  const laptopName = system?.assignments?.find(
+    ({ asset }) => asset?.category?.name.trim().toLowerCase() === 'laptop',
+  )?.asset?.name;
   const [softwareModalOpen, setSoftwareModalOpen] = useState(false);
   const [transferTarget, setTransferTarget] = useState<SystemTransferTarget | null>(null);
 
@@ -318,7 +321,7 @@ export function SystemDetailDrawer({
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs text-muted-foreground">
-                  {system.systemTag} · {system.category?.name ?? 'Category not set'}
+                  {system.systemTag} · {laptopName ?? system.category?.name ?? 'Category not set'}
                 </p>
 
                 <h2 className="mt-1 text-xl font-semibold">{system.name}</h2>
