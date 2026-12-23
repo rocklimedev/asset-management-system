@@ -2,6 +2,7 @@ import { companyPrefix, nextCode } from '../serial-codes';
 import { AssetUnit } from '../assets/models/asset-unit.model';
 import { equipmentSignoff } from './equipment-signoff';
 import { System } from '../assets/models/system.model';
+import { SystemSpecs } from '../assets/models/system-specs.model';
 import { AssetsService } from '../assets/assets.service';
 import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
@@ -214,15 +215,29 @@ export class EmployeesService {
   // ============================================================
 
   async signoff(id: string) {
-    const active = {
+    // Sequelize mutates nested includes, so each assignment path needs its own tree.
+    const activeAssignments = () => ({
       model: AssetAssignment,
       as: 'assignments',
       where: { status: AssignmentStatus.ACTIVE },
       required: false,
-      include: [Asset, AssetUnit],
-    };
+      include: [
+        { model: Asset, include: [{ model: AssetCategory, as: 'category', attributes: ['name'] }] },
+        AssetUnit,
+      ],
+    });
     const employee = await this.employeeModel.findByPk(id, {
-      include: [Organisation, active, { model: System, include: [{ ...active }] }],
+      include: [
+        Organisation,
+        activeAssignments(),
+        {
+          model: System,
+          include: [
+            activeAssignments(),
+            { model: SystemSpecs, attributes: { exclude: ['cloudStoragePassword', 'cloudStorageEmail', 'notes'] } },
+          ],
+        },
+      ],
     });
     if (!employee) throw new NotFoundException('Employee not found.');
     const document = await equipmentSignoff(employee);
