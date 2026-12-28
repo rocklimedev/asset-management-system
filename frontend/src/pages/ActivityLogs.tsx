@@ -38,7 +38,7 @@ function label(value: string) {
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .replace(/_/g, ' ')
     .toLowerCase()
-    .replace(/\b\w/g, (c) => c.toUpperCase());
+    .replace(/^\w/, (c) => c.toUpperCase());
 }
 
 export default function ActivityLogs() {
@@ -94,8 +94,8 @@ export default function ActivityLogs() {
   return (
     <div className="mx-auto max-w-[1600px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
       <PageHeader
-        title="Activity Logs"
-        description="Review recorded business changes, account activity, and the users who performed them."
+        title="Activity"
+        description="Who changed what, and when."
       />
       {accessLoading ? (
         <p className="text-sm text-muted-foreground">Checking access…</p>

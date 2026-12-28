@@ -3,173 +3,163 @@
 @tailwind utilities;
 
 /* ============================================================
-   DESIGN TOKENS — "SP Syndicate"
+   DESIGN TOKENS
 
-   Identity:
-     • brand blue #0061ff (the theme colour of spsyndicate.com)
-       is the one action colour; everything else stays quiet
-     • crisp white cards on a cool, near-white canvas
-     • sidebar follows the selected light or dark theme
-     • flat, border-led surfaces: depth is a hairline and a
-       soft single shadow, never a dual light/dark bevel
-     • 10px radius on cards and controls, pill badges
-
-   Accessibility floor (checked by scripts/check-contrast.py):
-     • text          ≥ 4.5 : 1 against its surface
-     • UI boundaries ≥ 3   : 1 against the surface beside them
-   Borders and focus rings carry meaning; shadows only decorate.
-
-   To rebrand: edit the BRAND RAMP block (brand-600 is the
-   action colour) and the sidebar block.
+   Four shades only: black, white, #d7d7d7 and #424453.
+   The company logo colours are used only as highlights:
+   Red    #e31e25 = alert, late, repair, lost.
+   Gold   #d9af61 = pending or in process.
+   Green  #0d3d2f = done, good or in use.
+   Orange #ef7f1a = where you are, and what is waiting.
+   Nothing else in the app carries a hue. Every pair meets
+   4.5:1 for text and 3:1 for control edges.
 ============================================================ */
 
 :root {
   /* ----------------------------------------------------------
-     BRAND RAMP — SP Syndicate blue. 600 is exactly #0061ff.
+     RAMPS — mapped onto the four shades
   ---------------------------------------------------------- */
 
-  --brand-50: 217 100% 97%;
-  --brand-100: 217 100% 94%;
-  --brand-200: 217 100% 88%;
-  --brand-300: 217 100% 78%;
-  --brand-400: 217 100% 65%;
-  --brand-500: 217 100% 57%;
-  --brand-600: 217.2 100% 50%;
-  --brand-700: 217 100% 41%;
-  --brand-800: 218 100% 32%;
-  --brand-900: 219 100% 23%;
-  --brand-950: 221 100% 14%;
+  --brand-50: 0 0% 84.3%;
+  --brand-100: 0 0% 84.3%;
+  --brand-200: 0 0% 84.3%;
+  --brand-300: 0 0% 84.3%;
+  --brand-400: 232.9 11.4% 29.2%;
+  --brand-500: 232.9 11.4% 29.2%;
+  --brand-600: 232.9 11.4% 29.2%;
+  --brand-700: 0 0% 0%;
+  --brand-800: 232.9 11.4% 29.2%;
+  --brand-900: 0 0% 0%;
+  --brand-950: 0 0% 0%;
 
   /* ----------------------------------------------------------
-     NEUTRAL RAMP — cool slate with a faint blue undertone
+     NEUTRALS — the same four shades
   ---------------------------------------------------------- */
 
-  --neutral-50: 216 33% 98%;
-  --neutral-100: 216 30% 96%;
-  --neutral-200: 217 24% 92%;
-  --neutral-300: 217 20% 84%;
-  --neutral-400: 218 15% 66%;
-  --neutral-500: 218 12% 48%;
-  --neutral-600: 219 15% 36%;
-  --neutral-700: 220 20% 27%;
-  --neutral-800: 221 28% 18%;
-  --neutral-900: 222 38% 12%;
-  --neutral-950: 223 45% 8%;
+  --neutral-50: 0 0% 84.3%;
+  --neutral-100: 0 0% 84.3%;
+  --neutral-200: 0 0% 84.3%;
+  --neutral-300: 0 0% 84.3%;
+  --neutral-400: 232.9 11.4% 29.2%;
+  --neutral-500: 232.9 11.4% 29.2%;
+  --neutral-600: 232.9 11.4% 29.2%;
+  --neutral-700: 232.9 11.4% 29.2%;
+  --neutral-800: 0 0% 0%;
+  --neutral-900: 0 0% 0%;
+  --neutral-950: 0 0% 0%;
 
   /* ----------------------------------------------------------
      SURFACES
-     Canvas is a cool off-white. Cards are pure white and
-     separated from it by a border, not a bevel.
   ---------------------------------------------------------- */
 
   color-scheme: light;
 
-  --background: 216 33% 97%;
-  --foreground: 222 40% 11%;
+  --background: 0 0% 100%;
+  --foreground: 0 0% 0%;
 
   --card: 0 0% 100%;
-  --card-foreground: 222 40% 11%;
+  --card-foreground: 0 0% 0%;
 
   --popover: 0 0% 100%;
-  --popover-foreground: 222 40% 11%;
+  --popover-foreground: 0 0% 0%;
 
-  --muted: 217 28% 94%;
-  --muted-foreground: 219 14% 36%;
+  --muted: 0 0% 84.3%;
+  --muted-foreground: 232.9 11.4% 29.2%;
 
-  --accent: var(--brand-50);
-  --accent-foreground: var(--brand-700);
-  --accent-hover: var(--brand-100);
+  --accent: 0 0% 84.3%;
+  --accent-foreground: 0 0% 0%;
+  --accent-hover: 0 0% 84.3%;
 
   /* ----------------------------------------------------------
      ACTIONS
   ---------------------------------------------------------- */
 
-  --primary: var(--brand-600);
+  --primary: 0 0% 0%;
   --primary-foreground: 0 0% 100%;
-  --primary-hover: var(--brand-700);
-  --primary-strong: var(--brand-800);
-  --primary-muted: var(--brand-100);
-  --primary-border: var(--brand-200);
+  --primary-hover: 232.9 11.4% 29.2%;
+  --primary-strong: 0 0% 0%;
+  --primary-muted: 0 0% 84.3%;
+  --primary-border: 232.9 11.4% 29.2%;
 
-  --secondary: 217 24% 92%;
-  --secondary-foreground: var(--neutral-800);
-  --secondary-hover: 217 22% 87%;
+  --secondary: 0 0% 84.3%;
+  --secondary-foreground: 0 0% 0%;
+  --secondary-hover: 0 0% 84.3%;
 
   /* ----------------------------------------------------------
      STATUS — the -strong variants are the text colour used on
-     the -muted tint, and both meet 4.5:1. Info is a teal-cyan
-     so it never reads as the brand blue.
+     the -muted tint, and both meet 4.5:1.
   ---------------------------------------------------------- */
 
-  --success: 158 66% 28%;
+  --success: 162.5 60% 26%;
   --success-foreground: 0 0% 100%;
-  --success-muted: 152 50% 93%;
-  --success-strong: 160 70% 20%;
-  --success-border: 156 40% 76%;
+  --success-muted: 160 38% 88%;
+  --success-strong: 162.5 64.9% 14.5%;
+  --success-border: 162.5 40% 42%;
 
-  --warning: 30 92% 34%;
-  --warning-foreground: 0 0% 100%;
-  --warning-muted: 42 96% 93%;
-  --warning-strong: 25 82% 28%;
-  --warning-border: 40 80% 72%;
+  --warning: 39 61.2% 61.6%;
+  --warning-foreground: 0 0% 0%;
+  --warning-muted: 39 70% 86%;
+  --warning-strong: 0 0% 0%;
+  --warning-border: 39 55% 48%;
 
-  --destructive: 352 70% 45%;
+  --destructive: 357.9 77.9% 50.4%;
   --destructive-foreground: 0 0% 100%;
-  --destructive-hover: 352 72% 38%;
-  --destructive-muted: 355 85% 96%;
-  --destructive-strong: 352 72% 36%;
-  --destructive-border: 352 60% 84%;
+  --destructive-hover: 357.9 78% 42%;
+  --destructive-muted: 358 90% 95%;
+  --destructive-strong: 357.9 78% 38%;
+  --destructive-border: 357.9 70% 62%;
 
-  --info: 190 90% 28%;
+  --info: 232.9 11.4% 29.2%;
   --info-foreground: 0 0% 100%;
-  --info-muted: 190 70% 94%;
-  --info-strong: 192 95% 21%;
-  --info-border: 190 50% 76%;
+  --info-muted: 0 0% 84.3%;
+  --info-strong: 0 0% 0%;
+  --info-border: 232.9 11.4% 29.2%;
+
+  --highlight: 28.4 87% 52%;
+  --in-use: 162.5 64.9% 14.5%;
 
   /* ----------------------------------------------------------
      LINES, FOCUS, OVERLAYS
   ---------------------------------------------------------- */
 
-  --border: 217 22% 87%;
-  --input: 218 14% 50%;
-  --ring: var(--brand-500);
+  --border: 0 0% 84.3%;
+  --input: 232.9 11.4% 29.2%;
+  --ring: 232.9 11.4% 29.2%;
 
-  --scrim: 222 45% 8%;
+  --scrim: 0 0% 0%;
   --scrim-opacity: 0.5;
 
   /* ----------------------------------------------------------
-     SIDEBAR — light surface by default. The active item uses
-     the full brand blue so the current location is unmissable.
+     SIDEBAR — black in both themes.
   ---------------------------------------------------------- */
 
-  --sidebar: 0 0% 100%;
-  --sidebar-foreground: 219 15% 36%;
-  --sidebar-strong: 222 38% 12%;
-  --sidebar-muted: 219 15% 36%;
-  --sidebar-border: 217 22% 87%;
-  --sidebar-hover: 216 30% 96%;
-  --sidebar-accent: var(--brand-600);
-  --sidebar-accent-foreground: 0 0% 100%;
-  --sidebar-ring: var(--brand-600);
-  --sidebar-indicator: 0 0% 100%;
+  --sidebar: 0 0% 0%;
+  --sidebar-foreground: 0 0% 84.3%;
+  --sidebar-strong: 0 0% 100%;
+  --sidebar-muted: 0 0% 84.3%;
+  --sidebar-border: 232.9 11.4% 29.2%;
+  --sidebar-hover: 232.9 11.4% 29.2%;
+  --sidebar-accent: 0 0% 100%;
+  --sidebar-accent-foreground: 0 0% 0%;
+  --sidebar-ring: 0 0% 84.3%;
+  --sidebar-indicator: 0 0% 0%;
 
   /* ----------------------------------------------------------
-     CHARTS — distinct hues so series never blur together
+     CHARTS
   ---------------------------------------------------------- */
 
-  --chart-1: var(--brand-600);
-  --chart-2: 34 92% 46%;
-  --chart-3: 168 60% 34%;
-  --chart-4: 344 66% 52%;
-  --chart-5: 262 56% 56%;
-  --chart-6: 188 72% 36%;
+  --chart-1: 0 0% 0%;
+  --chart-2: 232.9 11.4% 29.2%;
+  --chart-3: 0 0% 84.3%;
+  --chart-4: 232.9 11.4% 29.2%;
+  --chart-5: 0 0% 0%;
+  --chart-6: 0 0% 84.3%;
 
-  --chart-grid: 217 22% 90%;
-  --chart-axis: var(--neutral-500);
+  --chart-grid: 0 0% 84.3%;
+  --chart-axis: 232.9 11.4% 29.2%;
 
   /* ----------------------------------------------------------
-     ELEVATION — flat and border-led. One soft shadow tinted
-     with the brand navy; no highlight/lowlight pairs.
+     ELEVATION — flat and border-led. One soft shadow in black; no highlight/lowlight pairs.
        flat     → no shadow
        card     → resting cards, outline buttons, badges
        raised   → hover lift, sticky bars, sidebar edge
@@ -178,7 +168,7 @@
        overlay  → dialogs, drawers, menus
   ---------------------------------------------------------- */
 
-  --shadow-lo: 222 50% 14%;
+  --shadow-lo: 0 0% 0%;
 
   --elev-flat: none;
   --elev-card: 0 1px 2px hsl(var(--shadow-lo) / 0.06);
@@ -197,96 +187,96 @@
 }
 
 /* ============================================================
-   DARK THEME — deep navy night. Sidebar goes darker still.
+   DARK THEME
 ============================================================ */
 
 .dark {
-  /* Charcoal with a cool undertone, so it sits well beside the navy
-     sidebar and the brand blue. Cards lift off the canvas by value,
-     not by shadow. */
+  /* Light mode mirrored: black surfaces, #424453 lines. */
   color-scheme: dark;
 
-  --background: 222 14% 8%;
-  --foreground: 210 20% 96%;
+  --background: 0 0% 0%;
+  --foreground: 0 0% 100%;
 
-  --card: 222 12% 11%;
-  --card-foreground: 210 20% 96%;
+  --card: 0 0% 0%;
+  --card-foreground: 0 0% 100%;
 
-  --popover: 222 12% 13%;
-  --popover-foreground: 210 20% 96%;
+  --popover: 0 0% 0%;
+  --popover-foreground: 0 0% 100%;
 
-  --muted: 222 10% 16%;
-  --muted-foreground: 218 10% 66%;
+  --muted: 232.9 11.4% 29.2%;
+  --muted-foreground: 0 0% 84.3%;
 
-  --accent: var(--brand-900);
-  --accent-foreground: var(--brand-100);
-  --accent-hover: var(--brand-800);
+  --accent: 232.9 11.4% 29.2%;
+  --accent-foreground: 0 0% 100%;
+  --accent-hover: 232.9 11.4% 29.2%;
 
-  --primary: var(--brand-400);
-  --primary-foreground: var(--neutral-950);
-  --primary-hover: var(--brand-300);
-  --primary-strong: var(--brand-200);
-  --primary-muted: var(--brand-900);
-  --primary-border: var(--brand-700);
+  --primary: 0 0% 100%;
+  --primary-foreground: 0 0% 0%;
+  --primary-hover: 0 0% 84.3%;
+  --primary-strong: 0 0% 100%;
+  --primary-muted: 232.9 11.4% 29.2%;
+  --primary-border: 0 0% 84.3%;
 
-  --secondary: 222 10% 19%;
-  --secondary-foreground: 210 20% 96%;
-  --secondary-hover: 222 10% 23%;
+  --secondary: 232.9 11.4% 29.2%;
+  --secondary-foreground: 0 0% 100%;
+  --secondary-hover: 232.9 11.4% 29.2%;
 
-  --success: 152 52% 50%;
-  --success-foreground: var(--neutral-950);
-  --success-muted: 158 40% 14%;
-  --success-strong: 150 56% 72%;
-  --success-border: 156 34% 26%;
+  --success: 160 45% 50%;
+  --success-foreground: 0 0% 0%;
+  --success-muted: 162.5 64.9% 14.5%;
+  --success-strong: 158 50% 76%;
+  --success-border: 160 40% 32%;
 
-  --warning: 36 84% 58%;
-  --warning-foreground: var(--neutral-950);
-  --warning-muted: 30 46% 14%;
-  --warning-strong: 40 90% 74%;
-  --warning-border: 32 44% 28%;
+  --warning: 39 61.2% 61.6%;
+  --warning-foreground: 0 0% 0%;
+  --warning-muted: 39 50% 17%;
+  --warning-strong: 39 75% 76%;
+  --warning-border: 39 45% 40%;
 
-  --destructive: 352 70% 64%;
-  --destructive-foreground: var(--neutral-950);
-  --destructive-hover: 352 70% 58%;
-  --destructive-muted: 352 44% 16%;
-  --destructive-strong: 352 84% 80%;
-  --destructive-border: 352 40% 30%;
+  --destructive: 0 88% 68%;
+  --destructive-foreground: 0 0% 0%;
+  --destructive-hover: 0 88% 76%;
+  --destructive-muted: 0 55% 18%;
+  --destructive-strong: 0 100% 82%;
+  --destructive-border: 0 60% 45%;
 
-  --info: 188 70% 52%;
-  --info-foreground: var(--neutral-950);
-  --info-muted: 192 50% 14%;
-  --info-strong: 188 80% 76%;
-  --info-border: 190 40% 26%;
+  --info: 0 0% 84.3%;
+  --info-foreground: 0 0% 0%;
+  --info-muted: 232.9 11.4% 29.2%;
+  --info-strong: 0 0% 100%;
+  --info-border: 0 0% 84.3%;
 
-  --border: 222 10% 20%;
-  --input: 220 10% 44%;
-  --ring: var(--brand-400);
+  --in-use: 160 45% 50%;
 
-  --scrim: 222 50% 3%;
+  --border: 232.9 11.4% 29.2%;
+  --input: 0 0% 84.3%;
+  --ring: 0 0% 84.3%;
+
+  --scrim: 0 0% 0%;
   --scrim-opacity: 0.7;
 
-  --sidebar: 222 50% 5%;
-  --sidebar-foreground: 217 26% 74%;
-  --sidebar-strong: 216 30% 97%;
-  --sidebar-muted: 218 16% 58%;
-  --sidebar-border: 222 34% 13%;
-  --sidebar-hover: 222 36% 11%;
-  --sidebar-accent: var(--brand-600);
-  --sidebar-accent-foreground: 0 0% 100%;
-  --sidebar-ring: var(--brand-400);
-  --sidebar-indicator: 0 0% 100%;
+  --sidebar: 0 0% 0%;
+  --sidebar-foreground: 0 0% 84.3%;
+  --sidebar-strong: 0 0% 100%;
+  --sidebar-muted: 0 0% 84.3%;
+  --sidebar-border: 232.9 11.4% 29.2%;
+  --sidebar-hover: 232.9 11.4% 29.2%;
+  --sidebar-accent: 0 0% 100%;
+  --sidebar-accent-foreground: 0 0% 0%;
+  --sidebar-ring: 0 0% 84.3%;
+  --sidebar-indicator: 0 0% 0%;
 
-  --chart-1: var(--brand-400);
-  --chart-2: 36 90% 60%;
-  --chart-3: 168 56% 52%;
-  --chart-4: 344 70% 68%;
-  --chart-5: 262 70% 74%;
-  --chart-6: 188 72% 56%;
+  --chart-1: 0 0% 100%;
+  --chart-2: 0 0% 84.3%;
+  --chart-3: 232.9 11.4% 29.2%;
+  --chart-4: 0 0% 84.3%;
+  --chart-5: 0 0% 100%;
+  --chart-6: 232.9 11.4% 29.2%;
 
-  --chart-grid: 222 10% 20%;
-  --chart-axis: 220 8% 50%;
+  --chart-grid: 232.9 11.4% 29.2%;
+  --chart-axis: 0 0% 84.3%;
 
-  --shadow-lo: 224 80% 2%;
+  --shadow-lo: 0 0% 0%;
 
   --elev-card: 0 1px 2px hsl(var(--shadow-lo) / 0.5);
   --elev-raised: 0 4px 14px -2px hsl(var(--shadow-lo) / 0.6), 0 1px 3px hsl(var(--shadow-lo) / 0.4);
@@ -304,6 +294,10 @@
 @layer base {
   * {
     border-color: hsl(var(--border));
+  }
+
+  html {
+    accent-color: hsl(var(--primary));
   }
 
   html,

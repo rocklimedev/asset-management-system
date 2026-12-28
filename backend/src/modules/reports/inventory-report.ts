@@ -13,8 +13,8 @@ import ExcelJS from 'exceljs';
 /** Category used for assets that have no category. */
 export const UNCATEGORISED_LABEL = 'UNCATEGORISED';
 
-const GREEN = '#084D1B';
-const SECTION_FILL = '#D9EADF';
+const HEADER = '#424453';
+const SECTION_FILL = '#D7D7D7';
 const COLUMNS = ['Asset', 'Unit Code', 'Serial Number', 'Quantity'];
 
 export interface InventoryRow {
@@ -64,12 +64,12 @@ export function createInventoryPdf(report: InventoryReport): Promise<Buffer> {
       doc
         .font('Helvetica-Bold')
         .fontSize(15)
-        .fillColor(GREEN)
+        .fillColor(HEADER)
         .text('UNASSIGNED INVENTORY', x, 36, { width, align: 'center' });
       doc
         .font('Helvetica')
         .fontSize(8)
-        .fillColor('#555555')
+        .fillColor('#424453')
         .text(`Generated: ${new Date(report.generatedAt).toLocaleString('en-IN')}`, x, 57, {
           width,
           align: 'center',
@@ -81,7 +81,7 @@ export function createInventoryPdf(report: InventoryReport): Promise<Buffer> {
     doc
       .font('Helvetica')
       .fontSize(8)
-      .fillColor('#111111')
+      .fillColor('#000000')
       .text(summaryText(report), x, y, { width, align: 'center' });
     y = doc.y + 18;
 
@@ -112,14 +112,14 @@ export function createInventoryPdf(report: InventoryReport): Promise<Buffer> {
       let cellX = x;
       colWidths.forEach((cellWidth, i) => {
         if (fill) {
-          doc.lineWidth(0.65).rect(cellX, y, cellWidth, height).fillAndStroke(fill, '#111111');
+          doc.lineWidth(0.65).rect(cellX, y, cellWidth, height).fillAndStroke(fill, '#000000');
         } else {
-          doc.lineWidth(0.65).rect(cellX, y, cellWidth, height).stroke('#111111');
+          doc.lineWidth(0.65).rect(cellX, y, cellWidth, height).stroke('#000000');
         }
         doc
           .font(bold ? 'Helvetica-Bold' : 'Helvetica')
           .fontSize(10)
-          .fillColor(fill === GREEN ? 'white' : '#111111');
+          .fillColor(fill === HEADER ? 'white' : '#000000');
         doc.text(values[i], cellX + 8, y + 6, { width: cellWidth - 16, align: 'center' });
         cellX += cellWidth;
       });
@@ -130,7 +130,7 @@ export function createInventoryPdf(report: InventoryReport): Promise<Buffer> {
       doc
         .font('Helvetica')
         .fontSize(11)
-        .fillColor('#111111')
+        .fillColor('#000000')
         .text('No unassigned items match the selected filters.', x, y, { width, align: 'center' });
     } else {
       // ---------- Category summary ----------
@@ -149,7 +149,7 @@ export function createInventoryPdf(report: InventoryReport): Promise<Buffer> {
       for (const category of report.categories) {
         const heading = (continued: boolean) => {
           const label = `${category.name}  (${category.total})${continued ? ' (continued)' : ''}`;
-          drawCells([width], [label], true, GREEN);
+          drawCells([width], [label], true, HEADER);
           drawCells(rowWidths, COLUMNS, true, SECTION_FILL);
         };
 
@@ -179,7 +179,7 @@ export function createInventoryPdf(report: InventoryReport): Promise<Buffer> {
       doc
         .font('Helvetica')
         .fontSize(8)
-        .fillColor('#666666')
+        .fillColor('#424453')
         .text(
           `CM Asset Management    |    Page ${i + 1} of ${range.count}`,
           x,
@@ -235,7 +235,7 @@ function addByCategorySheet(workbook: ExcelJS.Workbook, report: InventoryReport)
     };
     row.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
     if (green)
-      row.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF084D1B' } };
+      row.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF424453' } };
     return row;
   };
 
@@ -252,7 +252,7 @@ function addByCategorySheet(workbook: ExcelJS.Workbook, report: InventoryReport)
     row.font = { name: 'Calibri', size: 11, bold: true };
     row.alignment = { horizontal: 'center', vertical: 'middle' };
     row.eachCell((cell) => {
-      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD9EADF' } };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD7D7D7' } };
     });
     return row;
   };

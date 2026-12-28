@@ -32,8 +32,8 @@ export const NO_COMPANY_LABEL = 'NO COMPANY';
 /** Heading of the section listing items assigned to the system. */
 export const ASSIGNED_ITEMS_LABEL = 'ASSIGNED ITEMS';
 
-const GREEN = '#084D1B';
-const SECTION_FILL = '#D9EADF';
+const HEADER = '#424453';
+const SECTION_FILL = '#D7D7D7';
 const SECTION_HEIGHT = 22;
 
 export type SystemReportField = { label: string; value: string };
@@ -206,7 +206,7 @@ export function buildSystemRecord(args: {
     id: args.id,
     company: args.company,
     nameLabel: nameLabel(args.systemName, ownCategory),
-    name: args.systemTag?.trim() || args.systemName,
+    name: args.systemName,
     holder: clean(args.holder) || UNASSIGNED_HOLDER_LABEL,
     assignmentStatus: args.employeeId ? 'Assigned' : 'Unassigned (Inventory)',
     fields,
@@ -275,12 +275,12 @@ export function createSystemsPdf(report: SystemsReport): Promise<Buffer> {
       doc
         .font('Helvetica-Bold')
         .fontSize(15)
-        .fillColor(GREEN)
+        .fillColor(HEADER)
         .text('SYSTEM IT DATA', x, 36, { width, align: 'center' });
       doc
         .font('Helvetica')
         .fontSize(8)
-        .fillColor('#555555')
+        .fillColor('#424453')
         .text(`Generated: ${new Date(report.generatedAt).toLocaleString('en-IN')}`, x, 57, {
           width,
           align: 'center',
@@ -292,7 +292,7 @@ export function createSystemsPdf(report: SystemsReport): Promise<Buffer> {
     doc
       .font('Helvetica')
       .fontSize(8)
-      .fillColor('#111111')
+      .fillColor('#000000')
       .text(systemsSummary(report), x, y, { width, align: 'center' });
     y = doc.y + 18;
 
@@ -310,12 +310,12 @@ export function createSystemsPdf(report: SystemsReport): Promise<Buffer> {
         doc.addPage();
         y = header();
       }
-      doc.lineWidth(0.65).rect(x, y, split, row.height).stroke('#111111');
-      doc.rect(x + split, y, width - split, row.height).stroke('#111111');
+      doc.lineWidth(0.65).rect(x, y, split, row.height).stroke('#000000');
+      doc.rect(x + split, y, width - split, row.height).stroke('#000000');
       doc
         .font(row.bold ? 'Helvetica-Bold' : 'Helvetica')
         .fontSize(10)
-        .fillColor('#111111');
+        .fillColor('#000000');
       doc.text(row.label, x + 8, y + 6, { width: split - 16, align: 'center' });
       doc.text(row.value, x + split + 8, y + 6, { width: width - split - 16, align: 'center' });
       y += row.height;
@@ -349,7 +349,7 @@ export function createSystemsPdf(report: SystemsReport): Promise<Buffer> {
       }
 
       // Company marker
-      doc.rect(x, y, width, markerHeight).fillAndStroke(GREEN, '#111111');
+      doc.rect(x, y, width, markerHeight).fillAndStroke(HEADER, '#000000');
       doc
         .font('Helvetica-Bold')
         .fontSize(15)
@@ -368,11 +368,11 @@ export function createSystemsPdf(report: SystemsReport): Promise<Buffer> {
         doc
           .lineWidth(0.65)
           .rect(x, y, width, SECTION_HEIGHT)
-          .fillAndStroke(SECTION_FILL, '#111111');
+          .fillAndStroke(SECTION_FILL, '#000000');
         doc
           .font('Helvetica-Bold')
           .fontSize(10)
-          .fillColor(GREEN)
+          .fillColor(HEADER)
           .text(ASSIGNED_ITEMS_LABEL, x, y + 6, { width, align: 'center', lineBreak: false });
         y += SECTION_HEIGHT;
         assigned.forEach(drawRow);
@@ -384,7 +384,7 @@ export function createSystemsPdf(report: SystemsReport): Promise<Buffer> {
       doc
         .font('Helvetica')
         .fontSize(11)
-        .fillColor('#111111')
+        .fillColor('#000000')
         .text('No systems match the selected filters.', x, y, { width, align: 'center' });
     }
 
@@ -397,7 +397,7 @@ export function createSystemsPdf(report: SystemsReport): Promise<Buffer> {
       doc
         .font('Helvetica')
         .fontSize(8)
-        .fillColor('#666666')
+        .fillColor('#424453')
         .text(
           `CM Asset Management    |    Page ${i + 1} of ${range.count}`,
           x,
@@ -453,7 +453,7 @@ function addCardsSheet(workbook: ExcelJS.Workbook, report: SystemsReport) {
     };
     row.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
     if (green)
-      row.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF084D1B' } };
+      row.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF424453' } };
     return row;
   };
 
@@ -495,10 +495,10 @@ function addCardsSheet(workbook: ExcelJS.Workbook, report: SystemsReport) {
       const section = sheet.addRow([ASSIGNED_ITEMS_LABEL, '']);
       sheet.mergeCells(section.number, 1, section.number, 2);
       section.height = SECTION_HEIGHT;
-      section.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF084D1B' } };
+      section.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF424453' } };
       section.alignment = { horizontal: 'center', vertical: 'middle' };
       section.eachCell((cell) => {
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD9EADF' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD7D7D7' } };
       });
 
       assigned.forEach((row, index) => {

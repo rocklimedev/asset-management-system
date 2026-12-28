@@ -40,7 +40,7 @@ function formatAction(action: string) {
   return action
     .replace(/_/g, ' ')
     .toLowerCase()
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+    .replace(/^\w/, (letter) => letter.toUpperCase());
 }
 
 function displayValue(value?: string | null) {
@@ -82,7 +82,7 @@ function HistoryItem({ item }: { item: AssetHistory }) {
             <div className="mt-3 rounded-lg border border-border bg-muted/50 p-3">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                 <div className="min-w-0 flex-1">
-                  <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                  <p className="mb-1 text-[11px] font-medium tracking-wide text-muted-foreground">
                     Previous
                   </p>
 
@@ -94,7 +94,7 @@ function HistoryItem({ item }: { item: AssetHistory }) {
                 <ArrowRight className="hidden h-4 w-4 shrink-0 text-muted-foreground sm:block" />
 
                 <div className="min-w-0 flex-1">
-                  <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                  <p className="mb-1 text-[11px] font-medium tracking-wide text-muted-foreground">
                     New
                   </p>
 
@@ -151,7 +151,7 @@ export function AssetHistoryModal({ open, asset, onClose }: AssetHistoryModalPro
               <History className="h-5 w-5 text-muted-foreground" />
 
               <h2 id="asset-history-title" className="text-base font-semibold text-foreground">
-                Asset History
+                Asset history
               </h2>
             </div>
 

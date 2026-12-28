@@ -23,6 +23,7 @@ import {
 } from 'class-validator';
 import { ForeignKeyConstraintError, Op, Transaction, UniqueConstraintError } from 'sequelize';
 import { RequirePermissions } from '@/common/decorator/roles.decorator';
+import { SelfService, isEmployeeRole } from '@/common/decorator/self-service.decorator';
 import { AuditService } from '@/modules/audit/audit.service';
 import { CurrentUser, AuthUser } from '@/common/decorator/current-user.decorator';
 import { Role } from './models/role.model';
@@ -54,9 +55,10 @@ export class RolesController {
     private readonly audit: AuditService,
   ) {}
 
+  @SelfService()
   @Get('access')
   access(@CurrentUser() user: AuthUser) {
-    return { roleId: user.roleId, permissions: user.permissions };
+    return { roleId: user.roleId, role: user.roleName, permissions: user.permissions };
   }
 
   @Get()
@@ -106,7 +108,7 @@ export class RolesController {
     try {
       return await this.roleModel.sequelize!.transaction(async (transaction) => {
         await this.validatePermissions(dto.permissionIds, transaction);
-        if (['admin', 'developer'].includes(dto.name))
+        if (['admin', 'developer', 'employee'].includes(dto.name))
           throw new BadRequestException('This name is reserved for a built-in role.');
         const role = await this.roleModel.create(
           { name: dto.name, description: dto.description.trim() } as Role,
@@ -141,7 +143,7 @@ export class RolesController {
   private async customRole(id: string, transaction: Transaction) {
     const role = await this.roleModel.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
     if (!role) throw new NotFoundException('Role not found.');
-    if (['admin', 'developer'].includes(role.name.trim().toLowerCase()))
+    if (['admin', 'developer', 'employee'].includes(role.name.trim().toLowerCase()))
       throw new BadRequestException('Built-in roles cannot be renamed or deleted.');
     return role;
   }
@@ -150,7 +152,7 @@ export class RolesController {
   @RequirePermissions('roles.manage')
   async update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: RoleDetailsDto,
     @CurrentUser() user: AuthUser) {
-    if (['admin', 'developer'].includes(dto.name))
+    if (['admin', 'developer', 'employee'].includes(dto.name))
       throw new BadRequestException('This name is reserved for a built-in role.');
     try {
       return await this.roleModel.sequelize!.transaction(async transaction => {
@@ -207,6 +209,7 @@ export class RolesController {
         lock: transaction.LOCK.UPDATE,
       });
       if (!role) throw new NotFoundException('Role not found.');
+      if (isEmployeeRole(role.name)) throw new BadRequestException('The Employee role is fixed: own equipment and requests only.');
       const keys = await this.validatePermissions(dto.permissionIds, transaction);
       if (['admin', 'developer'].includes(role.name.trim().toLowerCase())) {
         const total = await this.permissionModel.count({ transaction });

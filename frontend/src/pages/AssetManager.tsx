@@ -197,7 +197,7 @@ export default function AssetManager() {
 
       <PageHeader
         className="mb-6"
-        title="Asset Manager"
+        title="Asset manager"
         description="Manage work stations, their peripherals, software and team member assets."
         actions={
           <>
@@ -221,7 +221,7 @@ export default function AssetManager() {
         >
           <div className="space-y-3 border-b border-border p-3">
             <h2 className="text-sm font-semibold">
-              Work Station <span className="text-muted-foreground">({visibleSystems.length})</span>
+              Work station <span className="text-muted-foreground">({visibleSystems.length})</span>
             </h2>
             <Input
               value={search}

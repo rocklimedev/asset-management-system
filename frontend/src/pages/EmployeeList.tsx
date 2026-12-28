@@ -1,13 +1,17 @@
 import { useGetRoleAccessQuery } from '../services/api/role.api';
 import React, { useEffect, useRef, useState } from 'react';
 import dayjs from 'dayjs';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { usePeople } from '@/simple/api';
+import { saveCsv } from '@/simple/kit';
+import { sentence } from '@/simple/look';
+import { Tile, Tiles, useView, ViewSwitch } from '@/simple/view';
 
 import {
   Search,
+  Download,
   Plus,
   RefreshCw,
-  Download,
   Eye,
   Pencil,
   UserMinus,
@@ -62,7 +66,6 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 import EmployeeDetailDrawer from '../components/asset-manager/EmployeeDetailDrawer';
-import { useEquipmentSignoff } from '../components/asset-manager/useEquipmentSignoff';
 import EmployeeAssetModal from '../components/asset-manager/EmployeeAssetModal';
 
 import EmployeeFormModal, {
@@ -88,7 +91,7 @@ const getStatusLabel = (status?: EmployeeStatus) => {
       return 'Active';
 
     case 'ON_LEAVE':
-      return 'On Leave';
+      return 'On leave';
 
     case 'INACTIVE':
       return 'Inactive';
@@ -232,6 +235,7 @@ const SummaryCard = ({
 const EmployeeList: React.FC = () => {
   const confirm = useConfirm();
   const [search, setSearch] = useState('');
+  const [view, setView] = useView('team');
 
   const [status, setStatus] = useState<EmployeeStatus | undefined>();
 
@@ -254,7 +258,8 @@ const EmployeeList: React.FC = () => {
   // once, so search results can jump straight to the record.
   // ============================================================
 
-  const [searchParams] = useSearchParams();
+  const everyone = usePeople();
+  const [searchParams, setSearchParams] = useSearchParams();
   const deepLinkEmployeeId = searchParams.get('employee');
   const { data: deepLinkEmployeeResponse } = useGetEmployeeQuery(deepLinkEmployeeId ?? '', {
     skip: !deepLinkEmployeeId,
@@ -281,7 +286,6 @@ const EmployeeList: React.FC = () => {
   // API
   // ============================================================
 
-  const { downloadSignoff, downloadingId } = useEquipmentSignoff();
   const { data, isLoading, isFetching, isError, refetch } = useGetEmployeesQuery({
     search: search || undefined,
     organisationId,
@@ -367,7 +371,7 @@ const EmployeeList: React.FC = () => {
   // ============================================================
 
   const handleSubmit = async () => {
-    if (editingEmployee && !form.employeeCode.trim()) {
+    if (!form.employeeCode.trim()) {
       return;
     }
 
@@ -376,7 +380,7 @@ const EmployeeList: React.FC = () => {
     }
 
     const payload: CreateEmployeeRequest = {
-      ...(editingEmployee && { employeeCode: form.employeeCode.trim() }),
+      employeeCode: form.employeeCode.trim(),
       name: form.name.trim(),
       email: form.email.trim() || undefined,
       phone: form.phone.trim() || undefined,
@@ -544,6 +548,15 @@ const EmployeeList: React.FC = () => {
   // ASSETS
   // ============================================================
 
+  // The dashboard's "Add team member" opens the form straight away.
+  useEffect(() => {
+    if (searchParams.get('add') === '1') {
+      openCreate();
+      setSearchParams({}, { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const openAssetManager = (employee: Employee) => {
     setAssetModalEmployee(employee);
   };
@@ -562,8 +575,47 @@ const EmployeeList: React.FC = () => {
   // RENDER
   // ============================================================
 
+  const actionsFor = (employee: Employee, small = false) => (
+    <RowActions
+      recordName={employee.name}
+      primary={{
+        label: 'Manage assets',
+        icon: Package,
+        iconOnly: small,
+        onClick: () => openAssetManager(employee),
+      }}
+      items={[
+        {
+          label: 'View details',
+          icon: Eye,
+          onSelect: () => openDetails(employee),
+        },
+        {
+          label: 'Edit team member',
+          icon: Pencil,
+          onSelect: () => openEdit(employee),
+        },
+        {
+          label: 'Mark as exited',
+          icon: UserMinus,
+          destructive: true,
+          separatorBefore: true,
+          disabled: isDeleting || employee.status === 'EXITED',
+          onSelect: () => handleDelete(employee),
+        },
+        {
+          label: 'Delete team member',
+          icon: Trash2,
+          destructive: true,
+          disabled: !canDeleteEmployees || isDeleting || isDeletingRecord,
+          onSelect: () => handleDeleteRecord(employee),
+        },
+      ]}
+    />
+  );
+
   return (
-    <div className="space-y-6 p-6">
+    <div className="mx-auto max-w-[1400px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
       {/* HEADER */}
 
       <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
@@ -572,15 +624,30 @@ const EmployeeList: React.FC = () => {
           description="People in your organisation, who they report to, and the assets they currently hold."
         />
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" onClick={() => refetch()} disabled={isFetching}>
             <RefreshCw className={`mr-2 h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
             Refresh
           </Button>
 
+          <Button
+            variant="outline"
+            disabled={!everyone.data}
+            onClick={() =>
+              saveCsv(
+                'ITOS team',
+                ['Name', 'Company', 'Designation', 'Email', 'Status', 'Equipment'],
+                (everyone.data ?? []).map((p) => [p.name, p.company, p.designation, p.email, sentence(p.status), p.items.map((i) => i.name).join(', ')]),
+              )
+            }
+          >
+            <Download className="mr-2 h-4 w-4" />
+            Download
+          </Button>
+
           <Button onClick={openCreate}>
             <Plus className="mr-2 h-4 w-4" />
-            Add Employee
+            Add employee
           </Button>
         </div>
       </div>
@@ -588,9 +655,9 @@ const EmployeeList: React.FC = () => {
       {/* SUMMARY */}
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <SummaryCard icon={Users} label="Total Team" value={total} />
+        <SummaryCard icon={Users} label="Total team" value={total} />
 
-        <SummaryCard icon={User} label="Active Team" value={activeCount} />
+        <SummaryCard icon={User} label="Active team" value={activeCount} />
       </div>
 
       {/* TABLE */}
@@ -681,6 +748,8 @@ const EmployeeList: React.FC = () => {
                 Clear filters
               </Button>
             )}
+
+            <ViewSwitch view={view} onChange={setView} className="ml-auto" />
           </div>
         </div>
 
@@ -699,6 +768,28 @@ const EmployeeList: React.FC = () => {
             </div>
           ) : (
             <>
+              {view === 'boxes' && !isLoading && employees.length > 0 ? (
+                <div className="p-4">
+                  <Tiles busy={isFetching}>
+                    {employees.map((employee) => (
+                      <Tile
+                        key={employee.id}
+                        to={`/people/${employee.id}`}
+                        title={employee.name}
+                        sub={[employee.designation, employee.organisation?.name].filter(Boolean).join(' · ') || employee.employeeCode}
+                        picture={
+                          <Avatar className="h-16 w-16 text-lg">
+                            <AvatarImage src={employee.avatarUrl || undefined} />
+                            <AvatarFallback className="bg-card text-lg text-foreground">{getInitials(employee)}</AvatarFallback>
+                          </Avatar>
+                        }
+                        badge={<StatusBadge status={employee.status} />}
+                        action={actionsFor(employee, true)}
+                      />
+                    ))}
+                  </Tiles>
+                </div>
+              ) : (
               <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
@@ -752,7 +843,7 @@ const EmployeeList: React.FC = () => {
                               </Avatar>
 
                               <div className="min-w-0">
-                                <p className="font-medium">{employee.name}</p>
+                                <Link to={`/people/${employee.id}`} className="font-medium outline-none hover:underline focus-visible:underline">{employee.name}</Link>
 
                                 <p className="text-xs text-muted-foreground">
                                   {employee.employeeCode}
@@ -804,50 +895,7 @@ const EmployeeList: React.FC = () => {
                           {/* ACTIONS */}
 
                           <TableCell>
-                            <RowActions
-                              recordName={employee.name}
-                              primary={{
-                                label: 'Manage assets',
-                                icon: Package,
-                                onClick: () => openAssetManager(employee),
-                              }}
-                              items={[
-                                {
-                                  label: 'View details',
-                                  icon: Eye,
-                                  onSelect: () => openDetails(employee),
-                                },
-                                {
-                                  label:
-                                    downloadingId === employee.id
-                                      ? 'Preparing document…'
-                                      : 'Download equipment sign-off (.docx)',
-                                  icon: Download,
-                                  disabled: downloadingId === employee.id,
-                                  onSelect: () => downloadSignoff(employee),
-                                },
-                                {
-                                  label: 'Edit team member',
-                                  icon: Pencil,
-                                  onSelect: () => openEdit(employee),
-                                },
-                                {
-                                  label: 'Mark as exited',
-                                  icon: UserMinus,
-                                  destructive: true,
-                                  separatorBefore: true,
-                                  disabled: isDeleting || employee.status === 'EXITED',
-                                  onSelect: () => handleDelete(employee),
-                                },
-                                {
-                                  label: 'Delete team member',
-                                  icon: Trash2,
-                                  destructive: true,
-                                  disabled: !canDeleteEmployees || isDeleting || isDeletingRecord,
-                                  onSelect: () => handleDeleteRecord(employee),
-                                },
-                              ]}
-                            />
+                            {actionsFor(employee)}
                           </TableCell>
                         </TableRow>
                       ))
@@ -855,6 +903,7 @@ const EmployeeList: React.FC = () => {
                   </TableBody>
                 </Table>
               </div>
+              )}
 
               <TablePagination
                 page={currentPage}

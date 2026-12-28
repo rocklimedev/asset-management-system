@@ -92,7 +92,7 @@ PAIRS = [
     # Card borders are decorative edges (cards are also lifted by their
     # shadow and sit on a different surface), so they are not required to
     # reach 3:1. Components that need a visible boundary use "input" above.
-    ("sidebar indicator",    "sidebar-indicator",     "sidebar",          NON_TEXT),
+    ("sidebar indicator",    "sidebar-indicator",     "sidebar-accent",          NON_TEXT),
 ]
 
 

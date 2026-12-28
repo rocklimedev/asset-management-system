@@ -10,6 +10,8 @@ import { ZohoFailureFilter } from './modules/zoho-auth/zoho-failure.filter';
 
 import { AuthModule } from './modules/auth/auth.module';
 import { AssetsModule } from './modules/assets/assets.module';
+import { SimpleModule } from './modules/simple/simple.module';
+import { RequestsModule } from './modules/requests/requests.module';
 import { UsersModule } from './modules/users/users.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { AuditModule } from './modules/audit/audit.module';
@@ -51,6 +53,8 @@ import { ReportsModule } from './modules/reports/reports.module';
     CredentialsModule,
     NetworkModule,
     AssetsModule,
+    SimpleModule,
+    RequestsModule,
     UsersModule,
     RolesModule,
     AuditModule,

@@ -17,7 +17,22 @@ export class ZohoAuthService {
   async authorize(actorId: string) {
     const config = requireOAuthConfig();
     this.tokens.crypto();
-    const expected = await this.expectedOrganization();
+    const previous = await this.store.one(
+      "SELECT organizationId,dataCenter FROM zoho_connections WHERE id='zoho'",
+    );
+    if (
+      previous?.organizationId &&
+      (previous.organizationId !== config.organizationId || previous.dataCenter !== config.dc)
+    ) {
+      const mapping = await this.store.one(
+        'SELECT employeeId FROM employee_communication_accounts LIMIT 1',
+      );
+      const channel = await this.store.one('SELECT id FROM communication_channels LIMIT 1');
+      if (mapping || channel)
+        throw new BadRequestException(
+          'Existing communication records belong to another Zoho organization; migrate them explicitly before changing organization.',
+        );
+    }
     const state = randomBytes(32).toString('base64url');
     await this.store.run(
       `INSERT INTO zoho_oauth_states (stateHash,actorId,expiresAt,dataCenter,organizationId,scopes)
@@ -26,7 +41,7 @@ export class ZohoAuthService {
         hash: createHash('sha256').update(state).digest('hex'),
         actor: actorId,
         dc: config.dc,
-        org: expected,
+        org: config.organizationId,
         scopes: JSON.stringify(config.scopes),
       },
     );
@@ -43,25 +58,6 @@ export class ZohoAuthService {
     }).toString();
     return { authorizationUrl: url.toString(), expiresIn: 600 };
   }
-  private async expectedOrganization() {
-    const config = zohoConfig();
-    const previous = await this.store.one(
-      "SELECT organizationId,dataCenter,scopes FROM zoho_connections WHERE id='zoho'",
-    );
-    if (previous?.organizationId && previous.dataCenter !== config.dc)
-      throw new BadRequestException('Zoho data center differs from the existing connection');
-    // Resolve the Cliq identifier before replacing a legacy connection.
-    let expected = previous?.organizationId || '';
-    if (expected && jsonValue<string[]>(previous?.scopes || []).some(s => s.startsWith('ZohoMail.'))) {
-      expected = await this.discoverOrganization(await this.tokens.getAccessToken());
-      await this.store.run(
-        "UPDATE zoho_connections SET organizationId=:expected,accountEmail=NULL WHERE id='zoho' AND organizationId=:old",
-        { expected, old: previous?.organizationId },
-      );
-    }
-    return expected;
-  }
-
   async callback(state?: string, code?: string, denied?: string) {
     if (!state || state.length > 256) throw new BadRequestException('Invalid OAuth state');
     return this.store.locked('zoho:auth', async () => {
@@ -81,7 +77,7 @@ export class ZohoAuthService {
         hash,
       });
       const config = requireOAuthConfig();
-      if (row.dataCenter !== config.dc)
+      if (row.dataCenter !== config.dc || row.organizationId !== config.organizationId)
         throw new BadRequestException('Zoho configuration changed; restart authorization');
       if (denied || !code || code.length > 4096) {
         await this.store.log('OAUTH_CALLBACK', 'zoho', 'FAILED', row.actorId, 'CONSENT_DENIED');
@@ -97,12 +93,7 @@ export class ZohoAuthService {
         });
         // Zoho may omit scope in the exchange response; retain the exact consent request.
         if (!data.scope) data.scope = jsonValue<string[]>(row.scopes).join(',');
-        const org = await this.discoverOrganization(data.access_token);
-        const current = await this.store.one("SELECT organizationId FROM zoho_connections WHERE id='zoho'");
-        if ((row.organizationId && row.organizationId !== org) ||
-            (current?.organizationId && current.organizationId !== org))
-          throw new BadRequestException('Reconnect with the original Zoho organization.');
-        await this.tokens.save(data, org);
+        await this.tokens.save(data);
         await this.store.log('OAUTH_CONNECTED', 'zoho', 'COMPLETED', row.actorId);
         return this.status();
       } catch (error) {
@@ -113,39 +104,12 @@ export class ZohoAuthService {
           row.actorId,
           'OAUTH_EXCHANGE_FAILED',
         );
-        if (error instanceof BadRequestException) throw error;
         throw new BadRequestException(
           'Zoho exchange failed; restart authorization and check client configuration.',
         );
       }
     });
   }
-  private async discoverOrganization(token: string): Promise<string> {
-    if (!token) throw new BadRequestException('Missing Zoho access token');
-    const response = await fetch(zohoConfig().cliq + '/api/v2/users?limit=5', {
-      headers: { Authorization: 'Zoho-oauthtoken ' + token },
-      redirect: 'error',
-      signal: AbortSignal.timeout(15000),
-    });
-    const body = response.ok ? await response.json() : null;
-    const ids = new Set<string>();
-    for (const account of Array.isArray(body?.data) ? body.data : []) {
-      const id = account?.zoid;
-      if (typeof id === 'number' && !Number.isSafeInteger(id)) continue;
-      if (/^[1-9][0-9]*$/.test(String(id))) ids.add(String(id));
-    }
-    if (ids.size !== 1)
-      throw new BadRequestException('Could not identify one organization. Connect a Zoho Cliq administrator account.');
-    return [...ids][0];
-  }
-
-  async organizationId(): Promise<string> {
-    const row = await this.store.one("SELECT organizationId FROM zoho_connections WHERE id='zoho' AND status='CONNECTED'");
-    if (!row?.organizationId || !/^\d+$/.test(row.organizationId))
-      throw new BadRequestException('Reconnect Zoho Cliq first.');
-    return row.organizationId;
-  }
-
   async status() {
     const row = await this.store
       .one(`SELECT organizationId,organizationName,accountEmail,dataCenter,status,tokenHealth,
@@ -160,8 +124,6 @@ export class ZohoAuthService {
     };
   }
   async disconnect(actorId: string) {
-    // Preserve the Cliq organization binding before revoking a legacy grant.
-    await this.expectedOrganization();
     return this.store.locked('zoho:auth', async () => {
       const row = await this.store.one(
         "SELECT encryptedRefreshToken FROM zoho_connections WHERE id='zoho'",

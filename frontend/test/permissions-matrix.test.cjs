@@ -37,7 +37,7 @@ const { moduleOptions } = loaded.exports;
 test('presets replace only the chosen module and accumulate lower levels', () => {
   const group = ['read', 'edit', 'create', 'delete'].map(id => ({ id, key: 'items:' + id }));
   const options = moduleOptions(group, ['other', 'read', 'edit'], []);
-  assert.equal(options.find(option => option.matches).label, 'View & Edit');
+  assert.equal(options.find(option => option.matches).label, 'View & edit');
   for (const [index, option] of options.entries()) {
     assert.deepEqual(option.ids, ['other', ...group.slice(0, index).map(p => p.id)]);
   }

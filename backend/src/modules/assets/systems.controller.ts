@@ -1,4 +1,3 @@
-import { RequirePermissions } from '@/common/decorator/roles.decorator';
 import {
   Body,
   Controller,
@@ -73,7 +72,6 @@ export class SystemsController {
   // ============================================================
 
   @Delete(':id')
-  @RequirePermissions('assets:write')
   delete(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() actor: AuthUser) {
     return this.service.delete(id, actor);
   }

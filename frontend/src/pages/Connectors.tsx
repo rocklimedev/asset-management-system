@@ -1,6 +1,7 @@
+import { sentence } from '@/simple/look';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ExternalLink, MessageSquare, Plug, RefreshCw } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Mail, MessageSquare, Plug, RefreshCw } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -93,7 +94,7 @@ export default function Connectors() {
       </Link>
       <PageHeader
         title="Connectors"
-        description="Connect Zoho to manage your organisation’s Cliq channels and users."
+        description="Connect Zoho to manage your organisation’s email and team communication."
         actions={
           <Button
             variant="outline"
@@ -132,17 +133,18 @@ export default function Connectors() {
                   Zoho
                 </CardTitle>
                 <span className="rounded-full bg-muted px-3 py-1 text-sm font-medium">
-                  {status.data.status.replace(/_/g, ' ')}
+                  {sentence(status.data.status)}
                 </span>
               </div>
               <CardDescription>
-                Connect your organisation’s Zoho Cliq account to manage users and channels.
+                One secure Zoho connection for Mail and Cliq. Sign in with your organisation’s Zoho
+                administrator account.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">
               <dl className="grid gap-4 text-sm sm:grid-cols-3">
                 {[
-                  ['Service', 'Zoho Cliq'],
+                  ['Account', status.data.accountEmail || 'Not available'],
                   [
                     'Organisation',
                     status.data.organizationName || status.data.organizationId || 'Not available',
@@ -155,11 +157,6 @@ export default function Connectors() {
                   </div>
                 ))}
               </dl>
-              {connected && status.data.scopes?.some((scope) => scope.startsWith('ZohoMail.')) && (
-                <p className="text-sm">
-                  Disconnect and connect again to replace the previous grant with Cliq-only access.
-                </p>
-              )}
               {connected && status.data.missingScopes.length > 0 && (
                 <p className="text-sm text-destructive">
                   Additional permissions are required. Reconnect Zoho to grant access.
@@ -181,7 +178,7 @@ export default function Connectors() {
                         await confirm({
                           title: 'Disconnect Zoho?',
                           description:
-                            'Cliq will lose access. Existing employees and Zoho accounts will remain. You can reconnect later.',
+                            'Mail and Cliq will lose access. Existing employees and Zoho accounts will remain. You can reconnect later.',
                           confirmLabel: 'Disconnect Zoho',
                           tone: 'danger',
                         })
@@ -215,7 +212,7 @@ export default function Connectors() {
         )}
         <div className="grid gap-4 md:grid-cols-2">
           {connectors.data?.items.map((item) => {
-            const Icon = MessageSquare;
+            const Icon = item.provider === 'zoho-mail' ? Mail : MessageSquare;
             return (
               <Card key={item.provider}>
                 <CardHeader className="flex-col gap-2">
@@ -231,11 +228,13 @@ export default function Connectors() {
                       {item.enabled ? 'Enabled' : 'Disabled'}
                     </span>
                     <span className="rounded-full bg-muted px-3 py-1">
-                      Health: {item.health.replace(/_/g, ' ')}
+                      Health: {sentence(item.health).toLowerCase()}
                     </span>
                   </div>
                   <p className="text-sm text-muted-foreground">
-                    Manage Cliq users and channel memberships.
+                    {item.provider === 'zoho-mail'
+                      ? 'Look up and create organisation mail accounts.'
+                      : 'Manage team communication accounts and channel memberships.'}
                   </p>
                   {item.lastError && (
                     <p className="break-words text-sm text-destructive">

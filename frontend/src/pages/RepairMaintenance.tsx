@@ -1,7 +1,7 @@
 import { TablePagination } from '../components/list/TablePagination';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { CheckCircle2, Plus, RefreshCw, Wrench } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Plus, Wrench } from 'lucide-react';
 import {
   useGetAssetUnitsQuery,
   useUpdateAssetUnitStatusMutation,
@@ -12,7 +12,7 @@ import { PageHeader } from '../components/layout/PageHeader';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Textarea } from '../components/ui/textarea';
-import { Badge } from '../components/ui/badge';
+import { RowActions } from '../components/ui/row-actions';
 import { EmptyState, SkeletonCard } from '../components/ui/EmptyState';
 import {
   Dialog,
@@ -21,18 +21,29 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../components/ui/dialog';
+import { request, useAct } from '../simple/api';
+import { Ask } from '../simple/kit';
+import { day, itemIcon, sentence } from '../simple/look';
+import { Tile, Tiles, useView, ViewSwitch } from '../simple/view';
+import { ReportDialog } from '../simple/Report';
 import { toast } from '../components/ui/toast';
 
 const PAGE_SIZE = 25;
 export default function RepairMaintenance() {
-  const [status, setStatus] = useState<'REPAIR' | 'DAMAGED'>('REPAIR');
+  const [status, setStatus] = useState<'REPAIR' | 'DAMAGED' | 'LOST'>(() => {
+    const value = new URLSearchParams(window.location.search).get('status');
+    return value === 'DAMAGED' || value === 'LOST' ? value : 'REPAIR';
+  });
   const [search, setSearch] = useState('');
+  const [view, setView] = useView('repairs');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
-  const [startOpen, setStartOpen] = useState(false);
-  const [candidateSearch, setCandidateSearch] = useState('');
-  const [candidateStatus, setCandidateStatus] = useState<'AVAILABLE' | 'DAMAGED'>('AVAILABLE');
-  const [candidatePage, setCandidatePage] = useState(1);
+  const [params, setParams] = useSearchParams();
+  const reporting = params.get('report') === '1';
+  const [writeOff, setWriteOff] = useState<AssetUnit | null>(null);
+  const dispose = useAct((id: string) =>
+    request('POST', `/simple/units/${id}/status`, { status: 'DISPOSED', note: 'Written off' }),
+  );
   const [selected, setSelected] = useState<AssetUnit | null>(null);
   const [targetStatus, setTargetStatus] = useState<AssetUnitStatus>('REPAIR');
   const [notes, setNotes] = useState('');
@@ -52,28 +63,19 @@ export default function RepairMaintenance() {
     pageSize: PAGE_SIZE,
   });
   const repairCount = useGetAssetUnitsQuery({ status: 'REPAIR', pageSize: 1 });
+  const lostCount = useGetAssetUnitsQuery({ status: 'LOST', pageSize: 1 });
   const damagedCount = useGetAssetUnitsQuery({ status: 'DAMAGED', pageSize: 1 });
-  const candidates = useGetAssetUnitsQuery(
-    {
-      status: candidateStatus,
-      search: candidateSearch.trim() || undefined,
-      page: candidatePage,
-      pageSize: PAGE_SIZE,
-    },
-    { skip: !startOpen },
-  );
+  const counts = {
+    REPAIR: repairCount.currentData?.total,
+    DAMAGED: damagedCount.currentData?.total,
+    LOST: lostCount.currentData?.total,
+  };
   const data = list.currentData;
   useEffect(() => {
     if (data && page > Math.max(1, data.totalPages)) setPage(Math.max(1, data.totalPages));
   }, [data, page]);
   function openStart() {
-    setSelected(null);
-    setNotes('');
-    setError('');
-    setTargetStatus('REPAIR');
-    setCandidatePage(1);
-    setCandidateSearch('');
-    setStartOpen(true);
+    setParams({ report: '1' }, { replace: true });
   }
   function openAction(unit: AssetUnit, next: AssetUnitStatus) {
     setSelected(unit);
@@ -83,7 +85,6 @@ export default function RepairMaintenance() {
   }
   function close() {
     if (!mutation.isLoading) {
-      setStartOpen(false);
       setSelected(null);
       setError('');
     }
@@ -99,11 +100,10 @@ export default function RepairMaintenance() {
           targetStatus === 'REPAIR'
             ? 'Repair / maintenance started'
             : targetStatus === 'AVAILABLE'
-              ? 'Maintenance completed — asset available'
+              ? 'Asset is back in stock'
               : 'Asset marked damaged',
         type: 'success',
       });
-      setStartOpen(false);
       setSelected(null);
       setNotes('');
     } catch (e) {
@@ -113,71 +113,47 @@ export default function RepairMaintenance() {
       );
     }
   }
+  const actionsFor = (unit: AssetUnit) => (
+    <RowActions
+      recordName={unit.unitCode || unit.asset?.name || 'this unit'}
+      primary={{
+        label: unit.status === 'REPAIR' ? 'Complete' : unit.status === 'LOST' ? 'Mark as found' : 'Start repair',
+        disabled: mutation.isLoading,
+        onClick: () => openAction(unit, unit.status === 'DAMAGED' ? 'REPAIR' : 'AVAILABLE'),
+      }}
+      items={[
+        ...(unit.status === 'REPAIR'
+          ? [{ label: 'Mark damaged', onSelect: () => openAction(unit, 'DAMAGED') }]
+          : []),
+        {
+          label: 'Write off',
+          destructive: true,
+          onSelect: () => {
+            dispose.reset();
+            setWriteOff(unit);
+          },
+        },
+      ]}
+    />
+  );
+
   return (
     <div className="mx-auto max-w-[1400px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
       <PageHeader
-        title="Repair & Maintenance"
-        description="Track equipment under repair, review damaged items, and return serviced units to inventory."
+        title="Repairs"
         actions={
           <>
-            <Button
-              variant="outline"
-              disabled={list.isFetching}
-              onClick={() => {
-                list.refetch();
-                repairCount.refetch();
-                damagedCount.refetch();
-              }}
-            >
-              <RefreshCw className="mr-2 h-4 w-4" />
-              Refresh
-            </Button>
             <Button onClick={openStart}>
               <Plus className="mr-2 h-4 w-4" />
-              Start maintenance
+              Report a repair
             </Button>
           </>
         }
       />
-      <div className="grid gap-4 sm:grid-cols-2">
-        {[
-          {
-            label: 'In repair / maintenance',
-            count: repairCount.currentData?.total,
-            failed: repairCount.isError,
-            value: 'REPAIR' as const,
-          },
-          {
-            label: 'Damaged — needs attention',
-            count: damagedCount.currentData?.total,
-            failed: damagedCount.isError,
-            value: 'DAMAGED' as const,
-          },
-        ].map((item) => (
-          <button
-            key={item.value}
-            type="button"
-            onClick={() => {
-              setStatus(item.value);
-              setPage(1);
-            }}
-            className="rounded-xl border bg-card p-5 text-left hover:bg-muted"
-            aria-pressed={status === item.value}
-          >
-            <span className="text-sm text-muted-foreground">{item.label}</span>
-            <span className="mt-2 block text-3xl font-semibold">
-              {item.failed ? 'Unavailable' : (item.count ?? '…')}
-            </span>
-            <span className="mt-1 block text-xs text-muted-foreground">
-              Individual asset units · all inventory
-            </span>
-          </button>
-        ))}
-      </div>
       <section className="space-y-4 rounded-xl border bg-card p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex gap-2" aria-label="Maintenance status">
-            {(['REPAIR', 'DAMAGED'] as const).map((value) => (
+          <div className="flex flex-wrap gap-2" aria-label="Maintenance status">
+            {(['REPAIR', 'DAMAGED', 'LOST'] as const).map((value) => (
               <Button
                 key={value}
                 variant={status === value ? 'default' : 'outline'}
@@ -187,17 +163,21 @@ export default function RepairMaintenance() {
                   setPage(1);
                 }}
               >
-                {value === 'REPAIR' ? 'In repair / maintenance' : 'Damaged'}
+                {value === 'REPAIR' ? 'In repair' : sentence(value)}{' '}
+                <span className="tabular-nums">{counts[value] ?? ''}</span>
               </Button>
             ))}
           </div>
+          <div className="flex items-center gap-2">
           <Input
-            className="sm:max-w-xs"
+            className="min-w-0 sm:w-72"
             aria-label="Search repair and maintenance assets"
             placeholder="Search asset, tag, unit or serial…"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
+          <ViewSwitch view={view} onChange={setView} />
+          </div>
         </div>
         {list.isError ? (
           <EmptyState
@@ -215,32 +195,51 @@ export default function RepairMaintenance() {
                 ? 'No matching units'
                 : status === 'REPAIR'
                   ? 'No assets currently in repair'
-                  : 'No damaged assets'
+                  : status === 'LOST'
+                    ? 'No lost assets'
+                    : 'No damaged assets'
             }
             description={
               query
                 ? 'Try a different asset name, tag or serial number.'
-                : 'Start maintenance to record work on an available or damaged unit.'
+                : 'Report a repair to move an item here.'
             }
-            action={<Button onClick={openStart}>Start maintenance</Button>}
+            action={<Button onClick={openStart}>Report a repair</Button>}
           />
         ) : (
           <>
+            {view === 'boxes' ? (
+              <Tiles busy={list.isFetching}>
+                {data.items.map((unit) => {
+                  const Icon = itemIcon(unit.asset?.name, unit.asset?.category?.name);
+                  return (
+                    <Tile
+                      key={unit.id}
+                      to={`/items/${unit.assetId}?piece=${unit.id}`}
+                      title={unit.asset?.name || 'View item'}
+                      sub={unit.unitCode || unit.serialNumber}
+                      picture={<Icon className="h-12 w-12 text-muted-foreground" strokeWidth={1.2} aria-hidden="true" />}
+                      action={actionsFor(unit)}
+                    >
+                      <p className="mt-2 line-clamp-3 break-words text-xs text-foreground">{unit.notes || 'No notes'}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">Since {day(unit.updatedAt)}</p>
+                    </Tile>
+                  );
+                })}
+              </Tiles>
+            ) : (
             <div className="overflow-x-auto" aria-busy={list.isFetching}>
               <table className="w-full text-left text-sm">
                 <thead className="border-b text-xs text-muted-foreground">
                   <tr>
                     {[
-                      'Asset / unit',
-                      'Serial number',
-                      'Location',
-                      'Status',
-                      'Maintenance notes',
-                      'Updated',
-                      'Actions',
+                      'Item',
+                      'Notes',
+                      'Since',
+                      '',
                     ].map((label) => (
                       <th key={label} className="px-3 py-3 font-medium">
-                        {label}
+                        {label || <span className="sr-only">Actions</span>}
                       </th>
                     ))}
                   </tr>
@@ -250,69 +249,31 @@ export default function RepairMaintenance() {
                     <tr key={unit.id} className="hover:bg-muted/40">
                       <td className="px-3 py-4">
                         <Link
-                          className="font-medium underline underline-offset-4"
-                          to={'/inventory?assetId=' + encodeURIComponent(unit.assetId)}
+                          className="font-medium underline-offset-4 hover:underline"
+                          to={`/items/${unit.assetId}?piece=${unit.id}`}
                         >
                           {unit.asset?.name || 'View asset'}
                         </Link>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          {unit.unitCode || unit.id}
-                          {unit.asset?.assetTag ? ' · ' + unit.asset.assetTag : ''}
+                          {unit.unitCode || unit.serialNumber}
                         </p>
-                      </td>
-                      <td className="px-3 py-4">{unit.serialNumber || '—'}</td>
-                      <td className="px-3 py-4">{unit.location?.name || '—'}</td>
-                      <td className="px-3 py-4">
-                        <Badge variant="outline">
-                          {unit.status === 'REPAIR' ? 'In repair' : 'Damaged'}
-                        </Badge>
                       </td>
                       <td className="max-w-xs whitespace-pre-wrap break-words px-3 py-4">
                         {unit.notes || '—'}
                       </td>
                       <td className="whitespace-nowrap px-3 py-4">
-                        {unit.updatedAt ? new Date(unit.updatedAt).toLocaleDateString() : '—'}
+                        {day(unit.updatedAt)}
                       </td>
                       <td className="px-3 py-4">
-                        <div className="flex flex-wrap gap-2">
-                          {unit.status === 'REPAIR' ? (
-                            <>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                disabled={mutation.isLoading}
-                                onClick={() => openAction(unit, 'AVAILABLE')}
-                              >
-                                <CheckCircle2 className="mr-1 h-4 w-4" />
-                                Complete
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                disabled={mutation.isLoading}
-                                onClick={() => openAction(unit, 'DAMAGED')}
-                              >
-                                Mark damaged
-                              </Button>
-                            </>
-                          ) : (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={mutation.isLoading}
-                              onClick={() => openAction(unit, 'REPAIR')}
-                            >
-                              Start repair
-                            </Button>
-                          )}
-                        </div>
+                        {actionsFor(unit)}
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <TablePagination
+            )}
+            {data.totalPages > 1 && <TablePagination
               page={page}
               pageSize={PAGE_SIZE}
               total={data.total}
@@ -320,12 +281,12 @@ export default function RepairMaintenance() {
               onPageChange={setPage}
               disabled={list.isFetching}
               noun="units"
-            />
+            />}
           </>
         )}
       </section>
       <Dialog
-        open={startOpen || Boolean(selected)}
+        open={Boolean(selected)}
         onOpenChange={(value) => {
           if (!value) close();
         }}
@@ -334,7 +295,9 @@ export default function RepairMaintenance() {
           <DialogHeader>
             <DialogTitle>
               {targetStatus === 'AVAILABLE'
-                ? 'Complete maintenance'
+                ? selected?.status === 'LOST'
+                  ? 'Mark as found'
+                  : 'Complete maintenance'
                 : targetStatus === 'DAMAGED'
                   ? 'Mark asset damaged'
                   : 'Start repair / maintenance'}
@@ -348,91 +311,6 @@ export default function RepairMaintenance() {
             </DialogDescription>
           </DialogHeader>
           <form className="space-y-4" onSubmit={submit}>
-            {startOpen && (
-              <div className="space-y-3">
-                <label className="block text-sm">
-                  Find units
-                  <Input
-                    disabled={mutation.isLoading}
-                    value={candidateSearch}
-                    placeholder="Asset name, tag or serial"
-                    onChange={(event) => {
-                      setCandidateSearch(event.target.value);
-                      setCandidatePage(1);
-                      setSelected(null);
-                    }}
-                  />
-                </label>
-                <label className="block text-sm">
-                  Current status
-                  <select
-                    className="mt-1 h-10 w-full rounded-md border bg-background px-3"
-                    disabled={mutation.isLoading}
-                    value={candidateStatus}
-                    onChange={(event) => {
-                      setCandidateStatus(event.target.value as 'AVAILABLE' | 'DAMAGED');
-                      setCandidatePage(1);
-                      setSelected(null);
-                    }}
-                  >
-                    <option value="AVAILABLE">Available</option>
-                    <option value="DAMAGED">Damaged</option>
-                  </select>
-                </label>
-                <label className="block text-sm">
-                  Asset unit
-                  <select
-                    required
-                    className="mt-1 h-10 w-full rounded-md border bg-background px-3"
-                    disabled={mutation.isLoading || candidates.isFetching}
-                    value={selected?.id || ''}
-                    onChange={(event) =>
-                      setSelected(
-                        candidates.currentData?.items.find(
-                          (unit) => unit.id === event.target.value,
-                        ) || null,
-                      )
-                    }
-                  >
-                    <option value="">Choose a unit</option>
-                    {candidates.currentData?.items.map((unit) => (
-                      <option key={unit.id} value={unit.id}>
-                        {unit.asset?.name} · {unit.unitCode || unit.serialNumber || unit.id}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {candidates.isError && (
-                  <p role="alert" className="text-sm text-destructive">
-                    Could not load units.{' '}
-                    <button
-                      type="button"
-                      className="underline"
-                      onClick={() => candidates.refetch()}
-                    >
-                      Retry
-                    </button>
-                  </p>
-                )}
-                {candidates.currentData?.items.length === 0 && (
-                  <p className="text-xs text-muted-foreground">
-                    No units match. Try another search or status.
-                  </p>
-                )}
-                <TablePagination
-                  page={candidatePage}
-                  pageSize={PAGE_SIZE}
-                  total={candidates.currentData?.total ?? 0}
-                  totalPages={candidates.currentData?.totalPages ?? 1}
-                  onPageChange={(next) => {
-                    setCandidatePage(next);
-                    setSelected(null);
-                  }}
-                  disabled={!candidates.currentData || candidates.isFetching || mutation.isLoading}
-                  noun="units"
-                />
-              </div>
-            )}
             <label className="block space-y-1 text-sm">
               <span>
                 {targetStatus === 'AVAILABLE'
@@ -467,6 +345,18 @@ export default function RepairMaintenance() {
           </form>
         </DialogContent>
       </Dialog>
+      {reporting && <ReportDialog onClose={() => setParams({}, { replace: true })} />}
+      {writeOff && (
+        <Ask
+          title="Write off this unit?"
+          description={`${writeOff.asset?.name || 'This unit'} will leave your stock count. Its history is kept.`}
+          yes="Write off"
+          busy={dispose.isPending}
+          error={dispose.error?.message}
+          onClose={() => setWriteOff(null)}
+          onYes={() => dispose.mutate(writeOff.id, { onSuccess: () => setWriteOff(null) })}
+        />
+      )}
     </div>
   );
 }

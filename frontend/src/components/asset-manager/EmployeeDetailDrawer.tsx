@@ -1,15 +1,13 @@
 import { Link } from 'react-router-dom';
 import React from 'react';
-import { AssetPool, type UpgradeTarget } from './AssetPool';
-import { useGetActiveAssetAssignmentsByEmployeeQuery } from '../../services/api/asset.api';
-import { useGetRoleAccessQuery } from '../../services/api/role.api';
-import { useEquipmentSignoff } from './useEquipmentSignoff';
 import EmployeeCredentials from './EmployeeCredentials';
 import dayjs from 'dayjs';
 
-import { Calendar, IdCard, Laptop, Mail, Pencil, Phone, User, Users } from 'lucide-react';
+import { Calendar, IdCard, Laptop, Link2, Mail, Pencil, Phone, ShieldCheck, User, Users } from 'lucide-react';
 
 import type { Employee, EmployeeStatus } from '../../services/api/employees.api';
+import type { User as LoginUser } from '../../services/api/users.api';
+import { sentence } from '@/simple/look';
 
 import { Button } from '../ui/button';
 import {
@@ -31,6 +29,9 @@ interface EmployeeDetailDrawerProps {
   open: boolean;
   onClose: () => void;
   onEdit: (employee: Employee) => void;
+  /** Undefined means the viewer is not allowed to see login information. */
+  linkedLogin?: LoginUser | null;
+  onManageLogin?: () => void;
 }
 
 const getStatusLabel = (status?: EmployeeStatus) => {
@@ -38,7 +39,7 @@ const getStatusLabel = (status?: EmployeeStatus) => {
     case 'ACTIVE':
       return 'Active';
     case 'ON_LEAVE':
-      return 'On Leave';
+      return 'On leave';
     case 'INACTIVE':
       return 'Inactive';
     case 'EXITED':
@@ -145,21 +146,12 @@ const SummaryCard = ({
   );
 };
 
-const EmployeeDetailDrawer = ({ employee, open, onClose, onEdit }: EmployeeDetailDrawerProps) => {
-  const { downloadSignoff, downloadingId } = useEquipmentSignoff();
-  const [upgrade, setUpgrade] = React.useState<UpgradeTarget>();
-  const { data: access } = useGetRoleAccessQuery(undefined, { skip: !open });
-  const canUpgrade = access?.permissions.includes('assets:write');
-  const { currentData: activeAssignments } = useGetActiveAssetAssignmentsByEmployeeQuery(
-    employee?.id ?? '',
-    { skip: !open || !employee },
-  );
-  React.useEffect(() => setUpgrade(undefined), [open, employee?.id]);
+const EmployeeDetailDrawer = ({ employee, open, onClose, onEdit, linkedLogin, onManageLogin }: EmployeeDetailDrawerProps) => {
   if (!employee) {
     return null;
   }
 
-  const assignments = activeAssignments ?? employee.assignments ?? [];
+  const assignments = employee.assignments || [];
   const reports = employee.reports || [];
 
   return (
@@ -216,9 +208,9 @@ const EmployeeDetailDrawer = ({ employee, open, onClose, onEdit }: EmployeeDetai
               />
             </div>
 
-            <DetailSection title="Basic Information">
+            <DetailSection title="Basic information">
               <DetailGrid>
-                <DetailItem icon={IdCard} label="Team member Code" value={employee.employeeCode} />
+                <DetailItem icon={IdCard} label="Team member code" value={employee.employeeCode} />
 
                 <DetailItem icon={User} label="Name" value={employee.name} />
 
@@ -228,7 +220,7 @@ const EmployeeDetailDrawer = ({ employee, open, onClose, onEdit }: EmployeeDetai
 
                 <DetailItem
                   icon={Calendar}
-                  label="Joining Date"
+                  label="Joining date"
                   value={
                     employee.joiningDate ? dayjs(employee.joiningDate).format('DD MMM YYYY') : null
                   }
@@ -249,8 +241,18 @@ const EmployeeDetailDrawer = ({ employee, open, onClose, onEdit }: EmployeeDetai
               </DetailGrid>
             </DetailSection>
 
+            {linkedLogin !== undefined && <DetailSection title="Application login">
+              {linkedLogin ? <DetailGrid>
+                <DetailItem icon={Link2} label="Linked account" value={linkedLogin.name} />
+                <DetailItem icon={Mail} label="Login email" value={linkedLogin.email} />
+                <DetailItem icon={ShieldCheck} label="Role" value={sentence(linkedLogin.role?.name)} />
+                <DetailItem icon={User} label="Login status" value={sentence(linkedLogin.status)} />
+              </DetailGrid> : <p className="text-sm text-muted-foreground">No linked login account.</p>}
+              {onManageLogin && <Button variant="outline" size="sm" className="mt-3" onClick={onManageLogin}>{linkedLogin ? 'Manage login' : 'Grant login access'}</Button>}
+            </DetailSection>}
+
             {reports.length > 0 && (
-              <DetailSection title="Reporting Team">
+              <DetailSection title="Reporting team">
                 <div className="space-y-2">
                   {reports.map((report) => (
                     <div key={report.id} className="flex items-center gap-3 rounded-lg border p-3">
@@ -272,7 +274,7 @@ const EmployeeDetailDrawer = ({ employee, open, onClose, onEdit }: EmployeeDetai
             )}
 
             {!!employee.systems?.length && (
-              <DetailSection title="Assigned Systems">
+              <DetailSection title="Assigned systems">
                 {employee.systems.map((system) => (
                   <Link
                     key={system.id}
@@ -294,15 +296,14 @@ const EmployeeDetailDrawer = ({ employee, open, onClose, onEdit }: EmployeeDetai
               </DetailSection>
             )}
             {assignments.length > 0 && (
-              <DetailSection title="Assigned Assets">
+              <DetailSection title="Assigned assets">
                 <div className="overflow-hidden rounded-lg border">
                   <Table>
                     <TableHeader>
                       <TableRow>
                         <TableHead>Asset</TableHead>
-                        <TableHead>Asset Tag</TableHead>
+                        <TableHead>Asset tag</TableHead>
                         <TableHead>Assigned</TableHead>
-                        {canUpgrade && <TableHead>Action</TableHead>}
                       </TableRow>
                     </TableHeader>
 
@@ -318,9 +319,6 @@ const EmployeeDetailDrawer = ({ employee, open, onClose, onEdit }: EmployeeDetai
 
                           <TableCell>
                             {assignment.asset?.assetTag || assignment.assetTag || '-'}
-                            <div className="text-xs text-muted-foreground">
-                              {assignment.assetUnit?.unitCode || assignment.assetUnit?.serialNumber}
-                            </div>
                           </TableCell>
 
                           <TableCell>
@@ -328,30 +326,6 @@ const EmployeeDetailDrawer = ({ employee, open, onClose, onEdit }: EmployeeDetai
                               ? dayjs(assignment.assignedAt).format('DD MMM YYYY')
                               : '-'}
                           </TableCell>
-                          {canUpgrade && (
-                            <TableCell>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                disabled={!assignment.id}
-                                onClick={() =>
-                                  setUpgrade({
-                                    assignmentId: assignment.id,
-                                    employeeId: employee.id,
-                                    name: [
-                                      assignment.asset?.name || 'Asset',
-                                      assignment.assetUnit?.unitCode ||
-                                        assignment.assetUnit?.serialNumber,
-                                    ]
-                                      .filter(Boolean)
-                                      .join(' · '),
-                                  })
-                                }
-                              >
-                                Upgrade
-                              </Button>
-                            </TableCell>
-                          )}
                         </TableRow>
                       ))}
                     </TableBody>
@@ -360,7 +334,7 @@ const EmployeeDetailDrawer = ({ employee, open, onClose, onEdit }: EmployeeDetai
               </DetailSection>
             )}
 
-            <DetailSection title="Record Information">
+            <DetailSection title="Record information">
               <DetailGrid>
                 <DetailItem
                   icon={Calendar}
@@ -388,33 +362,16 @@ const EmployeeDetailDrawer = ({ employee, open, onClose, onEdit }: EmployeeDetai
           </div>
 
           <DrawerFooter>
-            <Button
-              variant="outline"
-              disabled={downloadingId === employee.id}
-              onClick={() => downloadSignoff(employee)}
-            >
-              {downloadingId === employee.id
-                ? 'Preparing document…'
-                : 'Download equipment sign-off (.docx)'}
-            </Button>
             <DrawerClose asChild>
               <Button variant="outline">Close</Button>
             </DrawerClose>
 
             <Button onClick={() => onEdit(employee)}>
               <Pencil className="mr-2 h-4 w-4" />
-              Edit Employee
+              Edit employee
             </Button>
           </DrawerFooter>
         </div>
-        {open && upgrade && upgrade.employeeId === employee.id && (
-          <AssetPool
-            open
-            employee={employee}
-            upgrade={upgrade}
-            onClose={() => setUpgrade(undefined)}
-          />
-        )}
       </DrawerContent>
     </Drawer>
   );

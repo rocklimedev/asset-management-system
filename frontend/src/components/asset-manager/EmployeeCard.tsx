@@ -80,7 +80,7 @@ export function EmployeeCard({
           <div className="flex flex-wrap items-center gap-1.5">
             <p className="truncate text-sm font-semibold text-foreground">{employee.name}</p>
             {hasExited && (
-              <span className="shrink-0 rounded-full bg-destructive-muted px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-destructive-strong">
+              <span className="shrink-0 rounded-full bg-destructive-muted px-1.5 py-0.5 text-[10px] font-medium tracking-wide text-destructive-strong">
                 Exited
               </span>
             )}
@@ -135,7 +135,7 @@ export function EmployeeCard({
             {/* Systems — compact rows */}
             {systems.length > 0 && (
               <div className="space-y-1">
-                <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <p className="flex items-center gap-1 text-[10px] font-semibold tracking-wider text-muted-foreground">
                   <Monitor className="h-3 w-3" />
                   Systems
                 </p>
@@ -167,7 +167,7 @@ export function EmployeeCard({
             {/* Hardware */}
             {hardware.length > 0 && (
               <div className="space-y-1">
-                <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <p className="flex items-center gap-1 text-[10px] font-semibold tracking-wider text-muted-foreground">
                   <Laptop className="h-3 w-3" />
                   Hardware · {hardware.length}
                 </p>
@@ -192,7 +192,7 @@ export function EmployeeCard({
             {/* Software */}
             {software.length > 0 && (
               <div className="space-y-1">
-                <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <p className="flex items-center gap-1 text-[10px] font-semibold tracking-wider text-muted-foreground">
                   <AppWindow className="h-3 w-3" />
                   Software · {software.length}
                 </p>

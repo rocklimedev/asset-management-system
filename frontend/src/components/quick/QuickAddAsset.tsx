@@ -1,3 +1,4 @@
+import { sentence } from '@/simple/look';
 import { AttachmentFields, usePendingAttachments } from '../attachments/RecordAttachments';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppWindow, ArrowLeft, ArrowRight, Laptop } from 'lucide-react';
@@ -166,7 +167,7 @@ export function QuickAddAsset({ open, onClose, onOpenFullForm }: QuickAddAssetPr
       await attachments.save('assets', savedId.current);
       toast.add({
         type: 'success',
-        title: 'Added to Inventory',
+        title: 'Added to inventory',
         description: `${name.trim()} is now in stock.`,
       });
       onClose();
@@ -303,7 +304,7 @@ export function QuickAddAsset({ open, onClose, onOpenFullForm }: QuickAddAssetPr
                     <option value="">Choose a category</option>
                     {categories.map((category) => (
                       <option key={category.id} value={category.id}>
-                        {category.name}
+                        {sentence(category.name)}
                       </option>
                     ))}
                   </select>
@@ -456,7 +457,7 @@ export function QuickAddAsset({ open, onClose, onOpenFullForm }: QuickAddAssetPr
             </Button>
           ) : (
             <Button type="button" disabled={saving} onClick={save}>
-              {saving ? 'Saving…' : 'Add to Inventory'}
+              {saving ? 'Saving…' : 'Add to inventory'}
             </Button>
           )}
         </div>

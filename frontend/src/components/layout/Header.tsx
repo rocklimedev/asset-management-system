@@ -1,15 +1,17 @@
-import { CliqMini } from './CliqMini';
-import { ChevronDown, ChevronRight, LogOut, Menu, Moon, Search, Settings, Sun } from 'lucide-react';
+import { sentence } from '@/simple/look';
+import { ChevronDown, ChevronRight, LogOut, Menu, Search, Settings } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 
 import { CommandPalette } from './CommandPalette';
-import { ROUTE_LABELS } from './nav-config';
+import { ThemeToggle } from './ThemeToggle';
+import { crumbsFor } from './nav-config';
 import { useAuth } from '../../services/context/AuthContext';
 import { Avatar, AvatarFallback } from '../ui/avatar';
 import { Separator } from '../ui/separator';
 import { cn } from '@/lib/utils';
+import { useAccess } from '@/simple/access';
 
 const IS_MAC =
   typeof navigator !== 'undefined' &&
@@ -35,32 +37,16 @@ function getInitials(name?: string, email?: string) {
  */
 export function Header({ onMobileMenu }: { onMobileMenu: () => void }) {
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [darkMode, setDarkMode] = useState(() =>
-    document.documentElement.classList.contains('dark'),
-  );
-
-  const toggleTheme = () => {
-    const nextDarkMode = !darkMode;
-    document.documentElement.classList.toggle('dark', nextDarkMode);
-    document
-      .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', nextDarkMode ? '#0F1729' : '#f8fafc');
-    setDarkMode(nextDarkMode);
-    try {
-      localStorage.setItem('itam-theme', nextDarkMode ? 'dark' : 'light');
-    } catch {
-      // Keep the toggle usable when browser storage is unavailable.
-    }
-  };
-
   const location = useLocation();
-  const segments = location.pathname.split('/').filter(Boolean);
+  const crumbs = crumbsFor(location.pathname);
 
   const { user, logout } = useAuth();
+  const { employee } = useAccess();
   const initials = getInitials(user?.name, user?.email);
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
+      if (employee) return;
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         setPaletteOpen(true);
@@ -70,11 +56,11 @@ export function Header({ onMobileMenu }: { onMobileMenu: () => void }) {
     window.addEventListener('keydown', handler);
 
     return () => window.removeEventListener('keydown', handler);
-  }, []);
+  }, [employee]);
 
   return (
     <>
-      <header className="flex h-header shrink-0 items-center gap-3 border-b border-border bg-background px-4">
+      <header className="print:hidden flex h-header shrink-0 items-center gap-3 border-b border-border bg-background px-4">
         {/* MOBILE MENU */}
 
         <button
@@ -100,16 +86,26 @@ export function Header({ onMobileMenu }: { onMobileMenu: () => void }) {
             to="/"
             className="rounded text-muted-foreground transition-colors hover:text-foreground"
           >
-            ITAM
+            ITOS
           </Link>
 
-          {(segments.length === 0 ? [''] : segments).map((segment, index) => (
-            <span key={index} className="flex items-center gap-1.5">
-              <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+          {!employee && crumbs.map((crumb, index) => (
+            <span key={crumb.label} className="flex min-w-0 items-center gap-1.5">
+              <ChevronRight
+                className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
 
-              <span className="truncate font-medium text-foreground">
-                {ROUTE_LABELS[segment] ?? segment}
-              </span>
+              {crumb.to && index < crumbs.length - 1 ? (
+                <Link
+                  to={crumb.to}
+                  className="truncate rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {crumb.label}
+                </Link>
+              ) : (
+                <span className="truncate font-medium text-foreground">{crumb.label}</span>
+              )}
             </span>
           ))}
         </nav>
@@ -117,7 +113,7 @@ export function Header({ onMobileMenu }: { onMobileMenu: () => void }) {
         {/* SEARCH — centred, opens the command palette */}
 
         <div className="flex min-w-0 flex-1 justify-center">
-          <button
+          {!employee && <button
             type="button"
             onClick={() => setPaletteOpen(true)}
             aria-label="Search (press Control or Command K)"
@@ -129,28 +125,15 @@ export function Header({ onMobileMenu }: { onMobileMenu: () => void }) {
           >
             <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
 
-            <span className="flex-1 truncate text-left">Search pages and actions</span>
+            <span className="flex-1 truncate text-left">Search items, people or pages</span>
 
             <kbd className="hidden shrink-0 rounded border border-border bg-muted px-1.5 py-0.5 text-2xs font-medium text-muted-foreground sm:inline">
               {IS_MAC ? '⌘K' : 'Ctrl K'}
             </kbd>
-          </button>
+          </button>}
         </div>
 
-        {user && <CliqMini key={user.id} id={user.id} />}
-        <button
-          type="button"
-          onClick={toggleTheme}
-          aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-          title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {darkMode ? (
-            <Sun className="h-5 w-5" aria-hidden="true" />
-          ) : (
-            <Moon className="h-5 w-5" aria-hidden="true" />
-          )}
-        </button>
+        <ThemeToggle />
 
         {/* ACCOUNT */}
 
@@ -177,7 +160,7 @@ export function Header({ onMobileMenu }: { onMobileMenu: () => void }) {
 
                 {user?.role && (
                   <span className="block truncate text-xs leading-tight text-muted-foreground">
-                    {user.role}
+                    {sentence(user.role)}
                   </span>
                 )}
               </span>
@@ -233,7 +216,7 @@ export function Header({ onMobileMenu }: { onMobileMenu: () => void }) {
         </DropdownMenu.Root>
       </header>
 
-      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      {!employee && <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />}
     </>
   );
 }

@@ -1,10 +1,5 @@
-import { CurrentUser, AuthUser } from '@/common/decorator/current-user.decorator';
-import type { Response } from 'express';
 import {
   Body,
-  Get,
-  Query,
-  Res,
   Controller,
   Delete,
   Param,
@@ -24,27 +19,13 @@ export class CdnController {
   @Post('upload')
   @RequirePermissions('assets:write')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: CDN_MAX_FILE_SIZE, files: 1 } }))
-  upload(
-    @CurrentUser() user: AuthUser,
-    @UploadedFile() file: CdnUploadFile | undefined,
-    @Body() dto: CdnUploadDto,
-  ) {
-    return this.cdn.upload(file, { ...dto, ownerId: user.id });
-  }
-
-  @Get('private')
-  @RequirePermissions('assets:write')
-  async download(@Query() dto: CdnDeleteDto, @CurrentUser() user: AuthUser, @Res() res: Response) {
-    this.cdn.assertOwner(dto.key, user.id);
-    const data = await this.cdn.readPrivate(dto.key);
-    res.set({ 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
-    res.attachment(dto.key.split('/').pop()).send(data);
+  upload(@UploadedFile() file: CdnUploadFile | undefined, @Body() dto: CdnUploadDto) {
+    return this.cdn.upload(file, dto);
   }
 
   @Delete('files')
   @RequirePermissions('assets:write')
-  async deleteFile(@Body() dto: CdnDeleteDto, @CurrentUser() user: AuthUser) {
-    this.cdn.assertOwner(dto.key, user.id);
+  async deleteFile(@Body() dto: CdnDeleteDto) {
     await this.cdn.deleteFile(dto.key);
     return { message: 'File deleted.' };
   }
@@ -52,15 +33,14 @@ export class CdnController {
   @Post('assets/image')
   @RequirePermissions('assets:write')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024, files: 1 } }))
-  uploadAssetImage(@CurrentUser() user: AuthUser, @UploadedFile() file: CdnUploadFile | undefined) {
-    return this.cdn.upload(file, { resourceType: 'assets', purpose: 'image', ownerId: user.id });
+  uploadAssetImage(@UploadedFile() file: CdnUploadFile | undefined) {
+    return this.cdn.uploadAssetImage(file);
   }
 
   @Delete('assets/image/:key')
   @RequirePermissions('assets:write')
-  async deleteAssetImage(@Param('key') key: string, @CurrentUser() user: AuthUser) {
-    this.cdn.assertOwner(key, user.id);
-    await this.cdn.deleteFile(key);
+  async deleteAssetImage(@Param('key') key: string) {
+    await this.cdn.deleteAssetImage(key);
     return { message: 'Image deleted.' };
   }
 }

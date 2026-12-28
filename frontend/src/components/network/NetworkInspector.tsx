@@ -1,5 +1,3 @@
-import { PlacementEditor } from './LocationControls';
-import { changeRack, locationLabel, placement } from './locations';
 import { useMemo, type ReactNode } from 'react';
 import { Route, Trash2, X } from 'lucide-react';
 import type { Connection, Device, NetworkDocument } from '../../types/network';
@@ -208,7 +206,7 @@ export function NetworkInspector({
 
   if (sel.collection === 'areas') {
     const a = d.areas.find((x) => x.id === sel.id)!;
-    eyebrow = 'Map zone';
+    eyebrow = 'Area';
     title = a.name;
     const descendants = new Set([a.id]);
     let changed = true;
@@ -228,7 +226,7 @@ export function NetworkInspector({
     body = (
       <>
         <Section title="Identity">
-          {textField('name', 'Map zone name')}
+          {textField('name', 'Area name')}
           <SelectField
             label="Parent area"
             value={a.parentId || ''}
@@ -256,14 +254,8 @@ export function NetworkInspector({
       <>
         <Section title="Identity">
           {textField('name', 'Rack name')}
-          <PlacementEditor
-            key={r.id + placement(d, r.id)?.spaceId}
-            document={d}
-            entityId={r.id}
-            onChange={onChange}
-          />
           <SelectField
-            label="Map zone"
+            label="Physical area"
             value={r.areaId}
             options={d.areas.map((a) => ({ value: a.id, label: a.name }))}
             onChange={(areaId) => {
@@ -310,25 +302,19 @@ export function NetworkInspector({
         </Section>
 
         <Section title="Location">
-          <PlacementEditor
-            key={v.id + placement(d, v.id)?.spaceId}
-            document={d}
-            entityId={v.id}
-            onChange={onChange}
-          />
           <div className="grid gap-3 sm:grid-cols-2">
             <SelectField
-              label="Map zone"
+              label="Physical area"
               value={v.areaId}
               options={d.areas.map((a) => ({ value: a.id, label: a.name }))}
-              onChange={(areaId) => onChange(changeRack(d, v.id, null, areaId))}
+              onChange={(areaId) => patch({ areaId, rackId: null })}
             />
             <SelectField
               label="Rack"
               value={v.rackId || ''}
               options={racks.map((r) => ({ value: r.id, label: r.name }))}
               emptyLabel="Outside a rack"
-              onChange={(id) => onChange(changeRack(d, v.id, id || null, v.areaId))}
+              onChange={(id) => patch({ rackId: id || null })}
             />
           </div>
         </Section>
@@ -431,7 +417,6 @@ export function NetworkInspector({
         <div className="rounded-lg border border-border bg-muted/40 p-3 text-sm">
           <span className="text-muted-foreground">On device </span>
           <span className="font-medium">{owner?.name ?? 'Unknown device'}</span>
-          {d.locations && owner && <p className="mt-1 text-xs">{locationLabel(d, owner.id)}</p>}
         </div>
         <Section title="Port">
           <div className="grid gap-3 sm:grid-cols-2">
@@ -483,10 +468,9 @@ export function NetworkInspector({
       );
       return (
         <div className="space-y-3 rounded-lg border border-border p-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <p className="text-xs font-semibold tracking-wide text-muted-foreground">
             {key === 'source' ? 'From' : 'To'}
           </p>
-          {d.locations && <p className="text-sm">{locationLabel(d, end.deviceId)}</p>}
           <SelectField
             label="Device"
             value={end.deviceId}
@@ -494,7 +478,7 @@ export function NetworkInspector({
               .filter((v) => v.id !== other.deviceId)
               .map((v) => ({
                 value: v.id,
-                label: `${v.code || v.name} · ${d.locations ? locationLabel(d, v.id) : (d.areas.find((a) => a.id === v.areaId)?.name ?? 'No area')}`,
+                label: `${v.code || v.name} · ${d.areas.find((a) => a.id === v.areaId)?.name ?? 'No area'}`,
               }))}
             onChange={(id) => patch({ [key]: { deviceId: id, portId: null } })}
           />
@@ -570,7 +554,7 @@ export function NetworkInspector({
             </span>
           )}
           <div className="min-w-0">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            <p className="text-xs font-medium tracking-wide text-muted-foreground">
               {eyebrow}
             </p>
             <h2 className="truncate text-base font-semibold text-foreground">{title}</h2>
@@ -659,7 +643,7 @@ function Overview({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="border-b border-border p-4">
-        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        <p className="text-xs font-medium tracking-wide text-muted-foreground">
           Overview
         </p>
         <h2 className="text-base font-semibold text-foreground">Network health</h2>

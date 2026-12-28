@@ -1,5 +1,4 @@
-import type { Response } from 'express';
-import { Res, Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 
 import { EmployeesService } from './employees.service';
 import { CreateEmployeeDto } from './dto/create-employee.dto';
@@ -11,6 +10,11 @@ import { CurrentUser, AuthUser } from '@/common/decorator/current-user.decorator
 @Controller('employees')
 export class EmployeesController {
   constructor(private readonly service: EmployeesService) {}
+
+  @Get('directory')
+  directory() {
+    return this.service.directory();
+  }
 
   // ============================================================
   // GET ALL EMPLOYEES
@@ -36,13 +40,6 @@ export class EmployeesController {
   // ============================================================
   // GET SINGLE EMPLOYEE
   // ============================================================
-
-  @Get(':id/equipment-signoff')
-  async signoff(@Param('id') id: string, @Res() response: Response) {
-    const document = await this.service.signoff(id);
-    response.setHeader('Cache-Control', 'private, no-store');
-    response.attachment('equipment-signoff.docx').send(document);
-  }
 
   @Get(':id')
   findOne(@Param('id') id: string) {

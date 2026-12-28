@@ -1,32 +1,13 @@
-import { static as serveStatic } from 'express';
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { AppModule } from './app.module';
 import { registerBodyParsers } from './common/body-parsers';
+import * as express from 'express';
+import * as path from 'path';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   registerBodyParsers(app);
-  // Only new public images. The legacy local root can also contain invoices.
-  if ((process.env.CDN_STORAGE_DRIVER || 'local') === 'local') {
-    const images = serveStatic(process.env.CDN_STORAGE_ROOT || './storage/cdn', {
-      index: false,
-      redirect: false,
-    });
-    app.use(
-      '/uploads',
-      (
-        req: import('express').Request,
-        res: import('express').Response,
-        next: import('express').NextFunction,
-      ) => {
-        if (!/^\/(?:[\w-]+\/)+v2\/images\/[a-f0-9-]{36}\.(jpg|png|webp)$/.test(req.path))
-          return next();
-        res.setHeader('X-Content-Type-Options', 'nosniff');
-        return images(req, res, next);
-      },
-    );
-  }
 
   // ============================
   // CORS
@@ -65,6 +46,23 @@ async function bootstrap() {
   // GLOBAL API PREFIX
   // ============================
   app.setGlobalPrefix('api');
+
+  // ============================
+  // LOCAL PHOTOS AND BILLS
+  // Off unless SERVE_LOCAL_FILES=true. For a private local install only: in
+  // production, serve the storage folder from your CDN or a protected origin.
+  // ============================
+  if (process.env.SERVE_LOCAL_FILES === 'true') {
+    app.use(
+      '/cdn',
+      express.static(path.resolve(process.env.CDN_STORAGE_ROOT || './storage/cdn'), {
+        index: false,
+        dotfiles: 'deny',
+        maxAge: '7d',
+        setHeaders: (res) => res.setHeader('X-Content-Type-Options', 'nosniff'),
+      }),
+    );
+  }
 
   // ============================
   // VALIDATION

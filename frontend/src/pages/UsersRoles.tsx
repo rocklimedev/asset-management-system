@@ -1,3 +1,4 @@
+import { sentence } from '@/simple/look';
 import { useState } from 'react';
 import { Pencil, ShieldCheck, Trash2, UserCheck, UserPlus, UserX } from 'lucide-react';
 
@@ -257,14 +258,14 @@ export default function UsersRoles() {
 
         <div className="flex items-center justify-between">
           <PageHeader
-            title="Users"
+            title="Login access"
             description="Choose who can sign in to the system and what each person is allowed to do."
           />
 
           {canManageUsers && (
             <Button className="w-fit" onClick={handleCreateUser} disabled={userMutationLoading}>
               <UserPlus className="h-4 w-4" />
-              Add User
+              Add user
             </Button>
           )}
         </div>
@@ -359,7 +360,7 @@ export default function UsersRoles() {
                                   .join('')}
                               </span>
 
-                              <span className="truncate">{user.name || 'Unnamed User'}</span>
+                              <span className="truncate">{user.name || 'Unnamed user'}</span>
                             </span>
                           </td>
 
@@ -382,7 +383,7 @@ export default function UsersRoles() {
                           {/* ROLE */}
 
                           <td className="px-5 py-2.5">
-                            <StatusPill tone="info">{user.role?.name || 'No role'}</StatusPill>
+                            <StatusPill tone="info">{sentence(user.role?.name) || 'No role'}</StatusPill>
                           </td>
 
                           {/* STATUS */}

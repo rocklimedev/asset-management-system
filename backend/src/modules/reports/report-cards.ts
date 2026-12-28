@@ -3,7 +3,7 @@ import ExcelJS from 'exceljs';
 
 type Field = { label: string; value: string | number; bold?: boolean };
 type Card = { title: string; fields: Field[] };
-const GREEN = '#084D1B';
+const HEADER = '#424453';
 const value = (input: unknown): string => (input == null || input === '' ? '-' : String(input));
 
 export function reportCards(type: 'assets' | 'inventory', report: any): Card[] {
@@ -82,7 +82,7 @@ export function addReportCardsSheet(
     };
     row.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
     if (green)
-      row.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF084D1B' } };
+      row.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF424453' } };
     return row;
   };
   merged(type === 'assets' ? 'ASSET REGISTER' : 'INVENTORY REPORT', 16);
@@ -137,12 +137,12 @@ export function createCardsPdf(type: 'assets' | 'inventory', report: any): Promi
       doc
         .font('Helvetica-Bold')
         .fontSize(15)
-        .fillColor(GREEN)
+        .fillColor(HEADER)
         .text(title, x, 36, { width, align: 'center' });
       doc
         .font('Helvetica')
         .fontSize(8)
-        .fillColor('#555555')
+        .fillColor('#424453')
         .text(`Generated: ${new Date(report.generatedAt).toLocaleString('en-IN')}`, x, 57, {
           width,
           align: 'center',
@@ -152,7 +152,7 @@ export function createCardsPdf(type: 'assets' | 'inventory', report: any): Promi
     let y = header();
     doc
       .fontSize(8)
-      .fillColor('#111111')
+      .fillColor('#000000')
       .text(reportSummary(type, report), x, y, { width, align: 'center' });
     y = doc.y + 18;
     for (const card of reportCards(type, report)) {
@@ -178,7 +178,7 @@ export function createCardsPdf(type: 'assets' | 'inventory', report: any): Promi
         y = header();
       }
       const drawHeading = (continued = false) => {
-        doc.rect(x, y, width, headingHeight).fillAndStroke(GREEN, '#111111');
+        doc.rect(x, y, width, headingHeight).fillAndStroke(HEADER, '#000000');
         doc
           .font('Helvetica-Bold')
           .fontSize(17)
@@ -224,9 +224,9 @@ export function createCardsPdf(type: 'assets' | 'inventory', report: any): Promi
             doc.heightOfString(text, { width: width - split - 16 }) + 12,
             doc.heightOfString(row.label, { width: split - 16 }) + 12,
           );
-          doc.lineWidth(0.65).rect(x, y, split, height).stroke('#111111');
-          doc.rect(x + split, y, width - split, height).stroke('#111111');
-          doc.font(font).fontSize(10).fillColor('#111111');
+          doc.lineWidth(0.65).rect(x, y, split, height).stroke('#000000');
+          doc.rect(x + split, y, width - split, height).stroke('#000000');
+          doc.font(font).fontSize(10).fillColor('#000000');
           doc.text(row.label, x + 8, y + 6, { width: split - 16, align: 'center' });
           doc.text(text, x + split + 8, y + 6, { width: width - split - 16, align: 'center' });
           y += height;
@@ -238,7 +238,7 @@ export function createCardsPdf(type: 'assets' | 'inventory', report: any): Promi
     if (!report.items.length)
       doc
         .fontSize(11)
-        .fillColor('#111111')
+        .fillColor('#000000')
         .text('No records match the selected filters.', x, y, { width, align: 'center' });
     const range = doc.bufferedPageRange();
     for (let i = 0; i < range.count; i++) {
@@ -246,7 +246,7 @@ export function createCardsPdf(type: 'assets' | 'inventory', report: any): Promi
       doc
         .font('Helvetica')
         .fontSize(8)
-        .fillColor('#666666')
+        .fillColor('#424453')
         .text(
           `CM Asset Management    |    Page ${i + 1} of ${range.count}`,
           x,

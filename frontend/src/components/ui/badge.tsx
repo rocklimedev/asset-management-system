@@ -1,3 +1,4 @@
+import { sentence } from '@/simple/look';
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
@@ -64,7 +65,7 @@ export interface BadgeProps
 }
 
 const Badge = React.forwardRef<HTMLSpanElement, BadgeProps>(
-  ({ className, variant, tone, asChild = false, ...props }, ref) => {
+  ({ className, variant, tone, asChild = false, children, ...props }, ref) => {
     const Comp = asChild ? Slot : "span";
     const resolved = variant ?? (tone ? TONE_TO_VARIANT[tone] : undefined);
 
@@ -75,7 +76,9 @@ const Badge = React.forwardRef<HTMLSpanElement, BadgeProps>(
         data-tone={tone}
         className={cn(badgeVariants({ variant: resolved }), className)}
         {...props}
-      />
+      >
+        {typeof children === "string" ? sentence(children) : children}
+      </Comp>
     );
   },
 );

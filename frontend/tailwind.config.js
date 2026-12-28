@@ -67,6 +67,9 @@ export default {
           hover: hsl("accent-hover"),
         },
 
+        highlight: hsl("highlight"),
+        "in-use": hsl("in-use"),
+
         success: {
           DEFAULT: hsl("success"),
           foreground: hsl("success-foreground"),

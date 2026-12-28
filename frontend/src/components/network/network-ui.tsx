@@ -21,14 +21,14 @@ import { cn } from '@/lib/utils';
 ------------------------------------------------------------ */
 
 export const KIND_META: Record<DeviceKind, { label: string; color: string; icon: LucideIcon }> = {
-  core: { label: 'Core', color: '#7c3aed', icon: Network },
-  switch: { label: 'Switch', color: '#2563eb', icon: Share2 },
-  router: { label: 'Router', color: '#0f766e', icon: Router },
-  nvr: { label: 'NVR', color: '#b45309', icon: Video },
-  wifi: { label: 'Wi-Fi AP', color: '#0891b2', icon: Wifi },
-  tv: { label: 'Display', color: '#db2777', icon: Tv },
-  camera: { label: 'Camera', color: '#64748b', icon: Camera },
-  outlet: { label: 'Outlet', color: '#16a34a', icon: Plug },
+  core: { label: 'Core', color: 'hsl(var(--foreground))', icon: Network },
+  switch: { label: 'Switch', color: 'hsl(var(--foreground))', icon: Share2 },
+  router: { label: 'Router', color: 'hsl(var(--foreground))', icon: Router },
+  nvr: { label: 'NVR', color: 'hsl(var(--foreground))', icon: Video },
+  wifi: { label: 'Wi-Fi AP', color: 'hsl(var(--muted-foreground))', icon: Wifi },
+  tv: { label: 'Display', color: 'hsl(var(--muted-foreground))', icon: Tv },
+  camera: { label: 'Camera', color: 'hsl(var(--muted-foreground))', icon: Camera },
+  outlet: { label: 'Outlet', color: 'hsl(var(--muted-foreground))', icon: Plug },
 };
 
 export const KIND_OPTIONS = (Object.keys(KIND_META) as DeviceKind[]).map((kind) => ({
@@ -37,7 +37,7 @@ export const KIND_OPTIONS = (Object.keys(KIND_META) as DeviceKind[]).map((kind) 
 }));
 
 export function kindColor(kind: DeviceKind) {
-  return KIND_META[kind]?.color ?? '#64748b';
+  return KIND_META[kind]?.color ?? 'hsl(var(--muted-foreground))';
 }
 
 export function KindIcon({ kind, className }: { kind: DeviceKind; className?: string }) {
@@ -170,7 +170,7 @@ export function Section({
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <h3 className="text-xs font-semibold tracking-wide text-muted-foreground">
           {title}
         </h3>
         {action}

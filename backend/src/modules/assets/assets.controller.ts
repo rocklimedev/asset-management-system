@@ -21,7 +21,7 @@ import { AssetsService } from './assets.service';
 import { CreateAssetDto } from './dto/create-asset.dto';
 import { QuickCreateAssetDto } from './dto/quick-create-asset.dto';
 import { UpdateAssetDto } from './dto/update-asset.dto';
-import { AssignAssetDto, UpgradeAssetDto } from './dto/assign-asset.dto';
+import { AssignAssetDto } from './dto/assign-asset.dto';
 import { TransferAssetDto } from './dto/transfer-asset.dto';
 
 import { RequirePermissions } from '@/common/decorator/roles.decorator';
@@ -42,11 +42,7 @@ export class AssetsController {
 
   @Post(':id/dispose')
   @RequirePermissions('assets:write')
-  dispose(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: DisposeAssetDto,
-    @CurrentUser() user: AuthUser,
-  ) {
+  dispose(@Param('id', ParseUUIDPipe) id: string, @Body() dto: DisposeAssetDto, @CurrentUser() user: AuthUser) {
     return this.service.dispose(id, dto, user);
   }
 
@@ -57,11 +53,11 @@ export class AssetsController {
       organisationId: query.organisationId,
       kind: query.kind,
       status: query.status,
+      anyUnitStatus: query.anyUnitStatus,
       condition: query.condition,
 
       // UUIDs must remain strings
       categoryId: query.categoryId || undefined,
-      employeeId: query.employeeId || undefined,
       locationId: query.locationId || undefined,
 
       assigned: query.assigned as any,
@@ -158,16 +154,6 @@ export class AssetsController {
   // ASSIGN ASSET
   // ============================================================
 
-  @Post(':id/upgrade')
-  @RequirePermissions('assets:write')
-  upgrade(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: UpgradeAssetDto,
-    @CurrentUser() user: AuthUser,
-  ) {
-    return this.service.upgrade(id, dto, user);
-  }
-
   @Post(':id/assign')
   assign(@Param('id') id: string, @Body() dto: AssignAssetDto, @CurrentUser() user: AuthUser) {
     return this.service.assign(id, dto, user);
@@ -200,7 +186,6 @@ export class AssetsController {
   // ============================================================
 
   @Post(':id/image')
-  @RequirePermissions('assets:write')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024, files: 1 } }))
   setImage(
     @Param('id') id: string,
@@ -211,7 +196,6 @@ export class AssetsController {
   }
 
   @Post(':id/image/remove')
-  @RequirePermissions('assets:write')
   removeImage(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.service.removeImage(id, user);
   }
@@ -234,7 +218,6 @@ export class AssetsController {
     return this.service.inventoryHistory(id);
   }
   @Delete(':id')
-  @RequirePermissions('assets:write')
   delete(@Param('id') id: string, @CurrentUser() actor: AuthUser) {
     return this.service.delete(id, actor);
   }

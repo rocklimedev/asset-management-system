@@ -1,3 +1,4 @@
+import { sentence } from '@/simple/look';
 import { Search } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
@@ -58,7 +59,7 @@ export function Status({ value }: { value?: string }) {
       )}
     >
       <span aria-hidden="true" className={cn('h-1.5 w-1.5 rounded-full', dotClasses[tone])} />
-      {(value || 'NOT STARTED').replace(/_/g, ' ')}
+      {sentence(value || 'NOT_STARTED')}
     </span>
   );
 }

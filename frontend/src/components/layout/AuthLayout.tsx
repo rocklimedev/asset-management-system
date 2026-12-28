@@ -2,6 +2,7 @@ import { Outlet } from 'react-router-dom';
 import { ShieldCheck, Boxes, LineChart } from 'lucide-react';
 
 import { AppMark } from './AppMark';
+import { ThemeToggle } from './ThemeToggle';
 
 const HIGHLIGHTS = [
   {
@@ -64,7 +65,7 @@ export default function AuthLayout() {
           </ul>
         </div>
 
-        <p className="text-xs text-brand-400">
+        <p className="text-xs text-brand-300">
           © {new Date().getFullYear()} SP Syndicate. All rights reserved.
         </p>
       </div>
@@ -73,7 +74,9 @@ export default function AuthLayout() {
           FORM PANEL
       ====================================================== */}
 
-      <div className="flex flex-1 items-center justify-center px-4 py-10 sm:px-6 lg:px-10">
+      <div className="relative flex flex-1 items-center justify-center px-4 py-10 sm:px-6 lg:px-10">
+        <ThemeToggle className="absolute right-4 top-4 sm:right-6 sm:top-6" />
+
         <div className="w-full max-w-md">
           <div className="mb-8 flex items-center gap-3 lg:hidden">
             <AppMark />

@@ -165,7 +165,6 @@ test('employee release returns direct assets and whole systems separately', asyn
 test('creating a system needs no employee and saves it unassigned', async () => {
   const transaction = { LOCK: { UPDATE: 'UPDATE' } };
   let created;
-  stub(System, 'findAll', async () => []);
   stub(System, 'create', async (data) => { created = { id: 'inventory-system', ...data }; return created; });
   stub(System, 'findByPk', async () => created);
   const service = new SystemsService({ transaction: async fn => fn(transaction) }, { log: async () => {} });
@@ -179,8 +178,7 @@ test('creating a system needs no employee and saves it unassigned', async () => 
 test('system reports and Excel explicitly identify unassigned inventory', async () => {
   const { buildSystemRecord, cardRows, createSystemsExcel } = require('../dist/modules/reports/system-report');
   const ExcelJS = require('exceljs');
-  const inventory = buildSystemRecord({ id: 'spare', systemName: 'Spare PC', systemTag: 'PC-001', company: 'Example', components: [] });
-  assert.deepEqual(cardRows(inventory)[0], { label: 'PC NAME', value: 'PC-001' });
+  const inventory = buildSystemRecord({ id: 'spare', systemName: 'Spare PC', company: 'Example', components: [] });
   const assigned = buildSystemRecord({ id: 'used', systemName: 'Work PC', company: 'Example', employeeId: 'employee', holder: 'Ada', components: [] });
   assert.equal(inventory.holder, 'UNASSIGNED');
   assert.equal(inventory.assignmentStatus, 'Unassigned (Inventory)');
@@ -190,8 +188,6 @@ test('system reports and Excel explicitly identify unassigned inventory', async 
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(buffer);
   const table = workbook.getWorksheet('Systems Table');
-  assert.equal(table.getCell('C2').value, 'PC-001');
-  assert.equal(table.getCell('C3').value, 'Work PC');
   assert.equal(table.getCell('E1').value, 'Assignment Status');
   assert.equal(table.getCell('E2').value, 'Unassigned (Inventory)');
   assert.equal(table.getCell('E3').value, 'Assigned');
@@ -202,12 +198,10 @@ test('computer creation stores its selected laptop category without assigning an
   const categoryId = '11111111-1111-4111-8111-111111111111';
   let created;
   stub(AssetCategory, 'findByPk', async id => { assert.equal(id, categoryId); return { id, name: 'Laptop', type: 'HARDWARE', isActive: true }; });
-  stub(System, 'findAll', async () => []);
   stub(System, 'create', async data => { created = { id: 'laptop-system', ...data }; return created; });
   stub(System, 'findByPk', async () => created);
   const service = new SystemsService({ transaction: async fn => fn(transaction) }, { log: async () => {} });
   const result = await service.create({ name: 'Finance laptop', systemTag: 'LAP-001', categoryId }, actor);
-  assert.equal(result.systemTag, 'ORG-LAP01');
   assert.equal(result.categoryId, categoryId);
   assert.equal(result.employeeId, null);
 });
@@ -251,35 +245,4 @@ test('computer category selection allows only Desktop PC and Laptop', async () =
   for (name of ['Mobile Phone', 'Camera', 'Mobile charger', 'Monitor', 'Tablet', 'INFINIX GT 30 PRO']) {
     await assert.rejects(service.validateCategory('category', null, { LOCK: { UPDATE: 'UPDATE' } }), /must be Desktop PC or Laptop/);
   }
-});
-
-test('serials follow the largest matching number and sort legacy tags naturally', () => {
-  const { companyPrefix, nextCode, compareSystems } = require('../dist/modules/serial-codes');
-  const tags = ['SPCM-LAP10', 'SPCM-LAP2', 'SPCM -LAP01', 'SPCM-PC12', 'SP-LAP99'];
-  assert.equal(nextCode('SPCM-LAP', tags, 2), 'SPCM-LAP11');
-  assert.equal(nextCode('SPCM-PC', tags, 2), 'SPCM-PC13');
-  assert.equal(companyPrefix({ name: 'Sample Projects' }), 'SP');
-  assert.equal(companyPrefix({ name: 'Sample Projects', code: ' sprl ' }), 'SPRL');
-  assert.equal(nextCode('SP-EMP', ['SP-EMP009', 'SPRL-EMP010'], 3), 'SP-EMP010');
-  assert.deepEqual(tags.map(systemTag => ({ systemTag })).sort(compareSystems).map(x => x.systemTag),
-    ['SP-LAP99', 'SPCM -LAP01', 'SPCM-LAP2', 'SPCM-LAP10', 'SPCM-PC12']);
-});
-
-test('employee creation uses the organisation code and retries a concurrent serial collision', async () => {
-  const { EmployeesService } = require('../dist/modules/organisation/employees.service');
-  const { Organisation } = require('../dist/modules/organisation/models/organisation.model');
-  const { UniqueConstraintError } = require('sequelize');
-  stub(Organisation, 'findByPk', async () => ({ code: 'SP', name: 'Example' }));
-  const rows = [{ employeeCode: 'SP-EMP002' }];
-  const model = {
-    findAll: async () => rows,
-    create: async data => {
-      rows.push(data);
-      if (rows.length === 2) throw new UniqueConstraintError({ fields: { employeeCode: data.employeeCode } });
-      return data;
-    },
-  };
-  const service = new EmployeesService(model, { log: async () => {} }, {});
-  const employee = await service.create({ name: 'Ada', organisationId: 'company' }, actor);
-  assert.equal(employee.employeeCode, 'SP-EMP004');
 });

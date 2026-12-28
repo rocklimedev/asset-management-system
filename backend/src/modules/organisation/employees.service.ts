@@ -1,12 +1,8 @@
-import { companyPrefix, nextCode } from '../serial-codes';
-import { AssetUnit } from '../assets/models/asset-unit.model';
-import { equipmentSignoff } from './equipment-signoff';
 import { System } from '../assets/models/system.model';
-import { SystemSpecs } from '../assets/models/system-specs.model';
 import { AssetsService } from '../assets/assets.service';
 import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
-import { UniqueConstraintError, Op, WhereOptions } from 'sequelize';
+import { Op, WhereOptions } from 'sequelize';
 
 import { CreateEmployeeDto } from './dto/create-employee.dto';
 import { UpdateEmployeeDto } from './dto/update-employee.dto';
@@ -34,6 +30,16 @@ export class EmployeesService {
     private readonly audit: AuditService,
     private readonly assets: AssetsService,
   ) {}
+
+  // Lightweight, unpaginated directory; the UI merges this with authorized
+  // login accounts before searching or paginating. Full custody stays on the detail endpoint.
+  directory() {
+    return this.employeeModel.findAll({
+      attributes: ['id', 'employeeCode', 'name', 'email', 'phone', 'avatarUrl', 'organisationId', 'designation', 'status', 'joiningDate'],
+      include: [{ model: Organisation, as: 'organisation', attributes: ['id', 'name'], required: false }],
+      order: [['name', 'ASC'], ['id', 'ASC']],
+    });
+  }
 
   // ============================================================
   // GET ALL EMPLOYEES
@@ -214,37 +220,6 @@ export class EmployeesService {
   // GET SINGLE EMPLOYEE
   // ============================================================
 
-  async signoff(id: string) {
-    // Sequelize mutates nested includes, so each assignment path needs its own tree.
-    const activeAssignments = () => ({
-      model: AssetAssignment,
-      as: 'assignments',
-      where: { status: AssignmentStatus.ACTIVE },
-      required: false,
-      include: [
-        { model: Asset, include: [{ model: AssetCategory, as: 'category', attributes: ['name'] }] },
-        AssetUnit,
-      ],
-    });
-    const employee = await this.employeeModel.findByPk(id, {
-      include: [
-        Organisation,
-        activeAssignments(),
-        {
-          model: System,
-          include: [
-            activeAssignments(),
-            { model: SystemSpecs, attributes: { exclude: ['cloudStoragePassword', 'cloudStorageEmail', 'notes'] } },
-          ],
-        },
-      ],
-    });
-    if (!employee) throw new NotFoundException('Employee not found.');
-    const document = await equipmentSignoff(employee);
-    if (!document) throw new ConflictException('No equipment currently assigned.');
-    return document;
-  }
-
   async findOne(id: string) {
     const employee = await this.employeeModel.findByPk(id, {
       include: [
@@ -351,30 +326,24 @@ export class EmployeesService {
   // ============================================================
 
   async create(dto: CreateEmployeeDto, actor: AuthUser) {
-    const organisation = dto.organisationId ? await Organisation.findByPk(dto.organisationId) : null;
-    if (dto.organisationId && !organisation) throw new NotFoundException('Organisation not found.');
-    const prefix = companyPrefix(organisation) + '-EMP';
-    // Concurrent inserts can pick the same serial. Retry only code collisions.
-    for (let attempt = 0; ; attempt++) {
-      const rows = await this.employeeModel.findAll({
-        attributes: ['employeeCode'], raw: true, paranoid: false,
-      });
-      const employeeCode = nextCode(prefix, rows.map(row => row.employeeCode), 3);
-      try {
-        const employee = await this.employeeModel.create({
-          ...dto,
-          employeeCode,
-          joiningDate: dto.joiningDate ? new Date(dto.joiningDate) : null,
-        } as Employee);
-        await this.audit.log({
-          userId: actor.id, action: 'EMPLOYEE_CREATED', entity: 'Employee', entityId: employee.id,
-        });
-        return employee;
-      } catch (error) {
-        if (!(error instanceof UniqueConstraintError) || attempt >= 5 ||
-            !Object.keys(error.fields).some(field => /employeeCode/i.test(field))) throw error;
-      }
-    }
+    const employee = await this.employeeModel.create({
+      ...dto,
+
+      joiningDate: dto.joiningDate ? new Date(dto.joiningDate) : null,
+    } as Employee);
+
+    // ------------------------------------------------------------
+    // AUDIT
+    // ------------------------------------------------------------
+
+    await this.audit.log({
+      userId: actor.id,
+      action: 'EMPLOYEE_CREATED',
+      entity: 'Employee',
+      entityId: employee.id,
+    });
+
+    return employee;
   }
 
   // ============================================================
