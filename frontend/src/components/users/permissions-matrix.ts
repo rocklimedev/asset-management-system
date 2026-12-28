@@ -25,7 +25,7 @@ export function toggleGrant(
 }
 
 export const levels = [
-  'No access', 'View only', 'View & Edit', 'Create', 'Full access',
+  'No access', 'View only', 'View & edit', 'Create', 'Full access',
 ];
 
 function rank(permission: Permission) {

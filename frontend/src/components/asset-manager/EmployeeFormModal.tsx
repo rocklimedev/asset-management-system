@@ -38,7 +38,7 @@ export const STATUS_OPTIONS: {
     value: 'ACTIVE',
   },
   {
-    label: 'On Leave',
+    label: 'On leave',
     value: 'ON_LEAVE',
   },
   {
@@ -149,7 +149,7 @@ const EmployeeFormModal = ({
   }, [open]);
 
   const codeError =
-    attempted && editingEmployee && !value.employeeCode.trim()
+    attempted && !value.employeeCode.trim()
       ? 'Enter the team member code, for example EMP-001.'
       : undefined;
 
@@ -158,7 +158,7 @@ const EmployeeFormModal = ({
   const handleSave = () => {
     setAttempted(true);
 
-    if ((editingEmployee && !value.employeeCode.trim()) || !value.name.trim()) return;
+    if (!value.employeeCode.trim() || !value.name.trim()) return;
 
     onSubmit();
   };
@@ -188,7 +188,7 @@ const EmployeeFormModal = ({
           <DialogDescription>
             {editingEmployee
               ? 'Update the team member information below.'
-              : 'Enter a name and select an organisation to use its prefix. The code is assigned on save.'}
+              : 'Add the code and name first. Everything else is optional and can be added later.'}
           </DialogDescription>
         </DialogHeader>
 
@@ -198,7 +198,7 @@ const EmployeeFormModal = ({
 
             <FormField
               label="Team member code"
-              required={!!editingEmployee}
+              required
               htmlFor={`${formId}-code`}
               error={codeError}
             >
@@ -208,8 +208,7 @@ const EmployeeFormModal = ({
                 aria-describedby={codeError ? `${formId}-code-error` : undefined}
                 value={value.employeeCode}
                 onChange={(event) => onChange('employeeCode', event.target.value)}
-                readOnly={!editingEmployee}
-                placeholder="Assigned on save"
+                placeholder="EMP-001"
               />
             </FormField>
 

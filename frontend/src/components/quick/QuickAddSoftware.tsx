@@ -1,6 +1,10 @@
+import { sentence } from '@/simple/look';
 import { AttachmentFields, usePendingAttachments } from '../attachments/RecordAttachments';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { sendPhoto } from '@/simple/api';
+import { Drop } from '@/simple/kit';
 
 import {
   useCreateAssetCategoryMutation,
@@ -79,9 +83,11 @@ function errorText(error: unknown) {
 }
 
 export function QuickAddSoftware({ open, onClose }: Props) {
+  const client = useQueryClient();
   const attachments = usePendingAttachments(open);
   const [step, setStep] = useState<Step>(1);
   const [saving, setSaving] = useState(false);
+  const [logo, setLogo] = useState<File | null>(null);
 
   const [name, setName] = useState('');
   const [publisher, setPublisher] = useState('');
@@ -105,6 +111,7 @@ export function QuickAddSoftware({ open, onClose }: Props) {
     assetId?: string;
     catalogDone?: boolean;
     licenseDone?: boolean;
+    logoDone?: boolean;
   }>({});
 
   const [createCategory] = useCreateAssetCategoryMutation();
@@ -125,6 +132,7 @@ export function QuickAddSoftware({ open, onClose }: Props) {
     if (!open) return;
     setStep(1);
     setSaving(false);
+    setLogo(null);
     setName('');
     setPublisher('');
     setLicensing('');
@@ -226,7 +234,12 @@ export function QuickAddSoftware({ open, onClose }: Props) {
       }
 
       progress.current.licenseDone = true;
+      if (logo && !progress.current.logoDone) {
+        await sendPhoto(assetId, logo);
+        progress.current.logoDone = true;
+      }
       await attachments.save('assets', assetId);
+      void client.invalidateQueries({ queryKey: ['simple'] });
       toast.add({
         type: 'success',
         title: 'Software added',
@@ -313,6 +326,8 @@ export function QuickAddSoftware({ open, onClose }: Props) {
                   }}
                 />
               </div>
+
+              <Drop label="Logo" note="PNG, JPG or WebP" file={logo} onFile={setLogo} />
             </>
           )}
 
@@ -467,7 +482,7 @@ export function QuickAddSoftware({ open, onClose }: Props) {
                   >
                     {softwareCategories.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.name}
+                        {sentence(c.name)}
                       </option>
                     ))}
                   </select>

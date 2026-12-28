@@ -165,7 +165,7 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
         name: editor.name.trim(),
         computerParts: editor.computerParts.trim() || null,
         accessories: editor.accessories.trim() || null,
-        ...(system && { systemTag: editor.systemTag.trim() }),
+        systemTag: editor.systemTag.trim(),
         notes: editor.notes.trim() || null,
         organisationId: editor.organisationId || null,
       };
@@ -238,9 +238,9 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
           <DialogTitle>{system ? 'Edit system' : 'New system'}</DialogTitle>
 
           <DialogDescription>
-            A system groups the assets and computer parts that make up a desktop PC or laptop.
-            Organisation is optional. Choose a laptop and employee below, or leave assignment for
-            later.
+            A system groups the assets and hardware specifications that make up a desktop PC or
+            laptop. Organisation is optional. Choose a laptop and employee below, or leave
+            assignment for later.
           </DialogDescription>
         </DialogHeader>
 
@@ -258,7 +258,7 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
           <div className="space-y-4">
             <div className="flex items-center gap-2 border-b pb-2">
               <Monitor className="h-4 w-4" />
-              <h3 className="font-medium">System Information</h3>
+              <h3 className="font-medium">System information</h3>
             </div>
 
             <ComputerCategorySelect
@@ -319,10 +319,9 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
                 <Label htmlFor="system-tag">System tag</Label>
                 <Input
                   id="system-tag"
-                  readOnly={!system}
-                  required={!!system}
+                  required
                   maxLength={100}
-                  placeholder="Assigned on save"
+                  placeholder="COMP-001"
                   value={editor.systemTag}
                   onChange={(e) => setEditor((c) => ({ ...c, systemTag: e.target.value }))}
                 />
@@ -395,7 +394,7 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
             <div className="flex items-center gap-2 border-b pb-3">
               <Cpu className="h-4 w-4" />
               <div>
-                <h3 className="font-medium">Computer Parts</h3>
+                <h3 className="font-medium">Hardware specifications</h3>
                 <p className="text-xs text-muted-foreground">
                   Core hardware configuration of this system.
                 </p>
@@ -424,7 +423,7 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
               </div>
 
               <div>
-                <Label htmlFor="local-storage">Local Storage</Label>
+                <Label htmlFor="local-storage">Local storage</Label>
                 <Input
                   id="local-storage"
                   placeholder="1 TB NVMe SSD"
@@ -434,7 +433,7 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
               </div>
 
               <div>
-                <Label htmlFor="graphics-card">Graphics Card</Label>
+                <Label htmlFor="graphics-card">Graphics card</Label>
                 <Input
                   id="graphics-card"
                   placeholder="NVIDIA RTX 4070 12GB"
@@ -454,7 +453,7 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
               </div>
 
               <div>
-                <Label htmlFor="power-supply">Power Supply</Label>
+                <Label htmlFor="power-supply">Power supply</Label>
                 <Input
                   id="power-supply"
                   placeholder="750W 80+ Gold"
@@ -474,7 +473,7 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
               </div>
 
               <div>
-                <Label htmlFor="monitor-size">Monitor Size</Label>
+                <Label htmlFor="monitor-size">Monitor size</Label>
                 <Input
                   id="monitor-size"
                   placeholder="27 inch"
@@ -493,7 +492,7 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
             <div className="flex items-center gap-2 border-b pb-3">
               <Wifi className="h-4 w-4" />
               <div>
-                <h3 className="font-medium">Operating System & Network</h3>
+                <h3 className="font-medium">Operating system & network</h3>
                 <p className="text-xs text-muted-foreground">
                   Software, network and device identification.
                 </p>
@@ -502,7 +501,7 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <Label htmlFor="operating-system">Operating System</Label>
+                <Label htmlFor="operating-system">Operating system</Label>
                 <Input
                   id="operating-system"
                   placeholder="Windows 11 Pro"
@@ -512,7 +511,7 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
               </div>
 
               <div>
-                <Label htmlFor="os-version">OS Version</Label>
+                <Label htmlFor="os-version">OS version</Label>
                 <Input
                   id="os-version"
                   placeholder="24H2"
@@ -522,7 +521,7 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
               </div>
 
               <div>
-                <Label htmlFor="mac-address">MAC Address</Label>
+                <Label htmlFor="mac-address">MAC address</Label>
                 <Input
                   id="mac-address"
                   placeholder="00:1A:2B:3C:4D:5E"
@@ -532,7 +531,7 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
               </div>
 
               <div>
-                <Label htmlFor="ip-address">IP Address</Label>
+                <Label htmlFor="ip-address">IP address</Label>
                 <Input
                   id="ip-address"
                   placeholder="192.168.1.100"
@@ -551,7 +550,7 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
             <div className="flex items-center gap-2 border-b pb-3">
               <Cloud className="h-4 w-4" />
               <div>
-                <h3 className="font-medium">Cloud Storage</h3>
+                <h3 className="font-medium">Cloud storage</h3>
                 <p className="text-xs text-muted-foreground">
                   Cloud storage service and account details.
                 </p>
@@ -560,7 +559,7 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <Label htmlFor="cloud-storage">Cloud Storage</Label>
+                <Label htmlFor="cloud-storage">Cloud storage</Label>
                 <Input
                   id="cloud-storage"
                   placeholder="Google Drive / OneDrive / Dropbox"
@@ -570,7 +569,7 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
               </div>
 
               <div>
-                <Label htmlFor="cloud-storage-email">Cloud Storage Email</Label>
+                <Label htmlFor="cloud-storage-email">Cloud storage email</Label>
                 <Input
                   id="cloud-storage-email"
                   type="email"
@@ -581,7 +580,7 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
               </div>
 
               <div className="sm:col-span-2">
-                <Label htmlFor="cloud-storage-password">Cloud Storage Password</Label>
+                <Label htmlFor="cloud-storage-password">Cloud storage password</Label>
                 <Input
                   id="cloud-storage-password"
                   type="password"
@@ -604,7 +603,7 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
           <div className="space-y-3">
             <div className="flex items-center gap-2">
               <HardDrive className="h-4 w-4" />
-              <Label htmlFor="spec-notes">Computer Parts Notes</Label>
+              <Label htmlFor="spec-notes">Specification notes</Label>
             </div>
             <Textarea
               id="spec-notes"
@@ -618,7 +617,7 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
           {(['computerParts', 'accessories'] as const).map((field) => (
             <div key={field} className="space-y-2">
               <Label htmlFor={field}>
-                {field === 'computerParts' ? 'Additional Parts' : 'Accessories'}
+                {field === 'computerParts' ? 'Computer parts' : 'Accessories'}
               </Label>
               <Textarea
                 id={field}
@@ -637,11 +636,13 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
             </div>
           ))}
           {system && loadingSpecs && (
-            <p className="text-xs text-muted-foreground">Loading computer parts…</p>
+            <p className="text-xs text-muted-foreground">Loading existing specifications…</p>
           )}
 
           {system && specsError && (
-            <p className="text-sm text-destructive">Could not load computer parts.</p>
+            <p className="text-sm text-destructive">
+              Could not load existing system specifications.
+            </p>
           )}
 
           <div className="flex items-center justify-end gap-2 border-t pt-4">
@@ -657,7 +658,7 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
                 Boolean(laptop && !laptop.assetUnitId) ||
                 !editor.categoryId ||
                 !editor.name.trim() ||
-                Boolean(system && !editor.systemTag.trim())
+                !editor.systemTag.trim()
               }
             >
               {busy ? 'Saving…' : system ? 'Save changes' : 'Create system'}

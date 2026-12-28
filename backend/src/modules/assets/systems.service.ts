@@ -1,5 +1,3 @@
-import { companyPrefix, nextCode, compareSystems } from '../serial-codes';
-import { RecordAttachmentsService } from './record-attachments.service';
 import {
   BadRequestException,
   ConflictException,
@@ -36,7 +34,6 @@ export class SystemsService {
   constructor(
     @InjectConnection() private readonly db: Sequelize,
     private readonly audit: AuditService,
-    private readonly media: RecordAttachmentsService,
   ) {}
 
   // ============================================================
@@ -92,8 +89,8 @@ export class SystemsService {
   // LIST SYSTEMS
   // ============================================================
 
-  async list(search?: string, employeeId?: string, organisationId?: string) {
-    const systems = await System.findAll({
+  list(search?: string, employeeId?: string, organisationId?: string) {
+    return System.findAll({
       where: {
         ...(employeeId ? { employeeId } : {}),
         ...(organisationId ? { organisationId } : {}),
@@ -118,8 +115,8 @@ export class SystemsService {
 
       include: this.include,
 
+      order: [['name', 'ASC']],
     });
-    return systems.sort(compareSystems);
   }
 
   // ============================================================
@@ -163,7 +160,6 @@ export class SystemsService {
     if (category.organisationId && category.organisationId !== organisationId) {
       throw new BadRequestException('Computer category must belong to the selected organisation.');
     }
-    return category.name.trim().toLowerCase() === 'laptop' ? 'LAP' : 'PC';
   }
 
   async create(dto: CreateSystemDto, actor: AuthUser) {
@@ -173,7 +169,6 @@ export class SystemsService {
         // VALIDATE ORGANISATION
         // ======================================================
 
-        let prefix = companyPrefix();
         if (dto.organisationId) {
           const organisation = await Organisation.findByPk(dto.organisationId, {
             transaction,
@@ -184,7 +179,6 @@ export class SystemsService {
             throw new NotFoundException('Organisation not found.');
           }
 
-          prefix = companyPrefix(organisation);
           if (!organisation.isActive) {
             throw new BadRequestException('System cannot be assigned to an inactive organisation.');
           }
@@ -194,14 +188,11 @@ export class SystemsService {
         // CREATE SYSTEM
         // ======================================================
 
-        const kind = await this.validateCategory(dto.categoryId, dto.organisationId, transaction);
-        const existing = await System.findAll({ attributes: ['systemTag'], transaction, raw: true });
-        const systemTag = nextCode(prefix + '-' + kind, existing.map(row => row.systemTag), 2);
+        await this.validateCategory(dto.categoryId, dto.organisationId, transaction);
 
         const system = await System.create(
           {
             ...dto,
-            systemTag,
             employeeId: null,
           } as System,
           {
@@ -221,7 +212,6 @@ export class SystemsService {
             entityId: system.id,
             metadata: {
               ...dto,
-              systemTag,
             },
           },
           transaction,
@@ -448,10 +438,6 @@ export class SystemsService {
       // DELETE SYSTEM
       // ========================================================
 
-      if (system.attachments?.length) {
-        const files = system.attachments;
-        transaction.afterCommit(() => this.media.cleanup('systems', system.id, files));
-      }
       await system.destroy({
         transaction,
       });

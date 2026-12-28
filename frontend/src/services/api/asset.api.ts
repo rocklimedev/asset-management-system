@@ -1,6 +1,4 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
-import { employeesApi } from './employees.api';
-import { reportsApi } from './reports.api';
 import { BACKEND } from '../../lib/api';
 import type {
   Asset,
@@ -94,12 +92,13 @@ export type AssetPoolResponse = PaginatedResponse<AssetPoolItem>;
 export type AssetUnitsResponse = PaginatedResponse<AssetUnit>;
 
 export interface GetAssetsParams {
-  employeeId?: string;
   search?: string;
   organisationId?: string;
   kind?: AssetKind;
   categoryId?: string;
   status?: AssetStatus;
+  /** Items where at least one unit has this status. */
+  anyUnitStatus?: AssetStatus;
   sortBy?: string;
   sortDir?: 'ASC' | 'DESC';
   page?: number;
@@ -193,7 +192,6 @@ export interface UpdateAssetUnitRequest {
 }
 
 export interface AssignAssetRequest {
-  preventDuplicateForEmployee?: boolean;
   id: string;
   employeeId?: string | null;
   systemId?: string;
@@ -290,8 +288,8 @@ export const assetApi = createApi({
           organisationId: params.organisationId || undefined,
           kind: params.kind || undefined,
           categoryId: params.categoryId || undefined,
-          employeeId: params.employeeId || undefined,
           status: params.status || undefined,
+          anyUnitStatus: params.anyUnitStatus || undefined,
           sortBy: params.sortBy || undefined,
           sortDir: params.sortDir || undefined,
           page: params.page || 1,
@@ -319,6 +317,9 @@ export const assetApi = createApi({
         method: 'GET',
       }),
 
+      // The server sends the asset itself.
+      transformResponse: (asset: Asset | AssetResponse): AssetResponse => ('id' in asset ? { data: asset } : asset),
+
       providesTags: (result, error, id) => [
         { type: 'Asset' as const, id },
         { type: 'AssetHistory' as const, id },
@@ -327,21 +328,12 @@ export const assetApi = createApi({
       ...CACHE_CONFIG,
     }),
 
-    quickCreateAsset: builder.mutation<
-      Asset,
-      {
-        name: string;
-        kind?: AssetKind;
-        categoryId?: string;
-        organisationId?: string;
-        locationId?: string;
-      }
-    >({
+    quickCreateAsset: builder.mutation<Asset, {
+      name: string; kind?: AssetKind; categoryId?: string; organisationId?: string; locationId?: string;
+    }>({
       query: (body) => ({ url: '/assets/quick-create', method: 'POST', body }),
       invalidatesTags: [
-        { type: 'Asset', id: 'LIST' },
-        { type: 'Asset', id: 'POOL' },
-        'AssetCategory',
+        { type: 'Asset', id: 'LIST' }, { type: 'Asset', id: 'POOL' }, 'AssetCategory',
       ],
     }),
 
@@ -407,50 +399,15 @@ export const assetApi = createApi({
       query: ({ resource, id }) => '/record-attachments/' + resource + '/' + id,
       providesTags: ['RecordAttachment'],
     }),
-    deleteRecordAttachment: builder.mutation<
-      void,
-      { resource: string; id: string; attachmentId: string }
-    >({
-      query: ({ resource, id, attachmentId }) => ({
-        url: '/record-attachments/' + resource + '/' + id + '/' + attachmentId,
-        method: 'DELETE',
-      }),
-      invalidatesTags: ['RecordAttachment', 'Asset', 'System'],
-    }),
-    previewInvoice: builder.mutation<
-      string,
-      { resource: string; id: string; file: RecordAttachment }
-    >({
-      query: ({ resource, id, file }) => ({
-        url: '/record-attachments/' + resource + '/' + id + '/' + file.id + '/download',
-        responseHandler: async (response) => {
-          if (!response.ok) return response.json();
-          const blob = await response.blob();
-          return URL.createObjectURL(blob.slice(0, blob.size, file.mimeType));
-        },
-      }),
-    }),
     uploadRecordAttachment: builder.mutation<
       RecordAttachment,
-      {
-        resource: 'assets' | 'systems';
-        id: string;
-        purpose: 'image' | 'invoice';
-        file: File;
-        replaceId?: string;
-      }
+      { resource: 'assets' | 'systems'; id: string; purpose: 'image' | 'invoice'; file: File }
     >({
-      query: ({ resource, id, purpose, file, replaceId }) => {
+      query: ({ resource, id, purpose, file }) => {
         const body = new FormData();
         body.append('purpose', purpose);
-        if (replaceId) body.append('replaceId', replaceId);
         body.append('file', file);
-        return {
-          url: '/record-attachments/' + resource + '/' + id,
-          method: 'POST',
-          body,
-          timeout: 90000,
-        };
+        return { url: '/record-attachments/' + resource + '/' + id, method: 'POST', body };
       },
       invalidatesTags: ['RecordAttachment', 'Asset', 'System'],
     }),
@@ -541,39 +498,6 @@ export const assetApi = createApi({
     // ============================================================
     // ASSIGNMENT / TRANSFER / RETURN
     // ============================================================
-
-    upgradeAsset: builder.mutation<
-      AssetResponse,
-      {
-        id: string;
-        assignmentId: string;
-        employeeId: string;
-        systemId?: string;
-      }
-    >({
-      query: ({ id, ...body }) => ({ url: '/assets/' + id + '/upgrade', method: 'POST', body }),
-      invalidatesTags: (_, error) =>
-        error
-          ? []
-          : [
-              'Asset',
-              'AssetUnit',
-              'AssetAssignment',
-              'AssetHistory',
-              'System',
-              'Software',
-              'SoftwareReport',
-            ],
-      async onQueryStarted({ employeeId }, { dispatch, queryFulfilled }) {
-        try {
-          await queryFulfilled;
-          dispatch(employeesApi.util.invalidateTags([{ type: 'Team member', id: employeeId }]));
-          dispatch(reportsApi.util.invalidateTags(['Report']));
-        } catch {
-          // The pool displays the error and keeps the selected replacement for retry.
-        }
-      },
-    }),
 
     assignAsset: builder.mutation<AssetResponse, AssignAssetRequest>({
       query: ({ id, ...body }) => ({
@@ -1140,13 +1064,10 @@ export const {
   useSetAssetImageMutation,
   useGetRecordAttachmentsQuery,
   useUploadRecordAttachmentMutation,
-  useDeleteRecordAttachmentMutation,
-  usePreviewInvoiceMutation,
   useGetSoftwareAssetsQuery,
   useGetAssetPoolQuery,
   useQuickCreateAssetMutation,
   useAssignAssetMutation,
-  useUpgradeAssetMutation,
   useTransferAssetMutation,
   useReturnAssetMutation,
   useReleaseAssetsForEmployeeMutation,

@@ -89,7 +89,7 @@ export function TransferModal({
 
         <div className="flex items-center gap-3 text-sm">
           <div className="min-w-0 flex-1 rounded-lg border border-border bg-card p-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <p className="text-[11px] font-semibold tracking-wide text-muted-foreground">
               From
             </p>
 
@@ -101,7 +101,7 @@ export function TransferModal({
           <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" />
 
           <div className="min-w-0 flex-1 rounded-lg border border-primary-border bg-primary-muted p-3">
-            <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-primary">
+            <p className="mb-1 text-[11px] font-semibold tracking-wide text-primary">
               To
             </p>
 

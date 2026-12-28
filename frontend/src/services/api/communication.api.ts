@@ -42,6 +42,7 @@ export interface EmployeeCommunication {
   employeeId: string;
   account: {
     email: string;
+    mailAccountId?: string;
     cliqUserId?: string;
     activationStatus: string;
   } | null;
@@ -63,10 +64,16 @@ export interface CommunicationLog {
   errorCode?: string;
   createdAt: string;
 }
-export type ProvisionOperation = 'onboard' | 'provision-cliq' | 'sync-channels' | 'retry';
+export type ProvisionOperation =
+  | 'onboard'
+  | 'provision-email'
+  | 'provision-cliq'
+  | 'sync-channels'
+  | 'retry';
 export interface ProvisionInput {
   email?: string;
   domain?: string;
+  temporaryPassword?: string;
   idempotencyKey: string;
   step?: string;
 }

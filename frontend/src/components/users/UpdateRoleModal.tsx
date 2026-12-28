@@ -1,3 +1,4 @@
+import { sentence } from '@/simple/look';
 import { OverlayRoot } from '@/components/ui/overlay-root';
 import React, { useEffect, useState } from 'react';
 import { ShieldCheck, X } from 'lucide-react';
@@ -116,7 +117,7 @@ export default function UpdateRoleModal({ open, user, onClose }: UpdateRoleModal
             </div>
 
             <div>
-              <h2 className="text-lg font-semibold text-foreground">Update Role</h2>
+              <h2 className="text-lg font-semibold text-foreground">Update role</h2>
 
               <p className="text-sm text-muted-foreground">Change the role assigned to this user</p>
             </div>
@@ -137,26 +138,26 @@ export default function UpdateRoleModal({ open, user, onClose }: UpdateRoleModal
           <div className="space-y-5 px-6 py-6">
             {/* User */}
             <div className="rounded-lg border bg-muted p-4">
-              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <p className="text-xs font-medium tracking-wide text-muted-foreground">
                 User
               </p>
 
-              <p className="mt-1 font-medium text-foreground">{user.name || 'Unnamed User'}</p>
+              <p className="mt-1 font-medium text-foreground">{user.name || 'Unnamed user'}</p>
 
               {user.email && <p className="mt-0.5 text-sm text-muted-foreground">{user.email}</p>}
             </div>
 
             {/* Current Role */}
             <div>
-              <Label>Current Role</Label>
+              <Label>Current role</Label>
 
-              <Input value={user.role?.name || 'No Role'} disabled className="mt-2 bg-muted" />
+              <Input value={user.role?.name || 'No role'} disabled className="mt-2 bg-muted" />
             </div>
 
             {/* New Role */}
             <div>
               <Label htmlFor="user-role">
-                New Role <span className="text-destructive">*</span>
+                New role <span className="text-destructive">*</span>
               </Label>
 
               <select
@@ -170,7 +171,7 @@ export default function UpdateRoleModal({ open, user, onClose }: UpdateRoleModal
 
                 {roles.map((role: any) => (
                   <option key={role.id} value={role.id}>
-                    {role.name}
+                    {sentence(role.name)}
                   </option>
                 ))}
               </select>
@@ -179,12 +180,12 @@ export default function UpdateRoleModal({ open, user, onClose }: UpdateRoleModal
             {/* Selected Role Description */}
             {form.roleId && (
               <div className="rounded-lg border border-primary-border bg-primary-muted p-4">
-                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  Selected Role
+                <p className="text-xs font-medium tracking-wide text-muted-foreground">
+                  Selected role
                 </p>
 
                 <p className="mt-1 font-medium text-primary">
-                  {roles.find((role: any) => role.id === form.roleId)?.name || 'Selected Role'}
+                  {roles.find((role: any) => role.id === form.roleId)?.name || 'Selected role'}
                 </p>
 
                 {roles.find((role: any) => role.id === form.roleId)?.description && (
@@ -210,7 +211,7 @@ export default function UpdateRoleModal({ open, user, onClose }: UpdateRoleModal
             </Button>
 
             <Button type="submit" disabled={isSaving || rolesLoading || !form.roleId}>
-              {isSaving ? 'Updating...' : 'Update Role'}
+              {isSaving ? 'Updating...' : 'Update role'}
             </Button>
           </div>
         </form>

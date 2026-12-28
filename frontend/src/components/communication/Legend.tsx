@@ -12,11 +12,11 @@ export const ONBOARDING_STAGES = [
   },
   {
     label: 'Company email',
-    description: 'Choose the company email used for Cliq.',
+    description: 'Create the company mailbox in Zoho Mail. The name follows your naming pattern.',
   },
   {
     label: 'Review and onboard',
-    description: 'Link or invite the Cliq user and assign their channels.',
+    description: 'Zoho accounts are created, channels are joined, and the welcome email is sent.',
   },
   {
     label: 'Activation and activity',
@@ -27,7 +27,7 @@ export const ONBOARDING_STAGES = [
 const STATUS_NOTES = [
   { value: 'COMPLETED', note: 'Zoho accepted this step. Nothing more to do.' },
   { value: 'IN_PROGRESS', note: 'Zoho is working on it. Refresh in a moment.' },
-  { value: 'REQUIRES_MANUAL_ACTION', note: 'An admin needs to act in Zoho Admin Console.' },
+  { value: 'REQUIRES_MANUAL_ACTION', note: 'An admin needs to act in the Zoho admin console.' },
   { value: 'FAILED', note: 'Read the error, fix the cause, then retry this step only.' },
   { value: undefined, note: 'Not run yet.' },
 ];

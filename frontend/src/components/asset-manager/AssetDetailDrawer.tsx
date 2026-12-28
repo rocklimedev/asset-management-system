@@ -21,7 +21,7 @@ import type { Asset, AssetHistory, AssetAssignment } from '../../types';
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="min-w-0">
-      <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+      <p className="text-[11px] font-medium tracking-wide text-muted-foreground">
         {label}
       </p>
 
@@ -261,7 +261,7 @@ export function AssetDetailDrawer({
             ================================================== */}
 
             <section>
-              <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <h3 className="mb-3 text-xs font-semibold tracking-wide text-muted-foreground">
                 Asset information
               </h3>
 
@@ -298,7 +298,7 @@ export function AssetDetailDrawer({
                 </div>
               ))}
               <div className="mb-3 flex items-center justify-between">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <h3 className="text-xs font-semibold tracking-wide text-muted-foreground">
                   Assignment
                 </h3>
 
@@ -410,7 +410,7 @@ export function AssetDetailDrawer({
 
                               <div className="mt-1 grid grid-cols-2 gap-2">
                                 <div>
-                                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                                  <p className="text-[10px] tracking-wide text-muted-foreground">
                                     Serial number
                                   </p>
 
@@ -420,7 +420,7 @@ export function AssetDetailDrawer({
                                 </div>
 
                                 <div>
-                                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                                  <p className="text-[10px] tracking-wide text-muted-foreground">
                                     Condition
                                   </p>
 
@@ -529,7 +529,7 @@ export function AssetDetailDrawer({
                 <Separator />
 
                 <section>
-                  <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  <h3 className="mb-3 text-xs font-semibold tracking-wide text-muted-foreground">
                     Software license
                   </h3>
 
@@ -558,7 +558,7 @@ export function AssetDetailDrawer({
             <Separator />
 
             <section>
-              <h3 className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <h3 className="mb-3 flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground">
                 <Clock className="h-3.5 w-3.5" />
                 Asset history
               </h3>

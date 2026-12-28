@@ -64,23 +64,24 @@ export interface AssetReportResponse {
 // ============================================================
 
 export interface InventoryReportItem {
-  asset: string;
-  unitCode: string;
-  serialNumber: string;
+  id: string;
+  assetTag?: string;
+  name?: string;
+  category?: string | null;
   quantity: number;
-}
-
-interface InventoryCategoryData {
-  name: string;
-  total: number;
-  rows: InventoryReportItem[];
+  quantityAssigned: number;
+  quantityAvailable: number;
+  belowReorderLevel: boolean;
 }
 
 export interface InventoryReportResponse {
   generatedAt: string;
-  totalUnassigned: number;
-  totalCategories: number;
-  categories: InventoryCategoryData[];
+  totalSkus: number;
+  totalQuantity: number;
+  totalAssigned: number;
+  totalAvailable: number;
+  lowStockCount: number;
+  items: InventoryReportItem[];
 }
 
 // ============================================================
@@ -88,16 +89,6 @@ export interface InventoryReportResponse {
 // ============================================================
 
 export interface AssignedReportItem {
-  assignmentId: string;
-  employee: {
-    id: string;
-    name: string;
-    code: string;
-    company: string | null;
-    designation: string | null;
-  } | null;
-  systemId: string | null;
-  systemTag: string | null;
   id: string;
   assetTag?: string;
   name?: string;

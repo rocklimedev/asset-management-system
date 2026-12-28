@@ -1,9 +1,10 @@
-import { Search, User, Package, Monitor } from 'lucide-react';
+import { CornerDownRight, Search, User, Package, Monitor } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { useGetEmployeesQuery } from '../../services/api/employees.api';
 import { useGetAssetsQuery, useGetSystemsQuery } from '../../services/api/asset.api';
+import { PAGES } from './nav-config';
 import { AddSearchAsset } from '../quick/AddSearchAsset';
 
 // ============================================================
@@ -109,12 +110,12 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   // ==========================================================
 
   const handleEmployeeClick = (employeeId: string) => {
-    navigate(`/employees?employee=${employeeId}`);
+    navigate(`/people/${employeeId}`);
     onClose();
   };
 
-  const handleAssetClick = (assetId: string) => {
-    navigate(`/inventory?assetId=${assetId}`);
+  const handleAssetClick = (assetId: string, kind?: string) => {
+    navigate(kind === 'SOFTWARE' ? `/apps/${assetId}` : `/items/${assetId}`);
     onClose();
   };
 
@@ -123,6 +124,11 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   // ==========================================================
 
   if (!open) return null;
+
+  const wanted = query.trim().toLowerCase();
+  const pages = wanted
+    ? PAGES.filter((page) => `${page.label} ${page.section ?? ''}`.toLowerCase().includes(wanted)).slice(0, 6)
+    : [];
 
   const isLoading = employeesLoading || assetsLoading || systemsLoading;
 
@@ -145,7 +151,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
             autoFocus
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search team members or assets..."
+            placeholder="Search items, people or pages"
             className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
           />
 
@@ -163,9 +169,34 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
             </p>
           )}
 
+          {pages.length > 0 && (
+            <div className="mb-2">
+              <p className="px-3 py-1 text-xs font-medium tracking-wide text-muted-foreground">
+                Pages
+              </p>
+              {pages.map((page) => (
+                <button
+                  key={page.to}
+                  type="button"
+                  onClick={() => {
+                    navigate(page.to);
+                    onClose();
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-muted"
+                >
+                  <CornerDownRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <span className="font-medium text-foreground">{page.label}</span>
+                  {page.section && (
+                    <span className="text-xs text-muted-foreground">{page.section}</span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+
           {query.length > 0 && !systemsLoading && systems.length > 0 && (
             <div className="mb-2">
-              <p className="px-3 py-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <p className="px-3 py-1 text-xs font-medium tracking-wide text-muted-foreground">
                 Systems
               </p>
               {systems.slice(0, 10).map((system) => (
@@ -196,7 +227,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
 
           {query.length > 0 && !employeesLoading && employees.length > 0 && (
             <div className="mb-2">
-              <p className="px-3 py-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <p className="px-3 py-1 text-xs font-medium tracking-wide text-muted-foreground">
                 Team
               </p>
 
@@ -233,7 +264,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
 
           {query.length > 0 && !assetsLoading && assets.length > 0 && (
             <div>
-              <p className="px-3 py-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <p className="px-3 py-1 text-xs font-medium tracking-wide text-muted-foreground">
                 Assets
               </p>
 
@@ -241,7 +272,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
                 <button
                   key={asset.id}
                   type="button"
-                  onClick={() => handleAssetClick(asset.id)}
+                  onClick={() => handleAssetClick(asset.id, asset.kind)}
                   className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-muted"
                 >
                   <Package className="h-4 w-4 shrink-0 text-muted-foreground" />

@@ -16,6 +16,7 @@ import { ErrorNotice, selectClass } from './shared';
 
 type HireForm = {
   name: string;
+  employeeCode: string;
   email: string;
   designation: string;
   organisationId: string;
@@ -23,6 +24,7 @@ type HireForm = {
 
 const EMPTY: HireForm = {
   name: '',
+  employeeCode: '',
   email: '',
   designation: '',
   organisationId: '',
@@ -50,7 +52,7 @@ export function NewHire({ channels, profiles }: { channels: Channel[]; profiles:
 
   const emailInvalid = !!form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim());
   const canSubmit =
-    !!form.name.trim() && !!form.email.trim() && !emailInvalid;
+    !!form.name.trim() && !!form.employeeCode.trim() && !!form.email.trim() && !emailInvalid;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -59,6 +61,7 @@ export function NewHire({ channels, profiles }: { channels: Channel[]; profiles:
     try {
       const response = await createEmployee({
         name: form.name.trim(),
+        employeeCode: form.employeeCode.trim(),
         email: form.email.trim(),
         status: 'ACTIVE',
         ...(form.designation.trim() ? { designation: form.designation.trim() } : {}),
@@ -107,7 +110,7 @@ export function NewHire({ channels, profiles }: { channels: Channel[]; profiles:
       <CardHeader className="flex-col gap-1">
         <CardTitle>Add a new hire</CardTitle>
         <CardDescription>
-          Creates the employee record. Their Cliq access is configured in the next
+          Creates the employee record. Their company mailbox and Cliq access are created in the next
           steps, only after you start provisioning.
         </CardDescription>
       </CardHeader>
@@ -133,7 +136,9 @@ export function NewHire({ channels, profiles }: { channels: Channel[]; profiles:
             <Input
               id="hire-code"
               autoComplete="off"
-              readOnly placeholder="Assigned on save"
+              value={form.employeeCode}
+              onChange={update('employeeCode')}
+              required
             />
           </div>
           <div className="space-y-2">
@@ -151,7 +156,7 @@ export function NewHire({ channels, profiles }: { channels: Channel[]; profiles:
             <p id="hire-email-help" className="text-xs text-muted-foreground">
               {emailInvalid
                 ? 'Enter a valid email address.'
-                : 'Enter an existing email address.'}
+                : 'Personal or existing email. The company mailbox is created separately.'}
             </p>
           </div>
           <div className="space-y-2">

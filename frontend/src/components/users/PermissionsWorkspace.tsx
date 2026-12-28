@@ -1,3 +1,4 @@
+import { sentence } from '@/simple/look';
 import { useState } from 'react';
 import { ShieldCheck, Plus, Lock, Pencil, Trash2 } from 'lucide-react';
 import {
@@ -202,7 +203,7 @@ export default function PermissionsWorkspace({ canManage }: { canManage: boolean
     return ids.length !== saved.size || ids.some((id) => !saved.has(id));
   };
   const protectedRole = (role: Role) =>
-    ['admin', 'developer'].includes(role.name?.trim().toLowerCase() || '');
+    ['admin', 'developer', 'employee'].includes(role.name?.trim().toLowerCase() || '');
   const loading = rolesQuery.isLoading || (canManage && permissionsQuery.isLoading);
   const failed = rolesQuery.isError || (canManage && permissionsQuery.isError);
   const [editing, setEditing] = useState<Role | null>(null);
@@ -335,7 +336,7 @@ export default function PermissionsWorkspace({ canManage }: { canManage: boolean
                   <ShieldCheck className="h-4 w-4 shrink-0 text-primary" />
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-semibold">
-                      {role.name}
+                      {sentence(role.name)}
                       {changed(role) && ' · Unsaved'}
                     </span>
                     <span className="block truncate text-xs text-muted-foreground">
@@ -388,7 +389,7 @@ export default function PermissionsWorkspace({ canManage }: { canManage: boolean
                     {protectedRole(active) && (
                       <p className="flex items-center gap-1 text-xs">
                         <Lock className="h-3 w-3" />
-                        Full access required
+                        {active.name?.trim().toLowerCase() === 'employee' ? 'Fixed: own equipment and requests only' : 'Full access required'}
                       </p>
                     )}
                   </div>

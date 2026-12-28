@@ -93,7 +93,7 @@ export function PersonRow({
           <span className="truncate text-sm font-medium text-foreground">{employee.name}</span>
 
           {exited && (
-            <span className="shrink-0 rounded-full bg-destructive-muted px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-destructive-strong">
+            <span className="shrink-0 rounded-full bg-destructive-muted px-1.5 py-0.5 text-[10px] font-medium tracking-wide text-destructive-strong">
               Left
             </span>
           )}

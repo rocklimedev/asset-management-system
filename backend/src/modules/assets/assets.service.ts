@@ -18,14 +18,14 @@ import { AuditService } from '@/modules/audit/audit.service';
 import { AuthUser } from '@/common/decorator/current-user.decorator';
 
 import { CdnUploadFile } from '../cdn/cdn.service';
-import { RecordAttachmentsService } from './record-attachments.service';
+import { CdnService } from '../cdn/cdn.service';
 
 import { CreateAssetDto, CreateAssetUnitInputDto } from './dto/create-asset.dto';
 import { QuickCreateAssetDto } from './dto/quick-create-asset.dto';
 import { createHash } from 'node:crypto';
 import { DisposeAssetDto } from './dto/dispose-asset.dto';
 import { UpdateAssetDto } from './dto/update-asset.dto';
-import { AssignAssetDto, UpgradeAssetDto } from './dto/assign-asset.dto';
+import { AssignAssetDto } from './dto/assign-asset.dto';
 import { TransferAssetDto } from './dto/transfer-asset.dto';
 import { AssetPoolQueryDto } from './dto/asset-pool-query.dto';
 import { AdjustInventoryDto } from './dto/adjust-inventory.dto';
@@ -100,7 +100,7 @@ export class AssetsService {
     @InjectModel(InventoryHistory)
     private readonly inventoryHistoryModel: typeof InventoryHistory,
 
-    private readonly media: RecordAttachmentsService,
+    private readonly cdn: CdnService,
 
     private readonly audit: AuditService,
 
@@ -116,66 +116,24 @@ export class AssetsService {
       throw new BadRequestException('Enter a reason and, for a give-away, a recipient.');
     }
     return this.sequelize.transaction(async (transaction) => {
-      const asset = await this.assetModel.findByPk(id, {
-        transaction,
-        lock: transaction.LOCK.UPDATE,
-      });
+      const asset = await this.assetModel.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
       if (!asset) throw new NotFoundException('Asset not found.');
       const units = await this.assetUnitModel.findAll({
         where: { assetId: id, status: AssetUnitStatus.AVAILABLE },
-        order: [['createdAt', 'ASC']],
-        limit: dto.quantity,
-        transaction,
-        lock: transaction.LOCK.UPDATE,
+        order: [['createdAt', 'ASC']], limit: dto.quantity, transaction, lock: transaction.LOCK.UPDATE,
       });
-      if (units.length !== dto.quantity)
-        throw new BadRequestException('Not enough available units. Return assigned units first.');
-      const notes = [
-        dto.action === 'GIVE_AWAY' ? 'Given away to ' + dto.recipient!.trim() : 'Discarded',
-        dto.reason.trim(),
-      ].join(': ');
+      if (units.length !== dto.quantity) throw new BadRequestException('Not enough available units. Return assigned units first.');
+      const notes = [dto.action === 'GIVE_AWAY' ? 'Given away to ' + dto.recipient!.trim() : 'Discarded', dto.reason.trim()].join(': ');
       for (const unit of units) {
-        const assignment = await this.assetAssignmentModel.findOne({
-          where: { assetUnitId: unit.id, status: AssignmentStatus.ACTIVE },
-          transaction,
-        });
+        const assignment = await this.assetAssignmentModel.findOne({ where: { assetUnitId: unit.id, status: AssignmentStatus.ACTIVE }, transaction });
         if (assignment) throw new BadRequestException('Return assigned units first.');
-        await unit.update(
-          {
-            status: AssetUnitStatus.DISPOSED,
-            notes: [unit.notes, notes].filter(Boolean).join('\n'),
-          },
-          { transaction },
-        );
-        await this.assetHistoryModel.create(
-          {
-            assetId: id,
-            assetUnitId: unit.id,
-            action: dto.action === 'GIVE_AWAY' ? 'ASSET_GIVEN_AWAY' : 'ASSET_DISCARDED',
-            performedBy: actor.name,
-            fromValue: unit.unitCode,
-            toValue: 'DISPOSED',
-            notes,
-          } as AssetHistory,
-          { transaction },
-        );
+        await unit.update({ status: AssetUnitStatus.DISPOSED, notes: [unit.notes, notes].filter(Boolean).join('\n') }, { transaction });
+        await this.assetHistoryModel.create({ assetId: id, assetUnitId: unit.id, action: dto.action === 'GIVE_AWAY' ? 'ASSET_GIVEN_AWAY' : 'ASSET_DISCARDED', performedBy: actor.name, fromValue: unit.unitCode, toValue: 'DISPOSED', notes } as AssetHistory, { transaction });
       }
       await this.refreshAssetAssignmentState(id, transaction);
-      const remaining = await this.assetUnitModel.count({
-        where: { assetId: id, status: { [Op.ne]: AssetUnitStatus.DISPOSED } },
-        transaction,
-      });
+      const remaining = await this.assetUnitModel.count({ where: { assetId: id, status: { [Op.ne]: AssetUnitStatus.DISPOSED } }, transaction });
       if (remaining === 0) await asset.update({ status: AssetStatus.DISPOSED }, { transaction });
-      await this.audit.log(
-        {
-          userId: actor.id,
-          action: dto.action === 'GIVE_AWAY' ? 'ASSET_GIVEN_AWAY' : 'ASSET_DISCARDED',
-          entity: 'Asset',
-          entityId: id,
-          metadata: { ...dto, unitIds: units.map((u) => u.id) },
-        },
-        transaction,
-      );
+      await this.audit.log({ userId: actor.id, action: dto.action === 'GIVE_AWAY' ? 'ASSET_GIVEN_AWAY' : 'ASSET_DISCARDED', entity: 'Asset', entityId: id, metadata: { ...dto, unitIds: units.map(u => u.id) } }, transaction);
       return { message: 'Asset disposition recorded.' };
     });
   }
@@ -436,11 +394,11 @@ export class AssetsService {
   // ============================================================
 
   async findAll(params: {
-    employeeId?: string;
     search?: string;
     organisationId?: string;
     kind?: string;
     status?: string;
+    anyUnitStatus?: string;
     condition?: string;
     categoryId?: string;
     locationId?: string;
@@ -518,6 +476,19 @@ export class AssetsService {
       });
     }
 
+    // Items where any single unit has this status, e.g. one laptop of five in repair.
+    if (params.anyUnitStatus) {
+      const wanted = this.sequelize.escape(String(params.anyUnitStatus));
+      andConditions.push({
+        [Op.or]: [
+          { status: params.anyUnitStatus as AssetStatus },
+          this.sequelize.literal(
+            `EXISTS (SELECT 1 FROM asset_units su WHERE su.asset_id = \`Asset\`.\`id\` AND su.status = ${wanted})`,
+          ),
+        ],
+      } as WhereOptions<Asset>);
+    }
+
     // ------------------------------------------------------------
     // CONDITION
     // ------------------------------------------------------------
@@ -551,15 +522,6 @@ export class AssetsService {
     // ------------------------------------------------------------
     // ASSIGNMENT FILTER
     // ------------------------------------------------------------
-
-    if (params.employeeId) {
-      andConditions.push({
-        [Op.or]: [
-          { '$assignments.employee.id$': params.employeeId },
-          { '$assignments.system.employee.id$': params.employeeId },
-        ],
-      } as WhereOptions<Asset>);
-    }
 
     if (params.assigned === 'assigned') {
       andConditions.push({
@@ -779,68 +741,38 @@ export class AssetsService {
 
   async quickCreate(dto: QuickCreateAssetDto, actor: AuthUser) {
     const name = dto.name.trim();
-    if (!name || name.length > 150)
-      throw new BadRequestException('Enter an asset name of up to 150 characters.');
+    if (!name || name.length > 150) throw new BadRequestException('Enter an asset name of up to 150 characters.');
     let category = dto.categoryId ? await this.assetCategoryModel.findByPk(dto.categoryId) : null;
     if (dto.categoryId && !category) throw new NotFoundException('Asset category not found.');
     const kind = dto.kind ?? category?.type ?? AssetKind.HARDWARE;
-    if (category && category.type !== kind)
-      throw new BadRequestException('Category does not match the selected asset type.');
+    if (category && category.type !== kind) throw new BadRequestException('Category does not match the selected asset type.');
     const organisationId = dto.organisationId ?? category?.organisationId ?? undefined;
-    if (organisationId && !(await this.organisationModel.findByPk(organisationId))) {
+    if (organisationId && !await this.organisationModel.findByPk(organisationId)) {
       throw new NotFoundException('Organisation not found.');
     }
     // Search the entire catalogue, including items absent from the available pool.
-    const existing = await this.assetModel.findOne({
-      where: {
-        name,
-        kind,
-        organisationId: organisationId ?? null,
-        ...(dto.categoryId ? { categoryId: dto.categoryId } : {}),
-      },
-    });
-    if (existing)
-      throw new ConflictException(
-        'This asset already exists in Inventory. Update its stock instead.',
-      );
+    const existing = await this.assetModel.findOne({ where: {
+      name, kind, organisationId: organisationId ?? null,
+      ...(dto.categoryId ? { categoryId: dto.categoryId } : {}),
+    } });
+    if (existing) throw new ConflictException('This asset already exists in Inventory. Update its stock instead.');
     if (!category) {
       // A stable primary key also makes simultaneous first-time default creation safe.
-      const hex = createHash('sha256')
-        .update(`quick-asset-category:${kind}:${organisationId ?? 'global'}`)
-        .digest('hex');
+      const hex = createHash('sha256').update(`quick-asset-category:${kind}:${organisationId ?? 'global'}`).digest('hex');
       const id = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
-      [category] = await this.assetCategoryModel.findOrCreate({
-        where: { id },
-        defaults: {
-          id,
-          name: kind === 'HARDWARE' ? 'General Hardware' : 'General Software',
-          type: kind,
-          organisationId: organisationId ?? null,
-          isActive: true,
-        },
-      });
+      [category] = await this.assetCategoryModel.findOrCreate({ where: { id }, defaults: {
+        id, name: kind === 'HARDWARE' ? 'General Hardware' : 'General Software',
+        type: kind, organisationId: organisationId ?? null, isActive: true,
+      } });
     }
-    return this.create(
-      {
-        name,
-        kind,
-        categoryId: category.id,
-        organisationId,
-        locationId: dto.locationId,
-        quantity: 1,
-        status: AssetStatus.AVAILABLE,
-        condition: AssetCondition.GOOD,
-      },
-      actor,
-    );
+    return this.create({ name, kind, categoryId: category.id, organisationId,
+      locationId: dto.locationId, quantity: 1, status: AssetStatus.AVAILABLE,
+      condition: AssetCondition.GOOD }, actor);
   }
 
   async create(dto: CreateAssetDto, actor: AuthUser) {
-    if (
-      dto.status === AssetStatus.IDLE &&
-      (dto.assignEmployeeId ||
-        dto.initialUnits?.some((unit) => unit.status === AssetUnitStatus.ASSIGNED))
-    ) {
+    if (dto.status === AssetStatus.IDLE &&
+        (dto.assignEmployeeId || dto.initialUnits?.some(unit => unit.status === AssetUnitStatus.ASSIGNED))) {
       throw new BadRequestException('An assigned asset cannot be idle.');
     }
     // ASSET TAG
@@ -1276,16 +1208,11 @@ export class AssetsService {
 
       if (dto.status !== undefined) {
         // Serialize inventory status changes with assignment operations on this asset.
-        const lockedAsset = await this.assetModel.findByPk(id, {
-          transaction: t,
-          lock: t.LOCK.UPDATE,
-        });
+        const lockedAsset = await this.assetModel.findByPk(id, { transaction: t, lock: t.LOCK.UPDATE });
         if (!lockedAsset) throw new NotFoundException('Asset not found.');
         previousStatus = lockedAsset.status;
         const units = await this.assetUnitModel.findAll({
-          where: { assetId: id },
-          transaction: t,
-          lock: t.LOCK.UPDATE,
+          where: { assetId: id }, transaction: t, lock: t.LOCK.UPDATE,
         });
         const active = await this.assetAssignmentModel.count({
           where: {
@@ -1299,10 +1226,7 @@ export class AssetsService {
           throw new BadRequestException('Use assignment to mark an asset assigned.');
         }
 
-        if (
-          dto.status !== AssetStatus.ASSIGNED &&
-          (active || units.some((unit) => unit.status === AssetUnitStatus.ASSIGNED))
-        ) {
+        if (dto.status !== AssetStatus.ASSIGNED && (active || units.some(unit => unit.status === AssetUnitStatus.ASSIGNED))) {
           throw new BadRequestException(
             'Return the current assignment before changing this asset to another status.',
           );
@@ -1311,33 +1235,18 @@ export class AssetsService {
         // Maintenance and stock availability read physical units, not the catalogue status.
         // An inventory-row status change applies to all units of that inventory item.
         // Idle describes usage only. Preserve maintenance and disposal states on units.
-        const usageOnly =
-          dto.status === AssetStatus.IDLE ||
+        const usageOnly = dto.status === AssetStatus.IDLE ||
           (lockedAsset.status === AssetStatus.IDLE && dto.status === AssetStatus.AVAILABLE);
-        if (
-          !usageOnly &&
-          dto.status !== AssetStatus.ASSIGNED &&
-          dto.status !== lockedAsset.status
-        ) {
+        if (!usageOnly && dto.status !== AssetStatus.ASSIGNED && dto.status !== lockedAsset.status) {
           for (const unit of units) {
             if (unit.status === String(dto.status)) continue;
             const previousStatus = unit.status;
-            await unit.update(
-              { status: dto.status as unknown as AssetUnitStatus },
-              { transaction: t },
-            );
-            await this.assetHistoryModel.create(
-              {
-                assetId: id,
-                assetUnitId: unit.id,
-                action: 'UNIT_STATUS_CHANGED',
-                performedBy: actor.name,
-                fromValue: previousStatus,
-                toValue: dto.status,
-                notes: 'Status updated from Inventory.',
-              } as AssetHistory,
-              { transaction: t },
-            );
+            await unit.update({ status: dto.status as unknown as AssetUnitStatus }, { transaction: t });
+            await this.assetHistoryModel.create({
+              assetId: id, assetUnitId: unit.id, action: 'UNIT_STATUS_CHANGED',
+              performedBy: actor.name, fromValue: previousStatus, toValue: dto.status,
+              notes: 'Status updated from Inventory.',
+            } as AssetHistory, { transaction: t });
           }
           updateData.quantityAssigned = 0;
         }
@@ -1412,14 +1321,7 @@ export class AssetsService {
   // ASSIGN
   // ============================================================
 
-  async upgrade(id: string, upgrade: UpgradeAssetDto, actor: AuthUser) {
-    const target = upgrade.systemId
-      ? { systemId: upgrade.systemId }
-      : { employeeId: upgrade.employeeId };
-    return this.assign(id, target, actor, upgrade);
-  }
-
-  async assign(id: string, dto: AssignAssetDto, actor: AuthUser, upgrade?: UpgradeAssetDto) {
+  async assign(id: string, dto: AssignAssetDto, actor: AuthUser) {
     if (Boolean(dto.employeeId) === Boolean(dto.systemId)) {
       throw new BadRequestException('Choose exactly one employee or system.');
     }
@@ -1427,15 +1329,14 @@ export class AssetsService {
     return this.sequelize.transaction(async (t) => {
       // EMPLOYEE
 
-      const holderId = upgrade?.employeeId ?? dto.employeeId;
-      const employee = holderId
-        ? await this.employeeModel.findByPk(holderId, {
+      const employee = dto.employeeId
+        ? await this.employeeModel.findByPk(dto.employeeId, {
             transaction: t,
             lock: t.LOCK.UPDATE,
           })
         : null;
 
-      if (holderId && !employee) {
+      if (dto.employeeId && !employee) {
         throw new NotFoundException('Employee not found.');
       }
 
@@ -1474,25 +1375,6 @@ export class AssetsService {
       }
 
       // ======================================================
-      // Inventory issues one per holder. The asset lock serializes competing issues.
-      if (dto.preventDuplicateForEmployee && dto.employeeId) {
-        const existing = await this.assetAssignmentModel.findOne({
-          where: {
-            assetId: id,
-            status: AssignmentStatus.ACTIVE,
-            [Op.or]: [{ employeeId: dto.employeeId }, { '$system.employee_id$': dto.employeeId }],
-          },
-          include: [{ model: System, as: 'system', required: false, attributes: [] }],
-          transaction: t,
-          lock: t.LOCK.UPDATE,
-        });
-        if (existing) {
-          throw new ConflictException(
-            'This employee already holds this asset directly or through a workstation.',
-          );
-        }
-      }
-
       // FIND PHYSICAL UNIT
       // ======================================================
 
@@ -1523,34 +1405,6 @@ export class AssetsService {
       }
 
       // ======================================================
-      // UPGRADE: reserve an available replacement before returning the exact old unit.
-      // Both custody changes and their history share this transaction.
-      if (upgrade) {
-        if (system && system.employeeId !== upgrade.employeeId) {
-          throw new ConflictException('The workstation holder changed. Refresh and try again.');
-        }
-        const source = await this.assetAssignmentModel.findOne({
-          where: {
-            id: upgrade.assignmentId,
-            status: AssignmentStatus.ACTIVE,
-            systemId: upgrade.systemId ?? null,
-            employeeId: system ? null : upgrade.employeeId,
-          },
-          transaction: t,
-          lock: t.LOCK.UPDATE,
-        });
-        if (!source)
-          throw new ConflictException('The original assignment changed. Refresh and try again.');
-        await this.returnInTransaction(
-          source.assetId,
-          actor,
-          t,
-          'Upgrade to ' + asset.name + ' (' + (unit.unitCode || unit.id) + ')',
-          source.id,
-        );
-        dto.notes = 'Upgrade from asset ' + source.assetId + ', assignment ' + source.id;
-      }
-
       // MARK UNIT ASSIGNED
       // ======================================================
 
@@ -1625,9 +1479,7 @@ export class AssetsService {
 
           performedBy: actor.name,
 
-          toValue: system
-            ? `${system.systemTag || 'System: ' + system.name} (${system.name})`
-            : employee!.name,
+          toValue: system ? `${system.systemTag} (${system.name})` : employee!.name,
 
           notes: dto.notes ?? null,
         } as AssetHistory,
@@ -1956,11 +1808,11 @@ export class AssetsService {
           performedBy: actor.name,
 
           fromValue: sourceSystem
-            ? `${sourceSystem.systemTag || 'System: ' + sourceSystem.name} (${fromEmployee?.name ?? 'Unassigned'})`
+            ? `${sourceSystem.systemTag} (${fromEmployee?.name ?? 'Unassigned'})`
             : (fromEmployee?.name ?? 'Unassigned'),
 
           toValue: destinationSystem
-            ? `${destinationSystem.systemTag || 'System: ' + destinationSystem.name} (${toEmployee.name})`
+            ? `${destinationSystem.systemTag} (${toEmployee.name})`
             : toEmployee.name,
 
           notes: dto.notes ?? null,
@@ -2033,190 +1885,173 @@ export class AssetsService {
   // ============================================================
 
   async returnAsset(id: string, actor: AuthUser, notes?: string) {
-    return this.sequelize.transaction((t) => this.returnInTransaction(id, actor, t, notes));
-  }
-
-  private async returnInTransaction(
-    id: string,
-    actor: AuthUser,
-    t: Transaction,
-    notes?: string,
-    assignmentId?: string,
-  ) {
-    const asset = await this.assetModel.findByPk(id, {
-      transaction: t,
-      lock: t.LOCK.UPDATE,
-    });
-
-    if (!asset) {
-      throw new NotFoundException('Asset not found.');
-    }
-
-    const assignment = await this.assetAssignmentModel.findOne({
-      where: {
-        ...(assignmentId ? { id: assignmentId } : {}),
-        assetId: id,
-        status: AssignmentStatus.ACTIVE,
-      },
-      include: [
-        {
-          model: Employee,
-          as: 'employee',
-        },
-        {
-          model: System,
-        },
-        {
-          model: AssetUnit,
-          as: 'assetUnit',
-        },
-      ],
-      transaction: t,
-      lock: t.LOCK.UPDATE,
-    });
-
-    if (!assignment) {
-      throw new BadRequestException('This asset is not currently assigned.');
-    }
-
-    // ======================================================
-    // GET UNIT
-    // ======================================================
-
-    let unit: AssetUnit | null | undefined = assignment.assetUnit;
-
-    if (!unit && assignment.assetUnitId) {
-      unit = await this.assetUnitModel.findByPk(assignment.assetUnitId, {
+    return this.sequelize.transaction(async (t) => {
+      const asset = await this.assetModel.findByPk(id, {
         transaction: t,
         lock: t.LOCK.UPDATE,
       });
-    }
 
-    if (
-      assignmentId &&
-      (!unit || unit.assetId !== id || unit.status !== AssetUnitStatus.ASSIGNED)
-    ) {
-      throw new ConflictException('Verify the original unit before upgrading this assignment.');
-    }
+      if (!asset) {
+        throw new NotFoundException('Asset not found.');
+      }
 
-    /*
-     * Backwards compatibility:
-     * find the currently assigned physical unit
-     * if this assignment was created before migration.
-     */
-    if (!unit) {
-      unit = await this.assetUnitModel.findOne({
+      const assignment = await this.assetAssignmentModel.findOne({
         where: {
           assetId: id,
-          status: AssetUnitStatus.ASSIGNED,
+          status: AssignmentStatus.ACTIVE,
         },
+        include: [
+          {
+            model: Employee,
+            as: 'employee',
+          },
+          {
+            model: System,
+          },
+          {
+            model: AssetUnit,
+            as: 'assetUnit',
+          },
+        ],
         transaction: t,
         lock: t.LOCK.UPDATE,
       });
-    }
 
-    if (!unit) {
-      throw new ConflictException('The assigned physical asset unit could not be found.');
-    }
+      if (!assignment) {
+        throw new BadRequestException('This asset is not currently assigned.');
+      }
 
-    // ======================================================
-    // CLOSE ASSIGNMENT
-    // ======================================================
+      // ======================================================
+      // GET UNIT
+      // ======================================================
 
-    await assignment.update(
-      {
-        status: AssignmentStatus.RETURNED,
-        returnedAt: new Date(),
-        notes: assignmentId && assignment.notes ? assignment.notes : (notes ?? assignment.notes),
-      },
-      {
-        transaction: t,
-      },
-    );
+      let unit: AssetUnit | null | undefined = assignment.assetUnit;
 
-    // ======================================================
-    // UNIT AVAILABLE
-    // ======================================================
+      if (!unit && assignment.assetUnitId) {
+        unit = await this.assetUnitModel.findByPk(assignment.assetUnitId, {
+          transaction: t,
+          lock: t.LOCK.UPDATE,
+        });
+      }
 
-    await unit.update(
-      {
-        status: AssetUnitStatus.AVAILABLE,
-      },
-      {
-        transaction: t,
-      },
-    );
+      /*
+       * Backwards compatibility:
+       * find the currently assigned physical unit
+       * if this assignment was created before migration.
+       */
+      if (!unit) {
+        unit = await this.assetUnitModel.findOne({
+          where: {
+            assetId: id,
+            status: AssetUnitStatus.ASSIGNED,
+          },
+          transaction: t,
+          lock: t.LOCK.UPDATE,
+        });
+      }
 
-    // ======================================================
-    // REFRESH AGGREGATE
-    // ======================================================
+      if (!unit) {
+        throw new ConflictException('The assigned physical asset unit could not be found.');
+      }
 
-    const state = await this.refreshAssetAssignmentState(id, t);
+      // ======================================================
+      // CLOSE ASSIGNMENT
+      // ======================================================
 
-    // ======================================================
-    // INVENTORY HISTORY (custody event — physical qty unchanged)
-    // ======================================================
-
-    await this.inventoryHistoryModel.create(
-      {
-        assetId: id,
-        changeType: InventoryChangeType.RETURNED,
-        quantityDelta: 0,
-        quantityAfter: state.quantity,
-        quantityAssignedAfter: state.quantityAssigned,
-        performedBy: actor.name,
-        reason: notes ?? null,
-      } as InventoryHistory,
-      {
-        transaction: t,
-      },
-    );
-
-    // ======================================================
-    // HISTORY
-    // ======================================================
-
-    await this.assetHistoryModel.create(
-      {
-        assetId: id,
-        action: 'RETURNED',
-        performedBy: actor.name,
-        fromValue: assignment.system
-          ? `${assignment.system.systemTag || 'System: ' + assignment.system.name} (${assignment.system.name})`
-          : (assignment.employee?.name ?? 'Assigned'),
-        toValue: state.quantityAssigned === 0 ? 'Unassigned' : 'Partially assigned',
-        notes: notes ?? null,
-      } as AssetHistory,
-      {
-        transaction: t,
-      },
-    );
-
-    // ======================================================
-    // AUDIT
-    // ======================================================
-
-    await this.audit.log(
-      {
-        userId: actor.id,
-        action: 'ASSET_RETURNED',
-        entity: 'Asset',
-        entityId: id,
-        metadata: {
-          employeeId: assignment.employeeId,
-          systemId: assignment.systemId,
-          assetUnitId: unit.id,
-          unitCode: unit.unitCode ?? null,
-          serialNumber: unit.serialNumber ?? null,
+      await assignment.update(
+        {
+          status: AssignmentStatus.RETURNED,
+          returnedAt: new Date(),
+          notes: notes ?? assignment.notes,
         },
-      },
-      t,
-    );
+        {
+          transaction: t,
+        },
+      );
 
-    if (assignmentId) return asset;
-    return this.assetModel.findByPk(id, {
-      include: this.assetInclude,
-      transaction: t,
+      // ======================================================
+      // UNIT AVAILABLE
+      // ======================================================
+
+      await unit.update(
+        {
+          status: AssetUnitStatus.AVAILABLE,
+        },
+        {
+          transaction: t,
+        },
+      );
+
+      // ======================================================
+      // REFRESH AGGREGATE
+      // ======================================================
+
+      const state = await this.refreshAssetAssignmentState(id, t);
+
+      // ======================================================
+      // INVENTORY HISTORY (custody event — physical qty unchanged)
+      // ======================================================
+
+      await this.inventoryHistoryModel.create(
+        {
+          assetId: id,
+          changeType: InventoryChangeType.RETURNED,
+          quantityDelta: 0,
+          quantityAfter: state.quantity,
+          quantityAssignedAfter: state.quantityAssigned,
+          performedBy: actor.name,
+          reason: notes ?? null,
+        } as InventoryHistory,
+        {
+          transaction: t,
+        },
+      );
+
+      // ======================================================
+      // HISTORY
+      // ======================================================
+
+      await this.assetHistoryModel.create(
+        {
+          assetId: id,
+          action: 'RETURNED',
+          performedBy: actor.name,
+          fromValue: assignment.system
+            ? `${assignment.system.systemTag} (${assignment.system.name})`
+            : (assignment.employee?.name ?? 'Assigned'),
+          toValue: state.quantityAssigned === 0 ? 'Unassigned' : 'Partially assigned',
+          notes: notes ?? null,
+        } as AssetHistory,
+        {
+          transaction: t,
+        },
+      );
+
+      // ======================================================
+      // AUDIT
+      // ======================================================
+
+      await this.audit.log(
+        {
+          userId: actor.id,
+          action: 'ASSET_RETURNED',
+          entity: 'Asset',
+          entityId: id,
+          metadata: {
+            employeeId: assignment.employeeId,
+            systemId: assignment.systemId,
+            assetUnitId: unit.id,
+            unitCode: unit.unitCode ?? null,
+            serialNumber: unit.serialNumber ?? null,
+          },
+        },
+        t,
+      );
+
+      return this.assetModel.findByPk(id, {
+        include: this.assetInclude,
+        transaction: t,
+      });
     });
   }
   // ============================================================
@@ -2441,8 +2276,14 @@ export class AssetsService {
       return locked;
     });
 
-    if (asset.attachments?.length || asset.imageKey)
-      await this.media.cleanup('assets', asset.id, asset.attachments || [], asset.imageKey);
+    // CDN cleanup after successful DB commit
+    if (asset.imageKey) {
+      try {
+        await this.cdn.deleteAssetImage(asset.imageKey);
+      } catch {
+        // Best-effort: asset is already gone from the DB.
+      }
+    }
 
     return {
       id,
@@ -2505,7 +2346,27 @@ export class AssetsService {
   // ============================================================
 
   async setImage(id: string, file: CdnUploadFile | undefined, actor: AuthUser) {
-    await this.media.upload('assets', id, 'image', file, 'primary');
+    const asset = await this.findOne(id);
+
+    const uploaded = await this.cdn.uploadAssetImage(file);
+
+    if (asset.imageKey) {
+      await this.cdn.deleteAssetImage(asset.imageKey);
+    }
+
+    await this.assetModel.update(
+      {
+        imageKey: uploaded.key,
+
+        imageUrl: uploaded.url,
+      },
+
+      {
+        where: {
+          id,
+        },
+      },
+    );
 
     await this.audit.log({
       userId: actor.id,
@@ -2525,7 +2386,25 @@ export class AssetsService {
   // ============================================================
 
   async removeImage(id: string, actor: AuthUser) {
-    await this.media.remove('assets', id, 'primary');
+    const asset = await this.findOne(id);
+
+    if (asset.imageKey) {
+      await this.cdn.deleteAssetImage(asset.imageKey);
+    }
+
+    await this.assetModel.update(
+      {
+        imageKey: null,
+
+        imageUrl: null,
+      },
+
+      {
+        where: {
+          id,
+        },
+      },
+    );
 
     await this.audit.log({
       userId: actor.id,

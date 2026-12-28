@@ -1,12 +1,13 @@
-import { NavLink } from 'react-router-dom';
+import { sentence } from '@/simple/look';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { ChevronsLeft, ChevronsRight, Settings } from 'lucide-react';
 import { useAuth } from '../../services/context/AuthContext';
 
 import { cn } from '@/lib/utils';
 import { AppMark } from './AppMark';
-import { NAV_GROUPS, type NavItem } from './nav-config';
-
-export { NAV_GROUPS, NAV_ITEMS } from './nav-config';
+import { useAccess } from '@/simple/access';
+import { useAny } from '@/simple/api';
+import { EMPLOYEE_NAV, NAV_ITEMS, sectionOf, type NavItem } from './nav-config';
 
 // ============================================================
 // NAV LINK
@@ -14,42 +15,38 @@ export { NAV_GROUPS, NAV_ITEMS } from './nav-config';
 
 function SidebarLink({
   item,
+  isActive,
   collapsed,
+  count = 0,
   onNavigate,
 }: {
   item: NavItem;
+  /** Things waiting, such as open requests. */
+  count?: number;
+  isActive: boolean;
   collapsed: boolean;
   onNavigate?: () => void;
 }) {
   const Icon = item.icon;
 
   return (
-    <NavLink
+    <Link
       to={item.to}
-      end={item.end}
+      aria-current={isActive ? 'page' : undefined}
       title={collapsed ? item.label : undefined}
       onClick={onNavigate}
-      aria-label={collapsed ? item.label : undefined}
-      className={({ isActive }) =>
-        cn(
+      aria-label={count ? `${item.label}, ${count} open` : collapsed ? item.label : undefined}
+      className={cn(
           'group relative flex items-center rounded-lg text-sm font-medium transition-[box-shadow,color,background-color] duration-150',
           'outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar',
-          collapsed ? 'justify-center px-0 py-2.5' : 'gap-3 px-2.5 py-2',
+          collapsed ? 'justify-center px-0 py-2.5' : 'gap-3 px-2.5 py-2.5',
           isActive
             ? 'bg-sidebar-accent text-sidebar-accent-foreground'
             : 'text-sidebar-foreground hover:bg-sidebar-hover hover:text-sidebar-strong',
-        )
-      }
+      )}
     >
-      {({ isActive }) => (
-        <>
-          {isActive && (
-            <span
-              aria-hidden="true"
-              className="absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-r-full bg-sidebar-indicator"
-            />
-          )}
 
+          {isActive && <span aria-hidden="true" className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-highlight" />}
           <Icon className="h-4.5 w-4.5 shrink-0" aria-hidden="true" />
 
           {!collapsed && (
@@ -57,9 +54,18 @@ function SidebarLink({
               <span className="block truncate leading-tight">{item.label}</span>
             </span>
           )}
-        </>
-      )}
-    </NavLink>
+          {count > 0 && (
+            <span
+              aria-hidden="true"
+              className={cn(
+                'flex h-5 min-w-5 items-center justify-center rounded-full bg-highlight px-1.5 text-xs font-semibold tabular-nums text-black',
+                collapsed ? 'absolute -right-0.5 -top-0.5' : 'ml-auto',
+              )}
+            >
+              {count > 99 ? '99+' : count}
+            </span>
+          )}
+    </Link>
   );
 }
 
@@ -74,31 +80,23 @@ export function NavList({
   collapsed?: boolean;
   onNavigate?: () => void;
 }) {
-  return (
-    <nav aria-label="Main" className="flex-1 overflow-y-auto p-2">
-      {NAV_GROUPS.map((group, index) => (
-        <div key={group.label} className={cn(index > 0 && 'mt-3')}>
-          {collapsed ? (
-            index > 0 && (
-              <div aria-hidden="true" className="mx-2 mb-1 border-t border-sidebar-border" />
-            )
-          ) : (
-            <p className="px-2.5 pb-1 pt-1 text-2xs font-semibold uppercase tracking-wider text-sidebar-muted">
-              {group.label}
-            </p>
-          )}
+  const { pathname } = useLocation();
+  const { employee, can } = useAccess();
+  const items = employee ? EMPLOYEE_NAV : NAV_ITEMS;
+  const current = sectionOf(pathname, items);
+  const waiting = useAny<{ open: number }>(can('requests.manage') ? '/requests/open' : null, 60_000);
 
-          <div className="space-y-0.5">
-            {group.items.map((item) => (
-              <SidebarLink
-                key={item.to}
-                item={item}
-                collapsed={collapsed}
-                onNavigate={onNavigate}
-              />
-            ))}
-          </div>
-        </div>
+  return (
+    <nav aria-label="Main" className="flex-1 space-y-1 overflow-y-auto p-2 pt-4">
+      {items.map((item) => (
+        <SidebarLink
+          key={item.to}
+          item={item}
+          isActive={item === current}
+          collapsed={collapsed}
+          count={item.to === '/requests' ? waiting.data?.open : undefined}
+          onNavigate={onNavigate}
+        />
       ))}
     </nav>
   );
@@ -144,7 +142,7 @@ function SidebarUser({ collapsed }: { collapsed: boolean }) {
             </span>
 
             <span className="block truncate text-xs leading-tight text-sidebar-muted">
-              {user?.role || user?.email || ''}
+              {sentence(user?.role) || user?.email || ''}
             </span>
           </span>
 
@@ -163,7 +161,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
   return (
     <aside
       className={cn(
-        'hidden shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 md:flex',
+        'hidden shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 md:flex print:hidden',
         collapsed ? 'w-sidebar-collapsed' : 'w-sidebar',
       )}
     >
@@ -179,9 +177,9 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
         {!collapsed && (
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold leading-tight tracking-tight text-sidebar-strong">
-              ITAM
+              ITOS
             </p>
-            <p className="truncate text-2xs leading-tight text-sidebar-muted">Asset Management</p>
+            <p className="truncate text-2xs leading-tight text-sidebar-muted">Asset management</p>
           </div>
         )}
       </div>

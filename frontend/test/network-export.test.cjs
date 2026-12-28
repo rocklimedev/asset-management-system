@@ -6,7 +6,7 @@ require.extensions['.ts'] = (module, filename) => module._compile(ts.transpileMo
 }).outputText, filename);
 const { networkImagePdf } = require('../src/components/network/network-export.ts');
 const { rackDeviceConnectionIds } = require('../src/components/network/topology.ts');
-const seed = require('./network-fixture.cjs');
+const seed = require('../../backend/seeds/network-map.json');
 
 test('local line visibility hides dedicated rack wiring while preserving cross-rack and shared links', () => {
   const d = structuredClone(seed), base = d.devices[0];

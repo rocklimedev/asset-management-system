@@ -1,3 +1,4 @@
+import { sentence } from '@/simple/look';
 import { OverlayRoot } from '@/components/ui/overlay-root';
 import { useEffect, useState } from 'react';
 import { X, UserPlus, Save } from 'lucide-react';
@@ -14,7 +15,7 @@ import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 
-import type { CreateUserRequest, User } from '../../services/api/users.api';
+import type { CreateUserRequest, User, UserEmployee } from '../../services/api/users.api';
 
 // ============================================================
 // TYPES
@@ -24,6 +25,7 @@ interface AddUserModalProps {
   open: boolean;
   onClose: () => void;
   user?: User | null;
+  initialEmployee?: Pick<UserEmployee, 'id' | 'name' | 'employeeCode' | 'email'> | null;
 }
 
 interface FormState {
@@ -50,8 +52,9 @@ const emptyForm: FormState = {
 // COMPONENT
 // ============================================================
 
-export default function AddUserModal({ open, onClose, user }: AddUserModalProps) {
+export default function AddUserModal({ open, onClose, user, initialEmployee }: AddUserModalProps) {
   const isEdit = Boolean(user);
+  const fixedEmployee = !isEdit && initialEmployee;
 
   // ==========================================================
   // FORM
@@ -66,13 +69,13 @@ export default function AddUserModal({ open, onClose, user }: AddUserModalProps)
   // API
   // ==========================================================
 
-  const { data: rolesData, isLoading: rolesLoading } = useGetRolesQuery();
+  const { data: rolesData, isLoading: rolesLoading } = useGetRolesQuery(undefined, { skip: !open });
   const {
     data: employees = [],
     isLoading: employeesLoading,
     isError: employeesError,
     refetch: reloadEmployees,
-  } = useGetUserEmployeeOptionsQuery(undefined, { skip: !open, refetchOnMountOrArgChange: true });
+  } = useGetUserEmployeeOptionsQuery(undefined, { skip: !open || Boolean(fixedEmployee), refetchOnMountOrArgChange: true });
   const visibleEmployees = employees.filter(
     (employee) =>
       employee.id === form.employeeId ||
@@ -117,9 +120,9 @@ export default function AddUserModal({ open, onClose, user }: AddUserModalProps)
       return;
     }
 
-    setForm(emptyForm);
+    setForm(initialEmployee ? { ...emptyForm, name: initialEmployee.name, email: initialEmployee.email || '', employeeId: initialEmployee.id } : emptyForm);
     setEmployeeSearch('');
-  }, [open, user]);
+  }, [open, user, initialEmployee]);
 
   // ==========================================================
   // HANDLE CHANGE
@@ -287,7 +290,7 @@ export default function AddUserModal({ open, onClose, user }: AddUserModalProps)
 
             <div>
               <h2 className="text-base font-semibold text-foreground">
-                {isEdit ? 'Edit User' : 'Add User'}
+                {isEdit ? 'Edit user' : fixedEmployee ? 'Grant login access' : 'Add user'}
               </h2>
 
               <p className="text-xs text-muted-foreground">
@@ -384,6 +387,11 @@ export default function AddUserModal({ open, onClose, user }: AddUserModalProps)
               <span className="ml-1 text-xs font-normal text-muted-foreground">(optional)</span>
             </Label>
 
+            {fixedEmployee ? (
+              <div className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
+                <span className="font-medium">{fixedEmployee.name}</span> <span className="text-muted-foreground">({fixedEmployee.employeeCode})</span>
+              </div>
+            ) : <>
             <Input
               aria-label="Search team members"
               value={employeeSearch}
@@ -436,6 +444,7 @@ export default function AddUserModal({ open, onClose, user }: AddUserModalProps)
             {!employeesLoading && !employeesError && visibleEmployees.length === 0 && (
               <p className="text-xs text-muted-foreground">No employees match your search.</p>
             )}
+            </>}
           </div>
 
           {/* ROLE */}
@@ -454,7 +463,7 @@ export default function AddUserModal({ open, onClose, user }: AddUserModalProps)
 
               {roles.map((role) => (
                 <option key={role.id} value={role.id}>
-                  {role.name}
+                  {sentence(role.name)}
                 </option>
               ))}
             </select>
@@ -475,8 +484,8 @@ export default function AddUserModal({ open, onClose, user }: AddUserModalProps)
                   ? 'Saving...'
                   : 'Creating...'
                 : isEdit
-                  ? 'Save Changes'
-                  : 'Create User'}
+                  ? 'Save changes'
+                  : 'Create user'}
             </Button>
           </div>
         </form>

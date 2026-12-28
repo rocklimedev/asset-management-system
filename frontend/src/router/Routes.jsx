@@ -1,10 +1,11 @@
 // @ts-check
-import { lazy } from 'react';
+import { lazy, Suspense } from 'react';
 import { Route, Routes, Navigate, Outlet, useSearchParams } from 'react-router-dom';
 import ApplicationLayout from '../components/layout/ApplicationLayout';
 import AuthLayout from '../components/layout/AuthLayout';
 import LoginPage from '../pages/Login';
 import { useAuth } from '../services/context/AuthContext';
+import { useAccess } from '../simple/access';
 
 // Each module loads on first visit, so the sign-in screen and the
 // first page open quickly instead of downloading the whole app.
@@ -13,9 +14,8 @@ const AssetManager = lazy(() => import('../pages/AssetManager'));
 const AssetCategories = lazy(() => import('../pages/AssetCategories'));
 const RepairMaintenance = lazy(() => import('../pages/RepairMaintenance'));
 const Inventory = lazy(() => import('../pages/Inventory'));
-const EmployeeList = lazy(() => import('../pages/EmployeeList'));
+const PeopleDirectory = lazy(() => import('../pages/PeopleDirectory'));
 const Reports = lazy(() => import('../pages/Reports'));
-const UsersRoles = lazy(() => import('../pages/UsersRoles'));
 const RolesPermissions = lazy(() => import('../pages/RolesPermissions'));
 const ActivityLogs = lazy(() => import('../pages/ActivityLogs'));
 const SettingsPage = lazy(() => import('../pages/Settings'));
@@ -52,6 +52,20 @@ const CommunicationProfiles = lazy(() =>
 const CommunicationSetup = lazy(() =>
   import('../components/communication/CommunicationPages').then((m) => ({ default: m.SetupPage })),
 );
+const Item = lazy(() => import('../simple/Item'));
+const AddItem = lazy(() => import('../simple/Add'));
+const Person = lazy(() => import('../simple/Person'));
+const SoftwarePage = lazy(() => import('../simple/Software'));
+const Stock = lazy(() => import('../simple/Stock'));
+const Give = lazy(() => import('../simple/Custody').then((m) => ({ default: m.Give })));
+const TakeBack = lazy(() => import('../simple/Custody').then((m) => ({ default: m.TakeBack })));
+const Companies = lazy(() => import('../simple/More').then((m) => ({ default: m.Companies })));
+const CardPage = lazy(() => import('../simple/Cards').then((m) => ({ default: m.CardPage })));
+const Barcodes = lazy(() => import('../simple/Barcodes'));
+const Requests = lazy(() => import('../simple/Requests'));
+const EmployeeHome = lazy(() => import('../simple/Home'));
+const SavedForm = lazy(() => import('../simple/Forms').then((m) => ({ default: m.SavedForm })));
+const Slip = lazy(() => import('../simple/Forms').then((m) => ({ default: m.Slip })));
 const SoftwareList = lazy(() => import('../pages/SoftwareList'));
 const Network = lazy(() => import('../pages/Network'));
 const NetworkDirectory = lazy(() => import('../pages/NetworkDirectory'));
@@ -64,6 +78,13 @@ function SystemsRedirect() {
   return <Navigate to={`/asset-manager?${next.toString()}`} replace />;
 }
 
+function PeopleRedirect({ accounts = false }) {
+  const [params] = useSearchParams();
+  const next = new URLSearchParams(params);
+  if (accounts && !next.has('filter')) next.set('filter', 'with-login');
+  return <Navigate to={`/employees${next.size ? `?${next.toString()}` : ''}`} replace />;
+}
+
 function RequireAuth() {
   const { isAuthenticated } = useAuth();
   return isAuthenticated ? <Outlet /> : <Navigate to="/login" replace />;
@@ -72,6 +93,17 @@ function RequireAuth() {
 function RequireGuest() {
   const { isAuthenticated } = useAuth();
   return isAuthenticated ? <Navigate to="/" replace /> : <Outlet />;
+}
+
+/** Employees get a small app of their own. The server refuses everything else too. */
+function StaffOnly() {
+  const { employee } = useAccess();
+  return employee ? <Navigate to="/" replace /> : <Outlet />;
+}
+
+function Landing() {
+  const { employee } = useAccess();
+  return employee ? <EmployeeHome /> : <Dashboard />;
 }
 
 export default function AppRoutes() {
@@ -103,16 +135,44 @@ export default function AppRoutes() {
 
       <Route element={<RequireAuth />}>
         <Route element={<ApplicationLayout />}>
-          <Route path="/" element={<Dashboard />} />
+          <Route path="/" element={<Landing />} />
+          <Route path="/requests" element={<Requests />} />
+          <Route path="/settings" element={<SettingsPage />} />
+        </Route>
+      </Route>
+
+      <Route element={<RequireAuth />}>
+      <Route element={<StaffOnly />}>
+        <Route path="/slip/:id" element={<Suspense fallback={null}><Slip /></Suspense>} />
+        <Route path="/forms/:id" element={<Suspense fallback={null}><SavedForm /></Suspense>} />
+        <Route element={<ApplicationLayout />}>
+          <Route path="/give" element={<Give />} />
+          <Route path="/take-back" element={<TakeBack />} />
+          <Route path="/add" element={<AddItem />} />
+          <Route path="/items" element={<Stock />} />
+          <Route path="/items/:id" element={<Item />} />
+          <Route path="/people" element={<PeopleRedirect />} />
+          <Route path="/people/:id" element={<Person />} />
+          <Route path="/apps" element={<Navigate to="/software" replace />} />
+          <Route path="/apps/:id" element={<SoftwarePage />} />
+          <Route path="/fix" element={<Navigate to="/repair-maintenance" replace />} />
+          <Route path="/companies" element={<Companies />} />
+          {/* Item cards are the boxes view of All items. */}
+          <Route path="/cards" element={<Navigate to="/inventory?view=boxes" replace />} />
+          <Route path="/cards/:code" element={<CardPage />} />
+          <Route path="/barcodes" element={<Barcodes />} />
+          <Route path="/scan" element={<Navigate to="/barcodes" replace />} />
+          {/* Older QR labels point here. */}
+          <Route path="/scan/:code" element={<CardPage />} />
           <Route path="/asset-manager" element={<AssetManager />} />
           <Route path="/systems" element={<SystemsRedirect />} />
           <Route path="/repair-maintenance" element={<RepairMaintenance />} />
           <Route path="/inventory" element={<Inventory />} />
-          <Route path="/employees" element={<EmployeeList />} />
+          <Route path="/employees" element={<PeopleDirectory />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/asset-categories" element={<AssetCategories />} />
-          <Route path="/users" element={<UsersRoles />} />
-          <Route path="/users-roles" element={<Navigate to="/users" replace />} />
+          <Route path="/users" element={<PeopleRedirect accounts />} />
+          <Route path="/users-roles" element={<PeopleRedirect accounts />} />
           <Route path="/roles-permissions" element={<RolesPermissions />} />
           <Route path="/activity-logs" element={<ActivityLogs />} />
           <Route path="/software" element={<SoftwareList />} />
@@ -125,7 +185,6 @@ export default function AppRoutes() {
             path="/network/areas"
             element={<NetworkDirectory key="areas" collection="areas" />}
           />
-          <Route path="/settings" element={<SettingsPage />} />
           <Route path="/settings/connectors" element={<ConnectorsPage />} />
           <Route path="/communication" element={<Communication />}>
             <Route index element={<CommunicationOverview />} />
@@ -137,6 +196,7 @@ export default function AppRoutes() {
             <Route path="setup" element={<CommunicationSetup />} />
           </Route>
         </Route>
+      </Route>
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

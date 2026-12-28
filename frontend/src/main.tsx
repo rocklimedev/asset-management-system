@@ -20,6 +20,9 @@ const queryClient = new QueryClient({
   },
 });
 
+// The next person to sign in must never see the last person's data.
+for (const event of ['auth:logout', 'auth:expired']) window.addEventListener(event, () => queryClient.clear());
+
 // ============================================================
 // APP
 // ============================================================

@@ -1,164 +1,131 @@
-import {
-  Archive,
-  Network,
-  Building2,
-  Wrench,
-  Tags,
-  Boxes,
-  BarChart3,
-  ComputerIcon,
-  LayoutGrid,
-  UserSquare2,
-  Users,
-  ShieldCheck,
-  History,
-  MessageSquare,
-  type LucideIcon,
-} from 'lucide-react';
+import { Archive, BarChart3, LayoutGrid, MessageSquareText, Network, Users, type LucideIcon } from 'lucide-react';
 
 // ============================================================
 // NAVIGATION CONFIG
-// Single source of truth for the sidebar (desktop + mobile) and
-// the header breadcrumb. Routes are unchanged; only labels and
-// grouping are plain-English so first-time users can find things.
+// Single source of truth for the sidebar (desktop + mobile), the
+// tabs at the top of a section, and the header breadcrumb.
+// The sidebar holds sections only. Everything that belongs to a
+// section is a tab or an action inside it.
 // ============================================================
+
+export interface NavTab {
+  to: string;
+  label: string;
+  /** Used less often, so it sits under More. */
+  more?: boolean;
+}
 
 export interface NavItem {
   to: string;
   label: string;
-  description: string;
   icon: LucideIcon;
-  end?: boolean;
+  tabs?: NavTab[];
+  /** Other routes that belong here, such as detail pages and actions. */
+  also?: string[];
 }
 
-export interface NavGroup {
-  label: string;
-  items: NavItem[];
-}
-
-export const NAV_GROUPS: NavGroup[] = [
+export const NAV_ITEMS: NavItem[] = [
+  { to: '/', label: 'Dashboard', icon: LayoutGrid },
   {
-    label: 'Overview',
-    items: [
-      {
-        to: '/',
-        label: 'Dashboard',
-        description: 'What needs attention today',
-        icon: LayoutGrid,
-        end: true,
-      },
-      {
-        to: '/reports',
-        label: 'Reports',
-        description: 'Export asset and usage reports',
-        icon: BarChart3,
-      },
+    to: '/inventory',
+    label: 'Inventory',
+    icon: Archive,
+    tabs: [
+      { to: '/inventory', label: 'All items' },
+      { to: '/software', label: 'Software' },
+      { to: '/repair-maintenance', label: 'Repairs' },
+      { to: '/barcodes', label: 'Barcodes' },
+      { to: '/items', label: 'Stock levels', more: true },
+      { to: '/asset-manager', label: 'Asset manager', more: true },
+      { to: '/asset-categories', label: 'Categories', more: true },
+    ],
+    also: ['/cards', '/give', '/take-back', '/add', '/scan', '/apps'],
+  },
+  { to: '/requests', label: 'Requests', icon: MessageSquareText },
+  {
+    to: '/network',
+    label: 'Network map',
+    icon: Network,
+    tabs: [
+      { to: '/network', label: 'Map' },
+      { to: '/network/racks', label: 'Racks' },
+      { to: '/network/areas', label: 'Areas' },
     ],
   },
   {
-    label: 'Assets',
-    items: [
-      {
-        to: '/inventory',
-        label: 'Inventory',
-        description: 'Every hardware and software asset',
-        icon: Archive,
-      },
-      {
-        to: '/repair-maintenance',
-        label: 'Repair & Maintenance',
-        description: 'Track repairs and maintain equipment',
-        icon: Wrench,
-      },
-      {
-        to: '/asset-manager',
-        label: 'Asset Manager',
-        description: 'People, computers and the equipment they hold',
-        icon: Boxes,
-      },
-      {
-        to: '/asset-categories',
-        label: 'Categories',
-        description: 'Manage hardware and software categories',
-        icon: Tags,
-      },
-      {
-        to: '/software',
-        label: 'Software & Licenses',
-        description: 'Installed software and license seats',
-        icon: ComputerIcon,
-      },
-    ],
-  },
-  {
-    label: 'Network',
-    items: [
-      {
-        to: '/network/racks',
-        label: 'Racks',
-        description: 'Manage racks and their equipment',
-        icon: Boxes,
-      },
-      {
-        to: '/network/areas',
-        label: 'Locations',
-        description: 'Addresses, areas, spaces and map zones',
-        icon: Building2,
-      },
-      {
-        to: '/network',
-        label: 'Network Map',
-        description: 'Office racks and network connections',
-        icon: Network,
-        end: true,
-      },
-    ],
-  },
-  {
+    to: '/employees',
     label: 'People',
-    items: [
-      {
-        to: '/employees',
-        label: 'Team',
-        description: 'People who can receive assets',
-        icon: UserSquare2,
-      },
+    icon: Users,
+    tabs: [
+      { to: '/employees', label: 'Team & users' },
+      { to: '/roles-permissions', label: 'Roles & permissions' },
+      { to: '/activity-logs', label: 'Activity' },
+      { to: '/companies', label: 'Companies' },
     ],
+    also: ['/people', '/users', '/users-roles'],
   },
-  {
-    label: 'Administration',
-    items: [
-      {
-        to: '/users',
-        label: 'Users',
-        description: 'Who can sign in and what they can do',
-        icon: Users,
-      },
-      {
-        to: '/roles-permissions',
-        label: 'Role Permissions Matrix',
-        description: 'Manage roles and access permissions',
-        icon: ShieldCheck,
-      },
-      {
-        to: '/activity-logs',
-        label: 'Activity Logs',
-        description: 'Review business changes and account activity',
-        icon: History,
-      },
-    ],
-  },
+  { to: '/reports', label: 'Reports', icon: BarChart3 },
 ];
 
-/** Flat list, in display order. */
-export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((group) => group.items);
+/** What an Employee sees: their own things only. */
+export const EMPLOYEE_NAV: NavItem[] = [
+  { to: '/', label: 'Home', icon: LayoutGrid },
+  { to: '/requests', label: 'My requests', icon: MessageSquareText },
+];
 
-/** Breadcrumb labels for every first-level route segment. */
-export const ROUTE_LABELS: Record<string, string> = {
-  '': 'Dashboard',
-  ...Object.fromEntries(NAV_ITEMS.map((item) => [item.to.replace(/^\//, ''), item.label])),
+const within = (pathname: string, root: string) =>
+  root === '/' ? pathname === '/' : pathname === root || pathname.startsWith(`${root}/`);
+
+/** The sidebar section a route belongs to. */
+export const sectionOf = (pathname: string, items: NavItem[] = NAV_ITEMS): NavItem | undefined =>
+  items.find((item) =>
+    [item.to, ...(item.tabs ?? []).map((tab) => tab.to), ...(item.also ?? [])].some((root) =>
+      within(pathname, root),
+    ),
+  );
+
+/** Labels for pages that are neither a section nor a tab. */
+const PAGE_LABELS: Record<string, string> = {
+  add: 'Add equipment',
+  give: 'Give equipment',
+  'take-back': 'Take back equipment',
   settings: 'Settings',
   connectors: 'Connectors',
-  racks: 'Racks',
-  areas: 'Locations',
+  communication: 'Communication',
 };
+const DETAIL_PARENT: Record<string, string> = { items: '/inventory', cards: '/inventory', scan: '/inventory', apps: '/software', people: '/employees' };
+
+/** Breadcrumb for a route: section first, then the page inside it. */
+export function crumbsFor(pathname: string): { label: string; to?: string }[] {
+  const section = sectionOf(pathname);
+  const segments = pathname.split('/').filter(Boolean);
+  const crumbs: { label: string; to?: string }[] = section ? [{ label: section.label, to: section.to }] : [];
+  const isDetail = segments.length > 1 && segments[0] in DETAIL_PARENT;
+  const tab = section?.tabs?.find((t) => t.to === (isDetail ? DETAIL_PARENT[segments[0]] : pathname));
+
+  if (tab && tab.to !== section?.to) crumbs.push({ label: tab.label, to: tab.to });
+  if (isDetail) crumbs.push({ label: 'Details' });
+  else if (!tab) {
+    for (const segment of segments) {
+      if (PAGE_LABELS[segment]) crumbs.push({ label: PAGE_LABELS[segment] });
+    }
+  }
+  return crumbs;
+}
+
+/** Every page and everyday action, for search. */
+export const PAGES: { to: string; label: string; section?: string }[] = [
+  ...NAV_ITEMS.flatMap((item) =>
+    item.tabs
+      ? item.tabs.map((tab) => ({ ...tab, section: item.label }))
+      : [{ to: item.to, label: item.label }],
+  ),
+  ...['give', 'take-back', 'add'].map((key) => ({
+    to: `/${key}`,
+    label: PAGE_LABELS[key],
+    section: 'Inventory',
+  })),
+  { to: '/repair-maintenance?report=1', label: 'Report a repair', section: 'Inventory' },
+  { to: '/requests?new=1', label: 'Raise request' },
+  { to: '/settings', label: 'Settings' },
+];

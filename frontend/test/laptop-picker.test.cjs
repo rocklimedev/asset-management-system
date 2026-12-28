@@ -1,6 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const path = require('node:path');
 const Module = require('node:module');
 const ts = require('typescript');
 const React = require('react');
@@ -16,20 +17,28 @@ const api = {
 };
 const load = Module._load;
 const previous = require.extensions['.tsx'];
-require.extensions['.tsx'] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
+const previousTs = require.extensions['.ts'];
+const transpile = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
 }).outputText, filename);
+require.extensions['.tsx'] = require.extensions['.ts'] = transpile;
 Module._load = function(request, parent, main) {
   if (parent?.filename.endsWith('LaptopAssetPicker.tsx')) {
     if (request.endsWith('asset.api')) return api;
     if (request === '../ui/input') return { Input: props => React.createElement('input', props) };
     if (request === '../ui/button') return { Button: ({ variant, ...props }) => React.createElement('button', props) };
   }
+  // Match the frontend's @/* alias when loading real shared components in Node.
+  if (request.startsWith('@/')) request = path.join(__dirname, '../src', request.slice(2));
   return load.call(this, request, parent, main);
 };
 let LaptopAssetPicker;
 try { ({ LaptopAssetPicker } = require('../src/components/systems/LaptopAssetPicker.tsx')); }
-finally { Module._load = load; if (previous) require.extensions['.tsx'] = previous; else delete require.extensions['.tsx']; }
+finally {
+  Module._load = load;
+  if (previous) require.extensions['.tsx'] = previous; else delete require.extensions['.tsx'];
+  if (previousTs) require.extensions['.ts'] = previousTs; else delete require.extensions['.ts'];
+}
 function render(props) { return renderToStaticMarkup(React.createElement(LaptopAssetPicker, { categoryId: 'laptops', value: null, onChange() {}, ...props })); }
 
 test('laptop form prompts for stock while desktop form hides laptop assignment', () => {

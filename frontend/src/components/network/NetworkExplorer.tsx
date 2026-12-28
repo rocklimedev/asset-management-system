@@ -1,5 +1,4 @@
 import { Plus } from 'lucide-react';
-import { locationLabel } from './locations';
 import type { Connection, Device, NetworkDocument, Port, Rack, Area } from '../../types/network';
 import type { Selection } from './NetworkCanvas';
 import { portConnection } from './topology';
@@ -14,7 +13,7 @@ export type Collection = 'areas' | 'racks' | 'devices' | 'ports' | 'connections'
 export type NetworkItem = Area | Rack | Device | Port | Connection;
 
 const TITLES: Record<Collection, { singular: string; plural: string; addLabel: string }> = {
-  areas: { singular: 'map zone', plural: 'Map zones', addLabel: 'New map zone' },
+  areas: { singular: 'area', plural: 'Areas', addLabel: 'New area' },
   racks: { singular: 'rack', plural: 'Racks', addLabel: 'New rack' },
   devices: { singular: 'device', plural: 'Devices', addLabel: 'New device' },
   ports: { singular: 'port', plural: 'Ports', addLabel: 'New port' },
@@ -122,20 +121,19 @@ export function NetworkExplorer({
               >
                 <p className="truncate text-sm font-medium">{r.name}</p>
                 <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                  {d.locations ? locationLabel(d, r.id) : area} · {plural(devices, 'device')}
+                  {area} · {plural(devices, 'device')}
                 </p>
               </button>
             );
           })}
 
         {tab === 'devices' &&
-          groupBy(items as Device[], (v) =>
-            d.locations
-              ? locationLabel(d, v.id)
-              : (d.areas.find((a) => a.id === v.areaId)?.name ?? 'No area'),
+          groupBy(
+            items as Device[],
+            (v) => d.areas.find((a) => a.id === v.areaId)?.name ?? 'No area',
           ).map(([group, devices]) => (
             <div key={group} className="space-y-1">
-              <p className="px-2 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              <p className="px-2 pt-3 text-[11px] font-semibold tracking-wide text-muted-foreground">
                 {group}
               </p>
               {devices.map((v) => {
@@ -179,7 +177,7 @@ export function NetworkExplorer({
             (p) => d.devices.find((v) => v.id === p.deviceId)?.name ?? 'Unknown device',
           ).map(([group, ports]) => (
             <div key={group} className="space-y-1">
-              <p className="px-2 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              <p className="px-2 pt-3 text-[11px] font-semibold tracking-wide text-muted-foreground">
                 {group}
               </p>
               {ports.map((p) => {

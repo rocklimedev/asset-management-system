@@ -169,7 +169,7 @@ export default function SystemsPage() {
 
       <div className="flex flex-wrap items-start justify-between gap-4">
         <PageHeader
-          title="Computer Builds"
+          title="Computer builds"
           description="Combine individual parts into one computer, optionally limit it to an organisation, then assign the whole computer to an team member."
         />
 

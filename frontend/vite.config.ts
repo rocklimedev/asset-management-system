@@ -20,16 +20,16 @@ export default defineConfig({
       injectRegister: null,
 
       manifest: {
-        name: "ITAM \u2014 IT Asset Management",
-        short_name: "ITAM",
+        name: "ITOS \u2014 IT Asset Management",
+        short_name: "ITOS",
         description:
           "Track IT assets, inventory, systems, software licences and employees.",
         start_url: "/",
         scope: "/",
         display: "standalone",
         orientation: "any",
-        background_color: "#F5F7FA",
-        theme_color: "#0F1729",
+        background_color: "#FFFFFF",
+        theme_color: "#000000",
         categories: ["business", "productivity"],
         icons: [
           {

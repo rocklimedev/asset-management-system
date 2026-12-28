@@ -49,6 +49,10 @@ function errorText(error: unknown) {
   return e?.data?.message || e?.message || 'Nothing was saved. Please try again.';
 }
 
+function newComputerCode() {
+  const stamp = Date.now().toString(36).slice(-5).toUpperCase();
+  return `COMP-${stamp}`;
+}
 
 export function QuickBuildComputer({
   open,
@@ -65,6 +69,7 @@ export function QuickBuildComputer({
   const [categoryId, setCategoryId] = useState('');
   const [step, setStep] = useState<Step>(1);
   const [name, setName] = useState('');
+  const [code, setCode] = useState('');
   const [processor, setProcessor] = useState('');
   const [memory, setMemory] = useState('');
   const [storage, setStorage] = useState('');
@@ -90,6 +95,7 @@ export function QuickBuildComputer({
     setCategoryId('');
     setStep(1);
     setName('');
+    setCode(newComputerCode());
     setProcessor('');
     setMemory('');
     setStorage('');
@@ -106,8 +112,9 @@ export function QuickBuildComputer({
       const body = {
         categoryId,
         name: name.trim(),
+        systemTag: code.trim() || newComputerCode(),
         notes: null,
-        organisationId: selectedPerson?.organisationId ?? null,
+        organisationId: null,
       };
       const created = progress.current.id
         ? await updateSystem({ id: progress.current.id, body }).unwrap()
@@ -226,10 +233,19 @@ export function QuickBuildComputer({
               />
 
               <div>
-                <p className="text-sm font-medium text-foreground">Computer code</p>
+                <label htmlFor="qc-code" className="text-sm font-medium text-foreground">
+                  Computer code
+                </label>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  Assigned on save using the team member’s organisation and computer category.
+                  Filled in for you. Change it only if you already use a code.
                 </p>
+                <Input
+                  id="qc-code"
+                  value={code}
+                  maxLength={100}
+                  className="mt-2 w-48 tabular-nums"
+                  onChange={(event) => setCode(event.target.value)}
+                />
               </div>
             </>
           )}
@@ -287,7 +303,7 @@ export function QuickBuildComputer({
             <>
               <dl className="divide-y divide-border rounded-lg border border-border bg-card text-sm">
                 <SummaryRow label="Name" value={name.trim()} />
-                <SummaryRow label="Code" value="Assigned on save" />
+                <SummaryRow label="Code" value={code.trim()} />
                 <SummaryRow
                   label="Processor"
                   value={processor.trim() || 'Not added'}

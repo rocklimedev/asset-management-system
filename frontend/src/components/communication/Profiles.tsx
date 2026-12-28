@@ -162,7 +162,7 @@ export function Profiles({ channels }: { channels: Channel[] }) {
                     id="comm-code"
                     required
                     pattern="[A-Z][A-Z0-9_]{1,79}"
-                    title="2–80 uppercase letters, numbers or underscores; start with a letter"
+                    title="2–80 letters, numbers or underscores; start with a letter"
                     maxLength={80}
                     value={body.code}
                     disabled={busy}

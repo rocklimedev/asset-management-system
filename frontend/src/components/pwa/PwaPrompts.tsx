@@ -80,7 +80,7 @@ export function PwaPrompts() {
             <p className="text-sm font-semibold text-foreground">Update available</p>
 
             <p className="mt-1 text-sm text-muted-foreground">
-              A newer version of ITAM is ready. Update now to get the latest changes.
+              A newer version of ITOS is ready. Update now to get the latest changes.
             </p>
 
             <div className="mt-3 flex gap-2">
@@ -115,7 +115,7 @@ export function PwaPrompts() {
             <p className="text-sm font-semibold text-foreground">Ready to work offline</p>
 
             <p className="mt-1 text-sm text-muted-foreground">
-              ITAM has been saved to this device. Reports and records still need a connection.
+              ITOS has been saved to this device. Reports and records still need a connection.
             </p>
           </div>
 

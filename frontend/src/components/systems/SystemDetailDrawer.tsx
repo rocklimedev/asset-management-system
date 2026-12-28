@@ -16,6 +16,7 @@ import {
   X,
   AppWindow,
   Trash,
+  Image,
   FileText,
 } from 'lucide-react';
 
@@ -33,8 +34,7 @@ import {
 } from '../../services/api/software.api';
 
 import { RowActions } from '../ui/row-actions';
-import { useGetRoleAccessQuery } from '../../services/api/role.api';
-import { AssetPool, type UpgradeTarget } from '../asset-manager/AssetPool';
+import { AssetPool } from '../asset-manager/AssetPool';
 import { AssetDetailDrawer } from '../asset-manager/AssetDetailDrawer';
 import { CreateAssetModal } from '../asset-manager/CreateAssetModal';
 import { useGetEmployeeQuery, type Employee } from '../../services/api/employees.api';
@@ -78,17 +78,13 @@ export function SystemDetailDrawer({
   onOpenAssetPool,
   onShowHistory,
 }: Props) {
-  const { data: access } = useGetRoleAccessQuery(undefined, { skip: !system });
-  const canUpgrade = access?.permissions.includes('assets:write');
-  const [upgrade, setUpgrade] = useState<UpgradeTarget>();
   const [assetPoolOpen, setAssetPoolOpen] = useState(false);
   const [peripheralAsset, setPeripheralAsset] = useState<Asset | null>(null);
   const [editingPeripheral, setEditingPeripheral] = useState<Asset | null>(null);
   useEffect(() => {
-    setUpgrade(undefined);
     setPeripheralAsset(null);
     setEditingPeripheral(null);
-  }, [system?.id, system?.employeeId]);
+  }, [system?.id]);
   const [reclassify, reclassifyState] = useTransferAssetMutation();
   const { currentData: employeeResponse } = useGetEmployeeQuery(system?.employeeId ?? '', {
     skip: !system?.employeeId,
@@ -105,9 +101,6 @@ export function SystemDetailDrawer({
     skip: !system?.employeeId,
   });
   const directAssets = employeeAssignments.filter((a) => !a.systemId && a.status === 'ACTIVE');
-  const laptopName = system?.assignments?.find(
-    ({ asset }) => asset?.category?.name.trim().toLowerCase() === 'laptop',
-  )?.asset?.name;
   const [softwareModalOpen, setSoftwareModalOpen] = useState(false);
   const [transferTarget, setTransferTarget] = useState<SystemTransferTarget | null>(null);
 
@@ -321,7 +314,7 @@ export function SystemDetailDrawer({
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs text-muted-foreground">
-                  {system.systemTag} · {laptopName ?? system.category?.name ?? 'Category not set'}
+                  {system.systemTag} · {system.category?.name ?? 'Category not set'}
                 </p>
 
                 <h2 className="mt-1 text-xl font-semibold">{system.name}</h2>
@@ -375,18 +368,20 @@ export function SystemDetailDrawer({
             </div>
           </div>
 
-          <Tabs.Root key={system.id} defaultValue="computerParts" className="min-w-0">
+          <Tabs.Root key={system.id} defaultValue="specifications" className="min-w-0">
             <Tabs.List
               aria-label="Work station details"
-              className="flex flex-wrap gap-1 border-b px-5 py-2"
+              className="flex gap-1 overflow-x-auto border-b px-5 py-2"
             >
               {[
-                { value: 'computerParts', label: 'Computer Parts', icon: Cpu },
+                { value: 'specifications', label: 'Specifications', icon: Cpu },
                 { value: 'components', label: 'Peripherals', icon: Package },
-                { value: 'accessories', label: 'Accessories', icon: Package },
                 { value: 'assets', label: 'Assets', icon: Package },
                 { value: 'software', label: 'Software', icon: AppWindow },
-                { value: 'attachments', label: 'Images & Documents', icon: FileText },
+                { value: 'computerParts', label: 'Computer parts', icon: Cpu },
+                { value: 'accessories', label: 'Accessories', icon: Package },
+                { value: 'images', label: 'Images', icon: Image },
+                { value: 'invoices', label: 'Invoices', icon: FileText },
               ].map(({ value, label, icon: Icon }) => (
                 <Tabs.Trigger
                   key={value}
@@ -399,46 +394,45 @@ export function SystemDetailDrawer({
               ))}
             </Tabs.List>
 
-            <Tabs.Content
-              value="attachments"
-              forceMount
-              className="space-y-5 p-5 data-[state=inactive]:hidden"
-            >
-              <RecordAttachments
-                resource="systems"
-                id={system.id}
-                disabled={busy}
-                purpose="image"
-              />
-              <RecordAttachments
-                resource="systems"
-                id={system.id}
-                disabled={busy}
-                purpose="invoice"
-              />
+            <Tabs.Content value="images" forceMount className="p-5 data-[state=inactive]:hidden">
+              <RecordAttachments resource="systems" id={system.id} disabled={busy} purpose="image" />
+            </Tabs.Content>
+            <Tabs.Content value="invoices" forceMount className="p-5 data-[state=inactive]:hidden">
+              <RecordAttachments resource="systems" id={system.id} disabled={busy} purpose="invoice" />
             </Tabs.Content>
 
-            <Tabs.Content value="accessories" className="space-y-4 p-5">
-              <div className="flex items-center justify-between">
-                <h3 className="font-medium">Accessories</h3>
-                <Button variant="outline" size="sm" disabled={busy} onClick={() => onEdit(system)}>
-                  Edit
-                </Button>
-              </div>
-              <p className="whitespace-pre-wrap break-words text-sm">
-                {system.accessories ||
-                  'No accessories recorded. Edit this workstation to add items.'}
-              </p>
-            </Tabs.Content>
+            {/* ============================================================
+              SPECIFICATIONS
+          ============================================================ */}
 
-            <Tabs.Content value="computerParts" className="space-y-4 p-5">
+            {(['computerParts', 'accessories'] as const).map((field) => (
+              <Tabs.Content key={field} value={field} className="space-y-4 p-5">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-medium">
+                    {field === 'computerParts' ? 'Computer parts' : 'Accessories'}
+                  </h3>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => onEdit(system)}
+                  >
+                    Edit
+                  </Button>
+                </div>
+                <p className="whitespace-pre-wrap break-words text-sm">
+                  {system[field] || 'No items recorded. Edit this workstation to add items.'}
+                </p>
+              </Tabs.Content>
+            ))}
+            <Tabs.Content value="specifications" className="p-5">
               <div className="rounded-xl border bg-muted/10 p-4">
                 <div className="mb-5 flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Cpu className="h-4 w-4" />
 
                     <div>
-                      <h3 className="font-medium">Computer Parts</h3>
+                      <h3 className="font-medium">Work station specifications</h3>
 
                       <p className="text-xs text-muted-foreground">
                         Hardware, operating system, network and cloud configuration.
@@ -451,7 +445,9 @@ export function SystemDetailDrawer({
 
                 {specsError ? (
                   <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4">
-                    <p className="text-sm text-destructive">Could not load computer parts.</p>
+                    <p className="text-sm text-destructive">
+                      Could not load system specifications.
+                    </p>
                   </div>
                 ) : loadingSpecs ? (
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -476,17 +472,17 @@ export function SystemDetailDrawer({
 
                         <SpecItem label="RAM" value={systemSpecs.ram} />
 
-                        <SpecItem label="Local Storage" value={systemSpecs.localStorage} />
+                        <SpecItem label="Local storage" value={systemSpecs.localStorage} />
 
-                        <SpecItem label="Graphics Card" value={systemSpecs.graphicsCard} />
+                        <SpecItem label="Graphics card" value={systemSpecs.graphicsCard} />
 
                         <SpecItem label="Motherboard" value={systemSpecs.motherboard} />
 
-                        <SpecItem label="Power Supply" value={systemSpecs.powerSupply} />
+                        <SpecItem label="Power supply" value={systemSpecs.powerSupply} />
 
                         <SpecItem label="Monitor" value={systemSpecs.monitor} />
 
-                        <SpecItem label="Monitor Size" value={systemSpecs.monitorSize} />
+                        <SpecItem label="Monitor size" value={systemSpecs.monitorSize} />
                       </div>
                     </div>
 
@@ -494,17 +490,17 @@ export function SystemDetailDrawer({
                       <div className="mb-3 flex items-center gap-2">
                         <Wifi className="h-4 w-4 text-muted-foreground" />
 
-                        <h4 className="text-sm font-medium">Operating System & Network</h4>
+                        <h4 className="text-sm font-medium">Operating system & network</h4>
                       </div>
 
                       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                        <SpecItem label="Operating System" value={systemSpecs.operatingSystem} />
+                        <SpecItem label="Operating system" value={systemSpecs.operatingSystem} />
 
-                        <SpecItem label="OS Version" value={systemSpecs.osVersion} />
+                        <SpecItem label="OS version" value={systemSpecs.osVersion} />
 
-                        <SpecItem label="MAC Address" value={systemSpecs.macAddress} />
+                        <SpecItem label="MAC address" value={systemSpecs.macAddress} />
 
-                        <SpecItem label="IP Address" value={systemSpecs.ipAddress} />
+                        <SpecItem label="IP address" value={systemSpecs.ipAddress} />
                       </div>
                     </div>
 
@@ -512,13 +508,13 @@ export function SystemDetailDrawer({
                       <div className="mb-3 flex items-center gap-2">
                         <Cloud className="h-4 w-4 text-muted-foreground" />
 
-                        <h4 className="text-sm font-medium">Cloud Storage</h4>
+                        <h4 className="text-sm font-medium">Cloud storage</h4>
                       </div>
 
                       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                        <SpecItem label="Cloud Storage" value={systemSpecs.cloudStorage} />
+                        <SpecItem label="Cloud storage" value={systemSpecs.cloudStorage} />
 
-                        <SpecItem label="Account Email" value={systemSpecs.cloudStorageEmail} />
+                        <SpecItem label="Account email" value={systemSpecs.cloudStorageEmail} />
 
                         {systemSpecs.cloudStorageEmail && (
                           <div className="rounded-lg border bg-background p-3">
@@ -539,7 +535,7 @@ export function SystemDetailDrawer({
                         <div className="mb-2 flex items-center gap-2">
                           <HardDrive className="h-4 w-4 text-muted-foreground" />
 
-                          <h4 className="text-sm font-medium">Specification Notes</h4>
+                          <h4 className="text-sm font-medium">Specification notes</h4>
                         </div>
 
                         <div className="rounded-lg border bg-background p-3">
@@ -554,7 +550,7 @@ export function SystemDetailDrawer({
                   <div className="rounded-lg border border-dashed p-8 text-center">
                     <Cpu className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
 
-                    <p className="text-sm font-medium">No hardware details added</p>
+                    <p className="text-sm font-medium">No specifications added</p>
 
                     <p className="mt-1 text-xs text-muted-foreground">
                       Edit this system to add its hardware and configuration details.
@@ -562,22 +558,6 @@ export function SystemDetailDrawer({
                   </div>
                 )}
               </div>
-              <section className="space-y-2 rounded-xl border p-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-medium">Additional Parts</h3>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => onEdit(system)}
-                  >
-                    Edit
-                  </Button>
-                </div>
-                <p className="whitespace-pre-wrap break-words text-sm">
-                  {system.computerParts || 'No additional parts recorded.'}
-                </p>
-              </section>
             </Tabs.Content>
 
             {/* ============================================================
@@ -736,52 +716,33 @@ export function SystemDetailDrawer({
                       aria-label={`View details for ${assignment.asset?.name ?? 'peripheral'}`}
                       className="mr-auto flex min-w-0 flex-1 items-center gap-3 rounded-md text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <Package className="h-5 w-5 shrink-0 text-muted-foreground" />
+                    <Package className="h-5 w-5 shrink-0 text-muted-foreground" />
 
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium">{assignment.asset?.name}</p>
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium">{assignment.asset?.name}</p>
 
-                        <p className="text-xs text-muted-foreground">
-                          {assignment.asset?.assetTag ?? 'No tag'} ·{' '}
-                          {assignment.asset?.category?.name ?? assignment.asset?.kind} ·{' '}
-                          {assignment.asset?.status}
-                        </p>
-                        <p className="break-all text-xs text-muted-foreground">
-                          Serial number:{' '}
-                          {assignment.assetUnit?.serialNumber ||
-                            (!assignment.assetUnitId ? assignment.asset?.serialNumber : null) ||
-                            'Not recorded'}
-                        </p>
-                        {(assignment.assetUnit?.cellularIdentities ?? [])
-                          .filter((identity) => identity.imei?.trim())
-                          .map((identity, index, identities) => (
-                            <p key={index} className="break-all text-xs text-muted-foreground">
-                              IMEI{identities.length > 1 ? ` ${index + 1}` : ''}: {identity.imei}
-                            </p>
-                          ))}
-                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {assignment.asset?.assetTag ?? 'No tag'} ·{' '}
+                        {assignment.asset?.category?.name ?? assignment.asset?.kind} ·{' '}
+                        {assignment.asset?.status}
+                      </p>
+                      <p className="break-all text-xs text-muted-foreground">
+                        Serial number: {assignment.assetUnit?.serialNumber ||
+                          (!assignment.assetUnitId ? assignment.asset?.serialNumber : null) || 'Not recorded'}
+                      </p>
+                      {(assignment.assetUnit?.cellularIdentities ?? [])
+                        .filter(identity => identity.imei?.trim())
+                        .map((identity, index, identities) => (
+                          <p key={index} className="break-all text-xs text-muted-foreground">
+                            IMEI{identities.length > 1 ? ` ${index + 1}` : ''}: {identity.imei}
+                          </p>
+                        ))}
+                    </div>
                     </button>
 
                     <RowActions
                       recordName={assignment.asset?.name ?? 'Component'}
                       items={[
-                        {
-                          label: 'Upgrade',
-                          disabled: !canUpgrade || isBusy || !system.employeeId,
-                          onSelect: () =>
-                            setUpgrade({
-                              assignmentId: assignment.id,
-                              employeeId: system.employeeId!,
-                              systemId: system.id,
-                              name: [
-                                assignment.asset?.name || 'Asset',
-                                assignment.assetUnit?.unitCode ||
-                                  assignment.assetUnit?.serialNumber,
-                              ]
-                                .filter(Boolean)
-                                .join(' · '),
-                            }),
-                        },
                         {
                           label: 'Transfer',
                           disabled: isBusy,
@@ -875,22 +836,6 @@ export function SystemDetailDrawer({
                         recordName={assignment.asset?.name ?? 'Asset'}
                         items={[
                           {
-                            label: 'Upgrade',
-                            disabled: !canUpgrade || isBusy || !system.employeeId || !employee,
-                            onSelect: () =>
-                              setUpgrade({
-                                assignmentId: assignment.id,
-                                employeeId: system.employeeId!,
-                                name: [
-                                  assignment.asset?.name || 'Asset',
-                                  assignment.assetUnit?.unitCode ||
-                                    assignment.assetUnit?.serialNumber,
-                                ]
-                                  .filter(Boolean)
-                                  .join(' · '),
-                              }),
-                          },
-                          {
                             label: 'Transfer',
                             disabled: isBusy,
                             onSelect: () =>
@@ -954,15 +899,6 @@ export function SystemDetailDrawer({
         asset={editingPeripheral}
         onClose={() => setEditingPeripheral(null)}
       />
-      {upgrade && (
-        <AssetPool
-          open
-          upgrade={upgrade}
-          system={upgrade.systemId ? system : undefined}
-          employee={employee}
-          onClose={() => setUpgrade(undefined)}
-        />
-      )}
       <AssetPool
         open={assetPoolOpen && Boolean(system.employeeId)}
         employee={employee}

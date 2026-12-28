@@ -3,7 +3,8 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { NavList, Sidebar } from './Sidebar';
 import { Header } from './Header';
-import { ROUTE_LABELS } from './nav-config';
+import { SectionTabs } from './SectionTabs';
+import { crumbsFor } from './nav-config';
 import { AppMark } from './AppMark';
 
 function PageLoading() {
@@ -23,10 +24,11 @@ function useDocumentTitle() {
   const { pathname } = useLocation();
 
   useEffect(() => {
-    const segment = pathname.split('/').filter(Boolean)[0] ?? '';
-    const label = ROUTE_LABELS[segment];
+    const label = crumbsFor(pathname)
+      .filter((crumb) => crumb.label !== 'Details')
+      .pop()?.label;
 
-    document.title = label ? `${label} · ITAM` : 'ITAM — Asset Management';
+    document.title = label ? `${label} · ITOS` : 'ITOS — Asset Management';
   }, [pathname]);
 }
 
@@ -37,7 +39,7 @@ export default function ApplicationLayout() {
   useDocumentTitle();
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background text-foreground">
+    <div className="flex h-screen overflow-hidden bg-background print:block print:h-auto print:overflow-visible text-foreground">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground"
@@ -64,7 +66,9 @@ export default function ApplicationLayout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <Header onMobileMenu={() => setMobileOpen(true)} />
 
-        <main id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto outline-none">
+        <SectionTabs />
+
+        <main id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto outline-none print:overflow-visible">
           <Suspense fallback={<PageLoading />}>
             <Outlet />
           </Suspense>
@@ -104,9 +108,9 @@ function MobileNavDrawer({ onClose }: { onClose: () => void }) {
 
             <div className="min-w-0">
               <p className="text-sm font-semibold leading-tight tracking-tight text-sidebar-strong">
-                ITAM
+                ITOS
               </p>
-              <p className="text-2xs leading-tight text-sidebar-muted">Asset Management</p>
+              <p className="text-2xs leading-tight text-sidebar-muted">Asset management</p>
             </div>
           </div>
 

@@ -1,8 +1,16 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useApps } from '@/simple/api';
+import { Logo, saveCsv } from '@/simple/kit';
+import { day } from '@/simple/look';
+import { Tile, Tiles, useView, ViewSwitch } from '@/simple/view';
 import {
+  AlertTriangle,
   ChevronLeft,
   ChevronRight,
+  Download,
   Eye,
+  ImagePlus,
   Pencil,
   Plus,
   Search,
@@ -61,6 +69,7 @@ function useDebounced<T>(value: T, delay = 300) {
 
 export function SoftwareList() {
   const [search, setSearch] = useState('');
+  const [view, setView] = useView('software');
   const [usage, setUsage] = useState<SoftwareUsage | ''>('');
 
   // Rarely needed, so they stay tucked away until asked for.
@@ -71,9 +80,14 @@ export function SoftwareList() {
 
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [addOpen, setAddOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(
+    () => new URLSearchParams(window.location.search).get('add') === '1',
+  );
   const [editing, setEditing] = useState<SoftwareRecord | null>(null);
 
+  const navigate = useNavigate();
+  const apps = useApps();
+  const logos = new Map((apps.data ?? []).map((a) => [a.id, a.logoUrl]));
   const confirm = useConfirm();
   const debouncedSearch = useDebounced(search);
 
@@ -111,7 +125,6 @@ export function SoftwareList() {
   const hasFilters = Boolean(search || usage || extraFilters);
 
   const attention = (summary?.licenses?.expired ?? 0) + (summary?.licenses?.expiringSoon ?? 0);
-  const unused = summary?.software.withoutActiveInstallations ?? 0;
 
   function clearFilters() {
     setSearch('');
@@ -144,6 +157,37 @@ export function SoftwareList() {
     }
   }
 
+  const actionsFor = (row: SoftwareRecord) => (
+    <RowActions
+      recordName={row.asset?.name ?? 'Unnamed software'}
+      items={[
+        {
+          label: 'View licenses & installs',
+          icon: Eye,
+          onSelect: () => setSelectedId(row.id),
+        },
+        {
+          label: 'Logo, renewal and people',
+          icon: ImagePlus,
+          onSelect: () => navigate(`/apps/${row.asset?.id}`),
+        },
+        {
+          label: 'Edit details',
+          icon: Pencil,
+          onSelect: () => setEditing(row),
+        },
+        {
+          label: 'Delete',
+          icon: Trash2,
+          destructive: true,
+          separatorBefore: true,
+          disabled: deleteState.isLoading,
+          onSelect: () => handleDelete(row),
+        },
+      ]}
+    />
+  );
+
   const addButton = (
     <Button onClick={() => setAddOpen(true)}>
       <Plus aria-hidden="true" />
@@ -154,40 +198,39 @@ export function SoftwareList() {
   return (
     <div className="mx-auto w-full max-w-[1400px] space-y-5 px-4 py-6 sm:px-6 lg:px-8">
       <PageHeader
-        title="Software & Licenses"
-        description="The software your team uses, what you paid for, and where it is installed."
-        actions={addButton}
+        title="Software"
+        actions={
+          <>
+            <Button
+              variant="outline"
+              disabled={!apps.data}
+              onClick={() =>
+                saveCsv(
+                  'ITOS software',
+                  ['Software', 'Seats', 'Used', 'Expiry', 'Cost'],
+                  (apps.data ?? []).map((a) => [a.name, a.seats, a.used, a.endsOn ? day(a.endsOn) : '', a.cost]),
+                )
+              }
+            >
+              <Download aria-hidden="true" />
+              Download
+            </Button>
+            {addButton}
+          </>
+        }
       />
 
-      {/* One quiet line instead of four stat cards */}
-      {summary ? (
-        <p className="text-sm text-muted-foreground">
-          <span className="font-medium text-foreground">{summary.software.total}</span> titles ·{' '}
-          <span className="font-medium text-foreground">{summary.installations.active}</span>{' '}
-          installs ·{' '}
-          <span className="font-medium text-foreground">
-            {summary.licenses.assignedSeats} of {summary.licenses.totalSeats}
-          </span>{' '}
-          seats used
-          {attention > 0 ? (
-            <>
-              {' '}
-              ·{' '}
-              <span className="font-medium text-warning-strong">
-                {attention} license{attention === 1 ? '' : 's'} expired or expiring soon
-              </span>
-            </>
-          ) : null}
-          {unused > 0 ? <> · {unused} not installed anywhere</> : null}
+      {attention > 0 && (
+        <p className="flex items-center gap-2 text-sm font-medium text-destructive-strong">
+          <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+          {attention} {attention === 1 ? 'licence has' : 'licences have'} expired or will expire soon
         </p>
-      ) : null}
+      )}
 
       {/* FILTERS */}
       <div className="space-y-3">
         <ListToolbar
-          className="rounded-xl border border-border bg-card"
-          title="Software"
-          count={pagination?.total}
+          className="border-0 p-0"
           search={search}
           onSearchChange={setSearch}
           searchPlaceholder="Search by name or publisher"
@@ -222,6 +265,7 @@ export function SoftwareList() {
                   Clear
                 </Button>
               ) : null}
+              <ViewSwitch view={view} onChange={setView} />
             </>
           }
         />
@@ -310,6 +354,27 @@ export function SoftwareList() {
             )
           }
         />
+      ) : view === 'boxes' ? (
+        <Tiles busy={isFetching}>
+          {rows.map((row) => {
+            const name = row.asset?.name ?? 'Unnamed software';
+            const logo = logos.get(row.asset?.id ?? '');
+            return (
+              <Tile
+                key={row.id}
+                title={name}
+                onOpen={() => setSelectedId(row.id)}
+                sub={row.publisher ?? row.asset?.manufacturer}
+                white={Boolean(logo)}
+                picture={logo ? <img src={logo} alt="" loading="lazy" className="h-full w-full object-contain p-6" /> : <span aria-hidden="true" className="text-4xl font-semibold text-muted-foreground">{name[0]?.toUpperCase()}</span>}
+                badge={<UsageBadge usage={row.usage ?? 'UNKNOWN'} />}
+                action={actionsFor(row)}
+              >
+                <p className="mt-2 truncate text-xs text-muted-foreground">{licensingLabel(row.subscriptionType)} · {row.activeInstallations ?? 0} installed</p>
+              </Tile>
+            );
+          })}
+        </Tiles>
       ) : (
         <div
           className={`overflow-x-auto rounded-xl border border-border bg-card shadow-card ${
@@ -348,6 +413,9 @@ export function SoftwareList() {
                     }`}
                   >
                     <td className="px-4 py-3">
+                      <div className="flex items-center gap-3">
+                      <Logo url={logos.get(row.asset?.id ?? '')} name={name} />
+                      <div className="min-w-0">
                       <button
                         type="button"
                         className="text-left font-medium text-foreground outline-none hover:underline focus-visible:underline"
@@ -359,6 +427,8 @@ export function SoftwareList() {
                         {name}
                       </button>
                       {sub ? <p className="text-xs text-muted-foreground">{sub}</p> : null}
+                      </div>
+                      </div>
                     </td>
 
                     <td className="hidden px-4 py-3 text-foreground md:table-cell">
@@ -374,29 +444,7 @@ export function SoftwareList() {
                     </td>
 
                     <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
-                      <RowActions
-                        recordName={name}
-                        items={[
-                          {
-                            label: 'View licenses & installs',
-                            icon: Eye,
-                            onSelect: () => setSelectedId(row.id),
-                          },
-                          {
-                            label: 'Edit details',
-                            icon: Pencil,
-                            onSelect: () => setEditing(row),
-                          },
-                          {
-                            label: 'Delete',
-                            icon: Trash2,
-                            destructive: true,
-                            separatorBefore: true,
-                            disabled: deleteState.isLoading,
-                            onSelect: () => handleDelete(row),
-                          },
-                        ]}
-                      />
+                      {actionsFor(row)}
                     </td>
                   </tr>
                 );

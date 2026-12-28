@@ -17,6 +17,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useAccess } from '@/simple/access';
 import { useAuth } from '../services/context/AuthContext';
 
 // ============================================================
@@ -31,11 +32,12 @@ function formatRole(role?: string) {
   return role
     .replace(/[_-]+/g, ' ')
     .toLowerCase()
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+    .replace(/^\w/, (letter) => letter.toUpperCase());
 }
 
 export default function Settings() {
   const { user, logout, refreshAuth } = useAuth();
+  const { employee } = useAccess();
   const [profileOpen, setProfileOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [name, setName] = useState('');
@@ -301,7 +303,7 @@ export default function Settings() {
               <DialogHeader>
                 <DialogTitle>Forgot password?</DialogTitle>
                 <DialogDescription>
-                  Contact your ITAM administrator to verify your identity and reset your account
+                  Contact your ITOS administrator to verify your identity and reset your account
                   password. Email recovery is not available yet.
                 </DialogDescription>
               </DialogHeader>
@@ -310,6 +312,8 @@ export default function Settings() {
         </CardContent>
       </Card>
 
+      {!employee && (
+        <>
       <Card className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
         <CardHeader className="min-w-0 flex-1 flex-col gap-1 p-0">
           <CardTitle className="flex items-center gap-2">
@@ -317,7 +321,7 @@ export default function Settings() {
             Connectors
           </CardTitle>
           <CardDescription>
-            Connect Zoho Cliq, check connection health and manage access.
+            Connect Zoho Mail and Cliq, check connection health and manage access.
           </CardDescription>
         </CardHeader>
         <Link to="/settings/connectors" className={buttonVariants()}>
@@ -328,8 +332,10 @@ export default function Settings() {
 
       <p className="text-sm text-muted-foreground">
         Organisation-wide preferences, such as notification rules and transfer approvals, are not
-        configurable in this version of ITAM.
+        configurable in this version of ITOS.
       </p>
+        </>
+      )}
     </div>
   );
 }

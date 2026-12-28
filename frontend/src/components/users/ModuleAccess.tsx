@@ -25,7 +25,7 @@ export function ModuleAccess({
 
   return (
     <div className="divide-y overflow-hidden rounded-xl border bg-card">
-      <div className="flex justify-between bg-muted/40 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+      <div className="flex justify-between bg-muted/40 px-4 py-3 text-xs font-semibold tracking-wide text-muted-foreground">
         <span>Module</span><span>Access level</span>
       </div>
       {!rows.length && <p className="p-4 text-sm">No modules match your search.</p>}

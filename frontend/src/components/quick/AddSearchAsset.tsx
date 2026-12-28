@@ -24,7 +24,7 @@ export function AddSearchAsset({ name, categoryName, onAdded, ...defaults }: Pro
     busy.current = true;
     try {
       const asset = await createAsset({ name: trimmed, ...defaults }).unwrap();
-      toast.add({ type: 'success', title: 'Added to Inventory', description: `${trimmed} is now in stock. Quantity: 1.` });
+      toast.add({ type: 'success', title: 'Added to inventory', description: `${trimmed} is now in stock. Quantity: 1.` });
       onAdded?.(asset);
     } catch (error) {
       const message = (error as { data?: { message?: string | string[] } }).data?.message;
