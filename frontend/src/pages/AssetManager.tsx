@@ -4,11 +4,9 @@ import { Monitor, Plus } from 'lucide-react';
 import { useGetOrganisationsQuery, type Organisation } from '../services/api/employees.api';
 import { useGetSystemsQuery, useDeleteSystemMutation, type Asset } from '../services/api/asset.api';
 import { SystemDetailDrawer } from '../components/systems/SystemDetailDrawer';
-import { CreateUpdateSystemModal } from '../components/systems/CreateUpdateSystemModal';
 import { AssignSystemModal } from '../components/systems/AssignSystemModal';
 import { AssetHistoryModal } from '../components/asset-manager/AssetHistoryModal';
 import { QuickAddAsset } from '../components/quick/QuickAddAsset';
-import { QuickBuildComputer } from '../components/quick/QuickBuildComputer';
 import { AssetPool } from '../components/asset-manager/AssetPool';
 import { SkeletonCard, EmptyState } from '../components/ui/EmptyState';
 import { Input } from '../components/ui/input';
@@ -27,10 +25,7 @@ export default function AssetManager() {
   const selectedSystemId = params.get('system');
   const confirm = useConfirm();
   const [deleteSystem, deleteSystemState] = useDeleteSystemMutation();
-  const [editorOpen, setEditorOpen] = useState(false);
   const [quickAssetOpen, setQuickAssetOpen] = useState(false);
-  const [quickComputerOpen, setQuickComputerOpen] = useState(false);
-  const [editingSystem, setEditingSystem] = useState<SystemWithOrganisation | null>(null);
   const [assignSystemOpen, setAssignSystemOpen] = useState(false);
   const [computerPoolOpen, setComputerPoolOpen] = useState(false);
   const [historyAsset, setHistoryAsset] = useState<Asset | null>(null);
@@ -38,7 +33,6 @@ export default function AssetManager() {
   const organisations: Organisation[] = Array.isArray(organisationsData)
     ? organisationsData
     : (organisationsData?.items ?? []);
-  const systemOrganisations = organisations.map((o) => ({ id: o.id, name: o.name }));
   const {
     data: systemsData = [],
     isLoading: isSystemsLoading,
@@ -85,18 +79,13 @@ export default function AssetManager() {
   }
 
   function openCreateComputer() {
-    setEditingSystem(null);
-    setEditorOpen(true);
+    navigate('/asset-manager/new', {
+      state: { returnTo: `/asset-manager${params.size ? `?${params.toString()}` : ''}` },
+    });
   }
 
   function openEditComputer(system: SystemWithOrganisation) {
-    setEditingSystem(system);
-    setEditorOpen(true);
-  }
-
-  function closeEditor() {
-    setEditorOpen(false);
-    setEditingSystem(null);
+    navigate(`/asset-manager/${encodeURIComponent(system.id)}/edit`);
   }
 
   async function deleteComputer(system: SystemWithOrganisation) {
@@ -191,7 +180,7 @@ export default function AssetManager() {
         description="Manage work stations, their peripherals, software and team member assets."
         actions={
           <>
-            <Button variant="outline" onClick={() => setQuickComputerOpen(true)}>
+            <Button variant="outline" onClick={openCreateComputer}>
               <Monitor className="h-4 w-4" />
               New work station
             </Button>
@@ -248,17 +237,6 @@ export default function AssetManager() {
           MODALS AND DRAWERS (unchanged behaviour)
       ====================================================== */}
 
-      <CreateUpdateSystemModal
-        open={editorOpen}
-        system={editingSystem}
-        organisations={systemOrganisations}
-        onClose={closeEditor}
-        onSaved={(systemId) => {
-          closeEditor();
-          openComputer(String(systemId));
-        }}
-      />
-
       <AssignSystemModal
         open={assignSystemOpen}
         system={selectedSystem}
@@ -292,14 +270,6 @@ export default function AssetManager() {
         }}
       />
 
-      <QuickBuildComputer
-        open={quickComputerOpen}
-        onClose={() => setQuickComputerOpen(false)}
-        onOpenFullForm={() => {
-          setQuickComputerOpen(false);
-          openCreateComputer();
-        }}
-      />
     </div>
   );
 }

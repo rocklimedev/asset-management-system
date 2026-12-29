@@ -13,6 +13,7 @@ import { SystemsService } from './systems.service';
 import { Asset } from './models/asset.model';
 import { AssetsController } from './assets.controller';
 import { AssetsService } from './assets.service';
+import { AssetMergeService } from './asset-merge.service';
 
 // Asset Category
 import { AssetCategory } from './models/asset-category.model';
@@ -95,6 +96,7 @@ import { CdnModule } from '@/modules/cdn/cdn.module';
     RecordAttachmentsService,
     SystemsService,
     AssetsService,
+    AssetMergeService,
     AssetCategoryService,
     AssetUnitsService,
     AssetAssignmentService,

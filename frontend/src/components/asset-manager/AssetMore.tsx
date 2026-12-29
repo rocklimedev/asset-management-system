@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Boxes, CircleDot, FileText, Gift, History, Monitor, MoreHorizontal, PackagePlus, SquarePen, Trash2 } from 'lucide-react';
+import { Boxes, CircleDot, FileText, Gift, GitMerge, History, Monitor, MoreHorizontal, PackagePlus, SquarePen, Trash2 } from 'lucide-react';
 
 import {
   useAssignAssetMutation,
@@ -152,6 +152,7 @@ export function AssetMore({ assetId, back }: { assetId: string; back: string }) 
           <DropdownMenuItem onSelect={() => { chosen.current = editAsset; }}><SquarePen aria-hidden="true" />Edit all details</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => { chosen.current = () => { setStatus(asset.status); setOpen('status'); }; }}><CircleDot aria-hidden="true" />Change status</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => { chosen.current = () => setOpen('history'); }}><History aria-hidden="true" />Full history</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => { chosen.current = () => navigate(`/inventory/${asset.id}/merge`, { state: { returnTo: location.pathname + location.search } }); }}><GitMerge aria-hidden="true" />Merge assets</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => { chosen.current = () => setOpen('stock'); }}><PackagePlus aria-hidden="true" />Adjust stock</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => { chosen.current = () => setOpen('stockHistory'); }}><Boxes aria-hidden="true" />Stock history</DropdownMenuItem>

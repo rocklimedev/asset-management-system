@@ -89,6 +89,7 @@ const PAGE_LABELS: Record<string, string> = {
   add: 'Add equipment',
   new: 'Create asset',
   edit: 'Edit asset',
+  merge: 'Merge assets',
   give: 'Give equipment',
   'take-back': 'Take back equipment',
   settings: 'Settings',
@@ -102,6 +103,11 @@ export function crumbsFor(pathname: string): { label: string; to?: string }[] {
   const section = sectionOf(pathname);
   const segments = pathname.split('/').filter(Boolean);
   const crumbs: { label: string; to?: string }[] = section ? [{ label: section.label, to: section.to }] : [];
+  if (segments[0] === 'asset-manager' && (segments[1] === 'new' || segments[2] === 'edit')) {
+    crumbs.push({ label: 'Asset manager', to: '/asset-manager' });
+    crumbs.push({ label: segments[1] === 'new' ? 'Create workstation' : 'Edit workstation' });
+    return crumbs;
+  }
   const isDetail = segments.length > 1 && segments[0] in DETAIL_PARENT;
   const tab = section?.tabs?.find((t) => t.to === (isDetail ? DETAIL_PARENT[segments[0]] : pathname));
 
@@ -128,6 +134,8 @@ export const PAGES: { to: string; label: string; section?: string }[] = [
     section: 'Inventory',
   })),
   { to: '/inventory/new', label: 'Create asset', section: 'Inventory' },
+  { to: '/inventory/merge', label: 'Merge assets', section: 'Inventory' },
+  { to: '/asset-manager/new', label: 'Create workstation', section: 'Inventory' },
   { to: '/repair-maintenance?report=1', label: 'Report a repair', section: 'Inventory' },
   { to: '/requests?new=1', label: 'Raise request' },
   { to: '/settings', label: 'Settings' },

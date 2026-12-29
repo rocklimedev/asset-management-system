@@ -960,6 +960,12 @@ export const assetApi = createApi({
       ...LIST_CACHE_CONFIG,
     }),
 
+    getSystem: builder.query<SystemRecord, string>({
+      query: (id) => `/systems/${id}`,
+      providesTags: (result, error, id) => [{ type: 'System', id }, { type: 'System', id: 'LIST' }],
+      ...CACHE_CONFIG,
+    }),
+
     createSystem: builder.mutation<SystemRecord, SystemInput>({
       query: (body) => ({
         url: '/systems',
@@ -1099,6 +1105,7 @@ export const {
   useAdjustInventoryMutation,
   useGetInventoryHistoryQuery,
   useGetSystemsQuery,
+  useGetSystemQuery,
   useCreateSystemMutation,
   useUpdateSystemMutation,
   useAssignSystemMutation,
