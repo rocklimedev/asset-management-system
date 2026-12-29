@@ -5,8 +5,8 @@ import {
   usePendingAttachments,
 } from '../attachments/RecordAttachments';
 import { OverlayRoot } from '@/components/ui/overlay-root';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, Trash2, X } from 'lucide-react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Package, Plus, Trash2, X } from 'lucide-react';
 
 import {
   useCreateAssetMutation,
@@ -29,6 +29,7 @@ import type {
   AssetCondition,
   CreateAssetRequest,
   UpdateAssetRequest,
+  UpdateAssetUnitRequest,
 } from '../../services/api/asset.api';
 
 // ============================================================
@@ -83,13 +84,17 @@ interface AssetFormValues {
   condition: AssetCondition | '';
 
   categoryId: string;
+  organisationId: string;
+  locationId: string;
 
   manufacturer: string;
   model: string;
 
   quantity: number;
+  reorderLevel: string;
 
   purchaseDate: string;
+  purchasePrice: string;
 
   invoiceNumber: string;
 
@@ -116,6 +121,16 @@ interface CreateAssetModalProps {
   locations?: SelectOption[];
 
   vendors?: SelectOption[];
+}
+
+export type AssetCreationDraft = Partial<Pick<AssetFormValues, 'name' | 'kind' | 'categoryId' | 'trackingMode' | 'quantity' | 'assetTag' | 'manufacturer' | 'model' | 'warrantyExpiry' | 'organisationId' | 'locationId' | 'purchasePrice'>> & { serialNumbers?: string[] };
+
+interface AssetFormProps extends CreateAssetModalProps {
+  presentation?: 'modal' | 'page';
+  organisations?: SelectOption[];
+  draft?: AssetCreationDraft;
+  onCreated?: (asset: { id: string; kind: AssetKind }) => void;
+  onUpdated?: (asset: { id: string; kind: AssetKind }) => void;
 }
 
 // ============================================================
@@ -220,13 +235,17 @@ const EMPTY_FORM: AssetFormValues = {
   condition: 'GOOD',
 
   categoryId: '',
+  organisationId: '',
+  locationId: '',
 
   manufacturer: '',
   model: '',
 
   quantity: 1,
+  reorderLevel: '',
 
   purchaseDate: '',
+  purchasePrice: '',
 
   invoiceNumber: '',
 
@@ -309,14 +328,18 @@ function assetToFormValues(asset: Asset): AssetFormValues {
     condition: asset.condition ?? 'GOOD',
 
     categoryId: asset.categoryId ?? '',
+    organisationId: asset.organisationId ?? '',
+    locationId: asset.locationId ?? '',
 
     manufacturer: asset.manufacturer ?? '',
 
     model: asset.model ?? '',
 
-    quantity: Math.max(1, Number(asset.quantity ?? 1)),
+    quantity: Math.max(0, Number(asset.quantity ?? 1)),
+    reorderLevel: asset.reorderLevel == null ? '' : String(asset.reorderLevel),
 
     purchaseDate: asset.purchaseDate ? String(asset.purchaseDate).slice(0, 10) : '',
+    purchasePrice: asset.purchasePrice == null ? '' : String(asset.purchasePrice),
 
     invoiceNumber: asset.invoiceNumber ?? '',
 
@@ -326,11 +349,54 @@ function assetToFormValues(asset: Asset): AssetFormValues {
   };
 }
 
+/** Update only fields the editor actually changed. Never rewrite custody or stock. */
+export function assetEditPayload(id: string, values: AssetFormValues, before: AssetFormValues): UpdateAssetRequest {
+  const changed = <K extends keyof AssetFormValues>(key: K) => values[key] !== before[key];
+  return {
+    id,
+    ...(changed('name') ? { name: values.name.trim() } : {}),
+    ...(changed('assetTag') ? { assetTag: values.assetTag.trim() || null } : {}),
+    ...(changed('kind') && values.kind ? { kind: values.kind } : {}),
+    ...(changed('categoryId') ? { categoryId: values.categoryId } : {}),
+    ...(changed('organisationId') ? { organisationId: values.organisationId || null } : {}),
+    ...(changed('locationId') ? { locationId: values.locationId || null } : {}),
+    ...(changed('condition') && values.condition ? { condition: values.condition } : {}),
+    ...(changed('manufacturer') ? { manufacturer: values.manufacturer.trim() || null } : {}),
+    ...(changed('model') ? { model: values.model.trim() || null } : {}),
+    ...(changed('purchaseDate') ? { purchaseDate: values.purchaseDate || null } : {}),
+    ...(changed('purchasePrice') ? { purchasePrice: values.purchasePrice.trim() ? Number(values.purchasePrice) : null } : {}),
+    ...(changed('invoiceNumber') ? { invoiceNumber: values.invoiceNumber.trim() || null } : {}),
+    ...(changed('warrantyExpiry') ? { warrantyExpiry: values.warrantyExpiry || null } : {}),
+    ...(changed('reorderLevel') ? { reorderLevel: values.reorderLevel.trim() ? Number(values.reorderLevel) : null } : {}),
+    ...(changed('notes') ? { notes: values.notes.trim() || null } : {}),
+  };
+}
+
+export function unitEditPayload(unit: AssetUnitForm, before: AssetUnitForm): UpdateAssetUnitRequest | null {
+  if (!unit.id) return null;
+  const identities = normalizeIdentities(unit.cellularIdentities);
+  const oldIdentities = normalizeIdentities(before.cellularIdentities);
+  const payload: UpdateAssetUnitRequest = {
+    id: unit.id,
+    ...(unit.unitCode !== before.unitCode ? { unitCode: unit.unitCode.trim() } : {}),
+    ...(unit.serialNumber !== before.serialNumber ? { serialNumber: unit.serialNumber.trim() || null } : {}),
+    ...(unit.deviceId !== before.deviceId ? { deviceId: unit.deviceId.trim() || null } : {}),
+    ...(unit.pcPassword ? { pcPassword: unit.pcPassword } : {}),
+    ...(JSON.stringify(identities) !== JSON.stringify(oldIdentities) ? { cellularIdentities: identities } : {}),
+    ...(unit.condition !== before.condition ? { condition: unit.condition } : {}),
+    ...(unit.locationId !== before.locationId ? { locationId: unit.locationId || null } : {}),
+    ...(unit.notes !== before.notes ? { notes: unit.notes.trim() || null } : {}),
+  };
+  return Object.keys(payload).length > 1 ? payload : null;
+}
+
 // ============================================================
 // COMPONENT
 // ============================================================
 
-export function CreateAssetModal({ open, onClose, asset, locations = [], pool }: CreateAssetModalProps) {
+export function AssetForm({ open, onClose, asset, locations = [], organisations = [], pool, presentation = 'modal', draft, onCreated, onUpdated }: AssetFormProps) {
+  const page = presentation === 'page';
+  const fieldId = useId();
   const attachments = usePendingAttachments(open, asset?.id);
   const savedId = useRef<string>();
   useEffect(() => {
@@ -342,15 +408,17 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
   // FORM STATE
   // ==========================================================
 
-  const [values, setValues] = useState<AssetFormValues>(EMPTY_FORM);
+  const [values, setValues] = useState<AssetFormValues>(() => asset ? assetToFormValues(asset) : EMPTY_FORM);
 
   const [units, setUnits] = useState<AssetUnitForm[]>([]);
   const [saving, setSaving] = useState(false);
+  const editSnapshot = useRef<{ id: string; values: AssetFormValues; units: AssetUnitForm[] } | null>(null);
   const {
     currentData: fetchedUnits,
     isFetching: loadingUnits,
     isError: unitsError,
-  } = useGetAssetUnitsByAssetQuery(asset?.id ?? '', { skip: !open || !asset?.id });
+    refetch: refetchUnits,
+  } = useGetAssetUnitsByAssetQuery(asset?.id ?? '', { skip: !open || !asset?.id, refetchOnMountOrArgChange: true });
 
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -373,13 +441,18 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
   // ==========================================================
 
   useEffect(() => {
-    if (!open || saving) {
+    if (!open) {
+      editSnapshot.current = null;
+      return;
+    }
+    if (saving || (asset && (editSnapshot.current?.id === asset.id || !fetchedUnits || loadingUnits))) {
       return;
     }
 
     setFormError(null);
 
-    const nextValues = asset ? assetToFormValues(asset) : { ...EMPTY_FORM };
+    const { serialNumbers, ...draftValues } = draft ?? {};
+    const nextValues = asset ? assetToFormValues(asset) : { ...EMPTY_FORM, ...draftValues };
     if (!asset && pool) {
       nextValues.name = pool.name;
       nextValues.kind = pool.kind;
@@ -400,11 +473,10 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
       )?.units ??
       [];
 
-    if (existingUnits.length > 0) {
-      setUnits(
-        existingUnits.map((unit, index) => ({
+    if (asset || existingUnits.length > 0) {
+      const hydrated = existingUnits.map((unit, index) => ({
           id: unit.id,
-          unitCode: unit.unitCode || `UNIT-${String(index + 1).padStart(3, '0')}`,
+          unitCode: unit.unitCode || (asset ? '' : `UNIT-${String(index + 1).padStart(3, '0')}`),
           serialNumber: unit.serialNumber ?? '',
           deviceId: unit.deviceId ?? '',
           pcPassword: '',
@@ -413,18 +485,19 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
           condition: unit.condition ?? nextValues.condition ?? 'GOOD',
           locationId: unit.locationId ?? '',
           notes: unit.notes ?? '',
-        })),
-      );
+        }));
+      if (asset) editSnapshot.current = { id: asset.id, values: nextValues, units: hydrated };
+      setUnits(hydrated);
     } else {
       setUnits(
         createUnits(
           nextValues.trackingMode === 'INDIVIDUAL' ? 1 : nextValues.quantity,
           (nextValues.status || 'AVAILABLE') as AssetStatus,
           (nextValues.condition || 'GOOD') as AssetCondition,
-        ),
+        ).map((unit, index) => ({ ...unit, serialNumber: serialNumbers?.[index] ?? unit.serialNumber })),
       );
     }
-  }, [open, asset, fetchedUnits, pool]);
+  }, [open, asset, fetchedUnits, pool, draft, loadingUnits]);
 
   // ==========================================================
   // CATEGORY API
@@ -439,6 +512,10 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
   });
 
   const categories = categoriesResponse ?? [];
+  const selectableCategories = page ? categories.filter(category =>
+    (!values.kind || category.type === values.kind) &&
+    (!category.organisationId || category.organisationId === values.organisationId)
+  ) : categories;
 
   const [createAssetCategory, { isLoading: isCreatingCategory }] = useCreateAssetCategoryMutation();
 
@@ -451,8 +528,9 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
   const [updateAsset, { isLoading: isUpdating }] = useUpdateAssetMutation();
   const [updateAssetUnit, { isLoading: isUpdatingUnit }] = useUpdateAssetUnitMutation();
 
-  const isSubmitting =
-    saving || isCreating || isUpdating || isUpdatingUnit || (isEditMode && loadingUnits);
+  const isSaving = saving || isCreating || isUpdating || isUpdatingUnit;
+  const loadingEdit = isEditMode && !editSnapshot.current && !unitsError;
+  const isSubmitting = isSaving || loadingEdit;
 
   // ==========================================================
   // FIELD HELPER
@@ -470,6 +548,7 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
   // ==========================================================
 
   function handleTrackingModeChange(trackingMode: AssetTrackingMode) {
+    if (trackingMode === values.trackingMode) return;
     setField('trackingMode', trackingMode);
 
     const quantity = trackingMode === 'INDIVIDUAL' ? 1 : Math.max(1, values.quantity || 1);
@@ -587,14 +666,14 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
       cellularIdentities: normalizeIdentities(unit.cellularIdentities),
       status: unit.status || 'AVAILABLE',
       condition: unit.condition || 'GOOD',
-      locationId: unit.locationId || pool?.locationId || undefined,
+      locationId: unit.locationId || pool?.locationId || (page ? values.locationId || undefined : undefined),
       notes: unit.notes.trim() || undefined,
     }));
 
     return {
       name: values.name.trim(),
-      organisationId: pool?.organisationId,
-      locationId: pool?.locationId,
+      organisationId: pool?.organisationId || (page ? values.organisationId || undefined : undefined),
+      locationId: pool?.locationId || (page ? values.locationId || undefined : undefined),
       assetTag: values.assetTag.trim() || undefined,
       kind: values.kind,
       trackingMode: values.trackingMode,
@@ -605,6 +684,8 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
       manufacturer: values.manufacturer.trim() || undefined,
       model: values.model.trim() || undefined,
       purchaseDate: values.purchaseDate || undefined,
+      purchasePrice: page && values.purchasePrice.trim() ? Number(values.purchasePrice) : undefined,
+      reorderLevel: page && values.reorderLevel.trim() ? Number(values.reorderLevel) : undefined,
       invoiceNumber: values.invoiceNumber.trim() || undefined,
       warrantyExpiry: values.warrantyExpiry || undefined,
       notes: values.notes.trim() || undefined,
@@ -617,41 +698,10 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
   // ==========================================================
 
   function buildUpdatePayload(): UpdateAssetRequest {
-    if (!asset?.id) {
+    if (!asset?.id || !editSnapshot.current) {
       throw new Error('Asset ID is required for update.');
     }
-
-    return {
-      id: asset.id,
-
-      name: values.name.trim(),
-
-      assetTag: values.assetTag.trim() || undefined,
-
-      kind: values.kind || undefined,
-
-      trackingMode: values.trackingMode,
-
-      quantity: values.trackingMode === 'INDIVIDUAL' ? 1 : values.quantity,
-
-      status: values.status || undefined,
-
-      condition: values.condition || undefined,
-
-      categoryId: values.categoryId || undefined,
-
-      manufacturer: values.manufacturer.trim() || undefined,
-
-      model: values.model.trim() || undefined,
-
-      purchaseDate: values.purchaseDate || undefined,
-
-      invoiceNumber: values.invoiceNumber.trim() || undefined,
-
-      warrantyExpiry: values.warrantyExpiry || undefined,
-
-      notes: values.notes.trim() || undefined,
-    } as UpdateAssetRequest;
+    return assetEditPayload(asset.id, values, editSnapshot.current.values);
   }
 
   // ==========================================================
@@ -671,7 +721,21 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
       return 'Please select a category.';
     }
 
-    if (values.status === 'IDLE' && units.some(unit => unit.status === 'ASSIGNED')) {
+    const before = editSnapshot.current?.values;
+    const categoryChanged = !before || before.categoryId !== values.categoryId || before.kind !== values.kind || before.organisationId !== values.organisationId;
+    if (page && categoryChanged && !selectableCategories.some(category => category.id === values.categoryId)) {
+      return 'Select a category that matches the asset type and organisation.';
+    }
+
+    if (page && values.purchasePrice.trim() && (!Number.isFinite(Number(values.purchasePrice)) || Number(values.purchasePrice) < 0)) {
+      return 'Purchase price must be a non-negative number.';
+    }
+
+    if (page && values.reorderLevel.trim() && (!Number.isInteger(Number(values.reorderLevel)) || Number(values.reorderLevel) < 0)) {
+      return 'Low stock alert must be a non-negative whole number.';
+    }
+
+    if (!isEditMode && values.status === 'IDLE' && units.some(unit => unit.status === 'ASSIGNED')) {
       return 'Return assigned units before marking the asset idle.';
     }
 
@@ -679,15 +743,15 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
       return 'Set the default status and at least one unit to Available for assignment.';
     }
 
-    if (!Number.isInteger(values.quantity) || values.quantity < 1) {
+    if (!isEditMode && (!Number.isInteger(values.quantity) || values.quantity < 1)) {
       return 'Quantity must be at least 1.';
     }
 
-    if (values.trackingMode === 'INDIVIDUAL' && units.length !== 1) {
+    if (!isEditMode && values.trackingMode === 'INDIVIDUAL' && units.length !== 1) {
       return 'Individual assets must have one unit record.';
     }
 
-    if (values.trackingMode === 'QUANTITY' && units.length !== values.quantity) {
+    if (!isEditMode && values.trackingMode === 'QUANTITY' && units.length !== values.quantity) {
       return `Please provide ${values.quantity} unit records.`;
     }
 
@@ -703,7 +767,7 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
         }
       }
 
-      if (!unit.unitCode.trim()) {
+      if (!unit.unitCode.trim() && (!isEditMode || editSnapshot.current?.units.find(original => original.id === unit.id)?.unitCode !== unit.unitCode)) {
         return `Unit ${index + 1}: unit code is required.`;
       }
     }
@@ -745,6 +809,7 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
       }
 
       setField('categoryId', createdCategory.id);
+      if (page) setField('kind', newCategoryType);
 
       setNewCategoryName('');
       setNewCategoryDescription('');
@@ -768,7 +833,7 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
-    if (isSubmitting) return;
+    if (isSubmitting || (isEditMode && !editSnapshot.current && !unitsError)) return;
     if (isEditMode && unitsError) {
       setFormError('Could not load unit details. Reopen the form and try again.');
       return;
@@ -789,16 +854,12 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
         const payload = buildUpdatePayload();
 
         const { id, ...body } = payload;
-        await updateAsset({ id, body }).unwrap();
+        if (Object.keys(body).length) await updateAsset({ id, body }).unwrap();
         for (const unit of units) {
-          if (unit.id)
-            await updateAssetUnit({
-              id: unit.id,
-              serialNumber: unit.serialNumber.trim() || null,
-              deviceId: unit.deviceId.trim() || null,
-              pcPassword: unit.pcPassword || undefined,
-              cellularIdentities: normalizeIdentities(unit.cellularIdentities),
-            }).unwrap();
+          const before = editSnapshot.current?.units.find(row => row.id === unit.id);
+          if (!before) continue;
+          const update = unitEditPayload(unit, before);
+          if (update) await updateAssetUnit(update).unwrap();
         }
         await attachments.save('assets', asset!.id);
 
@@ -807,6 +868,10 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
           description: `${values.name} updated.`,
           type: 'success',
         });
+        if (onUpdated) {
+          onUpdated({ id, kind: values.kind as AssetKind });
+          return;
+        }
       } else {
         const payload = buildCreatePayload();
 
@@ -833,6 +898,10 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
           }.`,
           type: 'success',
         });
+        if (onCreated) {
+          onCreated({ id: savedId.current!, kind: payload.kind });
+          return;
+        }
       }
 
       onClose();
@@ -909,22 +978,18 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
     return null;
   }
 
-  return (
-    <OverlayRoot
-      className="fixed inset-0 z-50 flex items-center justify-center bg-scrim px-4"
-      onClose={onClose}
-      label="Asset form"
-      disableClose={isSubmitting}
-    >
-      {/* ======================================================
-          MAIN ASSET MODAL
-      ====================================================== */}
-
-      <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-lg bg-card shadow-xl">
-        {/* ====================================================
-            HEADER
-        ==================================================== */}
-
+  const content = (
+    <>
+      <div className={page ? "mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8" : "max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-lg bg-card shadow-xl"}>
+        {page ? (
+          <header className="mb-6">
+            <button type="button" onClick={onClose} disabled={isSaving} className="mb-3 inline-flex items-center gap-1.5 rounded text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back
+            </button>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">{isEditMode ? 'Edit asset' : 'Create asset'}</h1>
+            <p className="mt-1 text-sm text-muted-foreground">{isEditMode ? `Update ${asset?.name} and its existing unit records.` : 'Register an asset and its individual unit records in inventory.'}</p>
+          </header>
+        ) : (
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
           <div>
             <h2 className="text-sm font-semibold text-foreground">
@@ -948,12 +1013,13 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
           </button>
         </div>
 
-        {/* ====================================================
-            ASSET FORM
-        ==================================================== */}
+        )}
 
-        <form onSubmit={handleSubmit}>
-          <div className="px-6 py-4">
+        <form onSubmit={handleSubmit} className={page ? "space-y-5" : undefined}>
+          <div className={page ? "grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]" : undefined}>
+            <div className={page ? "min-w-0 space-y-5" : undefined}>
+              {!page && (
+                <div className="px-6 py-4">
             {asset?.id && <RecordAttachments resource="assets" id={asset.id} readOnly />}
             <AttachmentFields
               files={attachments.files}
@@ -961,13 +1027,17 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
               disabled={isSubmitting}
             />
           </div>
-          <div className="grid grid-cols-1 gap-4 px-5 py-5 sm:grid-cols-2">
+              )}
+
+              <section className={page ? "rounded-xl border border-border bg-card shadow-card" : undefined}>
+                {page && <h2 className="px-5 pt-5 text-sm font-semibold">Asset details</h2>}
+                <div className="grid grid-cols-1 gap-4 px-5 py-5 sm:grid-cols-2">
             {/* NAME */}
 
             <div className="sm:col-span-2">
-              <label className={LABEL_CLASSES}>Asset name *</label>
+              <label htmlFor={`${fieldId}-name`} className={LABEL_CLASSES}>Asset name *</label>
 
-              <Input
+              <Input id={`${fieldId}-name`}
                 value={values.name}
                 onChange={(event) => setField('name', event.target.value)}
                 placeholder='e.g. MacBook Pro 14"'
@@ -978,9 +1048,9 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
             {/* ASSET TAG */}
 
             <div>
-              <label className={LABEL_CLASSES}>Asset tag</label>
+              <label htmlFor={`${fieldId}-asset-tag`} className={LABEL_CLASSES}>Asset tag</label>
 
-              <Input
+              <Input id={`${fieldId}-asset-tag`}
                 value={values.assetTag}
                 onChange={(event) => setField('assetTag', event.target.value)}
                 placeholder="e.g. AST-0042"
@@ -991,11 +1061,15 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
             {/* KIND */}
 
             <div>
-              <label className={LABEL_CLASSES}>Kind *</label>
+              <label htmlFor={`${fieldId}-kind`} className={LABEL_CLASSES}>Kind *</label>
 
-              <select
+              <select id={`${fieldId}-kind`}
                 value={values.kind}
-                onChange={(event) => setField('kind', event.target.value as AssetKind)}
+                onChange={(event) => {
+                  const kind = event.target.value as AssetKind;
+                  setField('kind', kind);
+                  if (page && categories.find(c => c.id === values.categoryId)?.type !== kind) setField('categoryId', '');
+                }}
                 disabled={isSubmitting}
                 className={SELECT_CLASSES}
               >
@@ -1009,6 +1083,101 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
               </select>
             </div>
 
+            {/* CATEGORY */}
+
+            <div>
+              <label htmlFor={`${fieldId}-category`} className={LABEL_CLASSES}>Category *</label>
+
+              <div className="flex gap-2">
+                <select id={`${fieldId}-category`}
+                  value={values.categoryId}
+                  onChange={(event) => setField('categoryId', event.target.value)}
+                  disabled={isSubmitting || isCategoriesLoading}
+                  className={`${SELECT_CLASSES} flex-1`}
+                >
+                  <option value="">
+                    {isCategoriesLoading ? 'Loading categories...' : 'Select category'}
+                  </option>
+                  {isEditMode && values.categoryId === asset?.categoryId && !selectableCategories.some(category => category.id === values.categoryId) && <option value={values.categoryId}>{asset?.category?.name ?? 'Current category'}</option>}
+
+                  {selectableCategories.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {sentence(category.name)}
+                    </option>
+                  ))}
+                </select>
+
+                <button
+                  type="button"
+                  onClick={openCategoryModal}
+                  disabled={isSubmitting}
+                  title="Create new category"
+                  aria-label="Create new category"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-border bg-card text-muted-foreground transition hover:border-input hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+              </div>
+
+              {isCategoriesFetching && !isCategoriesLoading ? (
+                <p className="mt-1 text-[10px] text-muted-foreground">Updating categories...</p>
+              ) : null}
+            </div>
+
+            {/* MANUFACTURER */}
+
+            <div>
+              <label htmlFor={`${fieldId}-manufacturer`} className={LABEL_CLASSES}>Manufacturer</label>
+
+              <Input id={`${fieldId}-manufacturer`}
+                value={values.manufacturer}
+                onChange={(event) => setField('manufacturer', event.target.value)}
+                placeholder="e.g. Apple"
+                disabled={isSubmitting}
+              />
+            </div>
+
+            {/* MODEL */}
+
+            <div>
+              <label htmlFor={`${fieldId}-model`} className={LABEL_CLASSES}>Model</label>
+
+              <Input id={`${fieldId}-model`}
+                value={values.model}
+                onChange={(event) => setField('model', event.target.value)}
+                placeholder="e.g. MacBook Pro"
+                disabled={isSubmitting}
+              />
+            </div>
+
+
+                  {page && <>
+                    <div>
+                      <label className={LABEL_CLASSES}>Organisation</label>
+                      <select aria-label="Organisation" value={values.organisationId} onChange={event => {
+                        const organisationId = event.target.value;
+                        setField('organisationId', organisationId);
+                        const selected = categories.find(c => c.id === values.categoryId);
+                        if (selected?.organisationId && selected.organisationId !== organisationId) setField('categoryId', '');
+                      }} disabled={isSubmitting} className={SELECT_CLASSES}>
+                        <option value="">Not set</option>
+                        {organisations.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className={LABEL_CLASSES}>Default location</label>
+                      <select aria-label="Default location" value={values.locationId} onChange={event => setField('locationId', event.target.value)} disabled={isSubmitting} className={SELECT_CLASSES}>
+                        <option value="">Not set</option>
+                        {locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+                      </select>
+                    </div>
+                  </>}
+                </div>
+              </section>
+
+              <section className={page ? "rounded-xl border border-border bg-card shadow-card" : undefined}>
+                {page && <h2 className="px-5 pt-5 text-sm font-semibold">Tracking &amp; condition</h2>}
+                <div className="grid grid-cols-1 gap-4 px-5 py-5 sm:grid-cols-2">
             {/* TRACKING MODE */}
 
             <div className="sm:col-span-2">
@@ -1022,8 +1191,9 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
                     <button
                       key={option.value}
                       type="button"
+                      aria-pressed={selected}
                       onClick={() => handleTrackingModeChange(option.value)}
-                      disabled={isSubmitting}
+                      disabled={isSubmitting || isEditMode}
                       className={[
                         'rounded-md border p-3 text-left transition',
                         selected ? 'border-ring bg-muted' : 'border-border hover:bg-muted/50',
@@ -1054,18 +1224,18 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
             {/* QUANTITY */}
 
             <div>
-              <label className={LABEL_CLASSES}>Quantity *</label>
+              <label htmlFor={`${fieldId}-quantity`} className={LABEL_CLASSES}>Quantity *</label>
 
-              <Input
+              <Input id={`${fieldId}-quantity`}
                 type="number"
-                min={1}
+                min={isEditMode ? 0 : 1}
                 step={1}
                 value={values.quantity}
                 onChange={(event) => handleQuantityChange(event.target.value)}
-                disabled={isSubmitting || values.trackingMode === 'INDIVIDUAL'}
+                disabled={isSubmitting || isEditMode || values.trackingMode === 'INDIVIDUAL'}
               />
 
-              {values.trackingMode === 'INDIVIDUAL' ? (
+              {isEditMode ? <p className="mt-1 text-xs text-muted-foreground">Use receiving or stock adjustment to change quantity.</p> : values.trackingMode === 'INDIVIDUAL' ? (
                 <p className="mt-1 text-[10px] text-muted-foreground">
                   Individual assets always have quantity 1.
                 </p>
@@ -1080,9 +1250,9 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
             {/* STATUS */}
 
             <div>
-              <label className={LABEL_CLASSES}>Default status</label>
+              <label htmlFor={`${fieldId}-status`} className={LABEL_CLASSES}>Default status</label>
 
-              <select
+              <select id={`${fieldId}-status`}
                 value={values.status}
                 onChange={(event) => {
                   const status = event.target.value as AssetStatus;
@@ -1097,7 +1267,7 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
                     })),
                   );
                 }}
-                disabled={isSubmitting}
+                disabled={isSubmitting || isEditMode}
                 className={SELECT_CLASSES}
               >
                 <option value="">Select status</option>
@@ -1111,19 +1281,22 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
                   </option>
                 ))}
               </select>
+              {isEditMode && <p className="mt-1 text-xs text-muted-foreground">Manage status through assignment, repair and stock actions.</p>}
             </div>
 
             {/* CONDITION */}
 
             <div>
-              <label className={LABEL_CLASSES}>Default condition</label>
+              <label htmlFor={`${fieldId}-condition`} className={LABEL_CLASSES}>Default condition</label>
 
-              <select
+              <select id={`${fieldId}-condition`}
                 value={values.condition}
                 onChange={(event) => {
                   const condition = event.target.value as AssetCondition;
 
                   setField('condition', condition);
+
+                  if (isEditMode) return;
 
                   setUnits((current) =>
                     current.map((unit) => ({
@@ -1145,77 +1318,24 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
               </select>
             </div>
 
-            {/* CATEGORY */}
+            {page && <div>
+              <label className={LABEL_CLASSES}>Low stock alert at</label>
+              <Input aria-label="Low stock alert at" type="number" min={0} step={1} value={values.reorderLevel} onChange={event => setField('reorderLevel', event.target.value)} disabled={isSubmitting} placeholder="No alert" />
+            </div>}
 
-            <div>
-              <label className={LABEL_CLASSES}>Category *</label>
 
-              <div className="flex gap-2">
-                <select
-                  value={values.categoryId}
-                  onChange={(event) => setField('categoryId', event.target.value)}
-                  disabled={isSubmitting || isCategoriesLoading}
-                  className={`${SELECT_CLASSES} flex-1`}
-                >
-                  <option value="">
-                    {isCategoriesLoading ? 'Loading categories...' : 'Select category'}
-                  </option>
+                </div>
+              </section>
 
-                  {categories.map((category) => (
-                    <option key={category.id} value={category.id}>
-                      {sentence(category.name)}
-                    </option>
-                  ))}
-                </select>
-
-                <button
-                  type="button"
-                  onClick={openCategoryModal}
-                  disabled={isSubmitting}
-                  title="Create new category"
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-border bg-card text-muted-foreground transition hover:border-input hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <Plus className="h-4 w-4" />
-                </button>
-              </div>
-
-              {isCategoriesFetching && !isCategoriesLoading ? (
-                <p className="mt-1 text-[10px] text-muted-foreground">Updating categories...</p>
-              ) : null}
-            </div>
-
-            {/* MANUFACTURER */}
-
-            <div>
-              <label className={LABEL_CLASSES}>Manufacturer</label>
-
-              <Input
-                value={values.manufacturer}
-                onChange={(event) => setField('manufacturer', event.target.value)}
-                placeholder="e.g. Apple"
-                disabled={isSubmitting}
-              />
-            </div>
-
-            {/* MODEL */}
-
-            <div>
-              <label className={LABEL_CLASSES}>Model</label>
-
-              <Input
-                value={values.model}
-                onChange={(event) => setField('model', event.target.value)}
-                placeholder="e.g. MacBook Pro"
-                disabled={isSubmitting}
-              />
-            </div>
-
+              <section className={page ? "rounded-xl border border-border bg-card shadow-card" : undefined}>
+                {page && <h2 className="px-5 pt-5 text-sm font-semibold">Purchase &amp; warranty</h2>}
+                <div className="grid grid-cols-1 gap-4 px-5 py-5 sm:grid-cols-2">
             {/* PURCHASE DATE */}
 
             <div>
-              <label className={LABEL_CLASSES}>Purchase date</label>
+              <label htmlFor={`${fieldId}-purchase-date`} className={LABEL_CLASSES}>Purchase date</label>
 
-              <Input
+              <Input id={`${fieldId}-purchase-date`}
                 type="date"
                 value={values.purchaseDate}
                 onChange={(event) => setField('purchaseDate', event.target.value)}
@@ -1223,12 +1343,17 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
               />
             </div>
 
+            {page && <div>
+              <label className={LABEL_CLASSES}>Purchase price</label>
+              <Input aria-label="Purchase price" type="number" min={0} step="any" value={values.purchasePrice} onChange={event => setField('purchasePrice', event.target.value)} disabled={isSubmitting} placeholder="0.00" />
+            </div>}
+
             {/* INVOICE NUMBER */}
 
             <div>
-              <label className={LABEL_CLASSES}>Invoice number</label>
+              <label htmlFor={`${fieldId}-invoice-number`} className={LABEL_CLASSES}>Invoice number</label>
 
-              <Input
+              <Input id={`${fieldId}-invoice-number`}
                 value={values.invoiceNumber}
                 onChange={(event) => setField('invoiceNumber', event.target.value)}
                 placeholder="Invoice number"
@@ -1239,9 +1364,9 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
             {/* WARRANTY EXPIRY */}
 
             <div>
-              <label className={LABEL_CLASSES}>Warranty expiry</label>
+              <label htmlFor={`${fieldId}-warranty-expiry`} className={LABEL_CLASSES}>Warranty expiry</label>
 
-              <Input
+              <Input id={`${fieldId}-warranty-expiry`}
                 type="date"
                 value={values.warrantyExpiry}
                 onChange={(event) => setField('warrantyExpiry', event.target.value)}
@@ -1252,9 +1377,9 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
             {/* NOTES */}
 
             <div className="sm:col-span-2">
-              <label className={LABEL_CLASSES}>Notes</label>
+              <label htmlFor={`${fieldId}-notes`} className={LABEL_CLASSES}>Notes</label>
 
-              <textarea
+              <textarea id={`${fieldId}-notes`}
                 value={values.notes}
                 onChange={(event) => setField('notes', event.target.value)}
                 disabled={isSubmitting}
@@ -1263,13 +1388,10 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
                 className="w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground outline-none focus:border-ring disabled:cursor-not-allowed disabled:bg-muted"
               />
             </div>
-          </div>
 
-          {/* ====================================================
-              UNIT RECORDS
-          ==================================================== */}
-
-          <div className="border-t border-border px-5 py-5">
+                </div>
+              </section>
+          <div className={page ? "min-w-0 rounded-xl border border-border bg-card p-4 shadow-card sm:p-5" : "border-t border-border px-5 py-5"}>
             <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h3 className="text-sm font-semibold text-foreground">Unit records</h3>
@@ -1281,7 +1403,7 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
                 </p>
               </div>
 
-              <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <span>
                   Total: <strong className="text-foreground">{unitSummary.total}</strong>
                 </span>
@@ -1296,6 +1418,9 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
               </div>
             </div>
 
+            {isEditMode && unitsError && <div role="alert" className="mb-4 flex flex-wrap items-center gap-2 text-sm text-destructive-strong">Could not load existing unit records. <Button type="button" variant="outline" size="sm" onClick={() => refetchUnits()}>Retry</Button></div>}
+            {isEditMode && !editSnapshot.current && !unitsError && <p role="status" className="py-3 text-sm text-muted-foreground">Loading existing units…</p>}
+            {isEditMode && editSnapshot.current && units.length === 0 && <p className="py-3 text-sm text-muted-foreground">No unit records.</p>}
             <div className="space-y-3">
               {units.map((unit, index) => (
                 <div
@@ -1453,7 +1578,7 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
                         onChange={(event) =>
                           updateUnit(index, 'status', event.target.value as AssetStatus)
                         }
-                        disabled={isSubmitting}
+                        disabled={isSubmitting || isEditMode}
                         className={SELECT_CLASSES}
                       >
                         {STATUS_OPTIONS.map((option) => (
@@ -1525,8 +1650,8 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
               ))}
             </div>
 
-            {values.trackingMode === 'QUANTITY' ? (
-              <div className="mt-3 flex items-center justify-between rounded-md bg-muted px-3 py-2">
+            {!isEditMode && values.trackingMode === 'QUANTITY' ? (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted px-3 py-2">
                 <p className="text-[10px] text-muted-foreground">
                   Unit records automatically match the quantity.
                 </p>
@@ -1543,12 +1668,40 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
             ) : null}
           </div>
 
+
+            </div>
+            {page && (
+              <aside className="min-w-0 space-y-5">
+                <section className="rounded-xl border border-border bg-card p-5 shadow-card">
+                  <h2 className="text-sm font-semibold">Asset summary</h2>
+                  <div className="mt-4 flex items-center gap-3 rounded-lg bg-muted p-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-border bg-card text-muted-foreground"><Package className="h-5 w-5" aria-hidden="true" /></span>
+                    <div className="min-w-0">
+                      <p className="break-words text-sm font-semibold">{values.name.trim() || 'Untitled asset'}</p>
+                      <p className="text-xs text-muted-foreground">{values.kind ? sentence(values.kind) : 'Type not selected'}</p>
+                    </div>
+                  </div>
+                  <dl className="mt-4 space-y-3 text-sm">
+                    <div className="flex items-start justify-between gap-3"><dt className="shrink-0 text-muted-foreground">Category</dt><dd className="break-words text-right font-medium">{categories.find(c => c.id === values.categoryId)?.name || (asset?.categoryId === values.categoryId ? asset?.category?.name : '') || 'Not selected'}</dd></div>
+                    <div className="flex items-start justify-between gap-3"><dt className="text-muted-foreground">Tracking</dt><dd className="font-medium">{sentence(values.trackingMode)}</dd></div>
+                    <div className="flex items-center justify-between"><dt className="text-muted-foreground">Unit records</dt><dd className="font-semibold tabular-nums">{unitSummary.total}</dd></div>
+                    <div className="flex items-center justify-between"><dt className="text-muted-foreground">Available</dt><dd className="font-medium tabular-nums">{unitSummary.available}</dd></div>
+                  </dl>
+                </section>
+                <div className="rounded-xl bg-card shadow-card">
+                  {asset?.id && <div className="p-4"><RecordAttachments resource="assets" id={asset.id} readOnly /></div>}
+                  <AttachmentFields files={attachments.files} setFiles={attachments.setFiles} disabled={isSubmitting} />
+                </div>
+              </aside>
+            )}
+          </div>
+
           {/* ====================================================
               FORM ERROR
           ==================================================== */}
 
-          {formError ? (
-            <div className="mx-5 mb-4 rounded-md bg-destructive-muted px-3 py-2 text-xs text-destructive-strong">
+          {!page && formError ? (
+            <div role="alert" className="mx-5 mb-4 rounded-md bg-destructive-muted px-3 py-2 text-xs text-destructive-strong">
               {formError}
             </div>
           ) : null}
@@ -1557,13 +1710,14 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
               FOOTER
           ==================================================== */}
 
-          <div className="flex items-center justify-end gap-2 border-t border-border px-5 py-4">
-            <Button type="button" variant="secondary" onClick={onClose} disabled={isSubmitting}>
+          <div className={page ? "sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 rounded-xl border border-border bg-card px-4 py-3 shadow-card sm:px-5" : "flex items-center justify-end gap-2 border-t border-border px-5 py-4"}>
+            {page && formError && <p role="alert" className="w-full text-sm text-destructive-strong sm:mr-auto sm:w-auto">{formError}</p>}
+            <Button type="button" variant="secondary" onClick={onClose} disabled={isSaving}>
               Cancel
             </Button>
 
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting
+            <Button type="submit" disabled={isSubmitting || (isEditMode && (!editSnapshot.current || unitsError))}>
+              {loadingEdit ? 'Loading units…' : isSaving
                 ? isEditMode
                   ? 'Saving...'
                   : 'Creating...'
@@ -1582,7 +1736,8 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
       {showCategoryModal ? (
         <OverlayRoot
           className="fixed inset-0 z-[60] flex items-center justify-center bg-scrim px-4"
-          onClose={() => setShowCategoryModal(false)}
+          onClose={closeCategoryModal}
+          disableClose={isCreatingCategory}
           label="Create asset category"
         >
           <div className="w-full max-w-md rounded-lg bg-card shadow-xl">
@@ -1686,8 +1841,23 @@ export function CreateAssetModal({ open, onClose, asset, locations = [], pool }:
           </div>
         </OverlayRoot>
       ) : null}
+    </>
+  );
+
+  return page ? content : (
+    <OverlayRoot
+      className="fixed inset-0 z-50 flex items-center justify-center bg-scrim px-4"
+      onClose={onClose}
+      label="Asset form"
+      disableClose={isSubmitting}
+    >
+      {content}
     </OverlayRoot>
   );
+}
+
+export function CreateAssetModal(props: CreateAssetModalProps) {
+  return <AssetForm {...props} />;
 }
 
 export default CreateAssetModal;

@@ -59,3 +59,44 @@ test('missing credentials and delivery URL fail before storing files', async () 
   await assert.rejects(cdn.upload(file(), { resourceType: 'software', purpose: 'invoice' }), /must be configured/);
   await assert.rejects(service({}).upload(file(), { resourceType: 'software', purpose: 'invoice' }), /PUBLIC_BASE_URL/);
 });
+
+test('SFTP password mode ignores an unavailable key path and still pins the host key', async (t) => {
+  const { Client } = require('ssh2');
+  const { createHash } = require('node:crypto');
+  const hostKey = Buffer.from('test-host-key');
+  const pin = 'SHA256:' + createHash('sha256').update(hostKey).digest('base64').replace(/=+$/, '');
+  const written = [];
+  const connections = [];
+  t.mock.method(Client.prototype, 'connect', function (options) {
+    connections.push(options);
+    assert.equal(options.hostVerifier(hostKey), true);
+    assert.equal(options.hostVerifier(Buffer.from('different-host-key')), false);
+    this.emit('ready');
+    return this;
+  });
+  t.mock.method(Client.prototype, 'sftp', function (callback) {
+    callback(null, {
+      stat: (_directory, done) => done(null),
+      writeFile: (target, bytes, done) => { written.push({ target, bytes }); done(null); },
+    });
+  });
+  t.mock.method(Client.prototype, 'end', function () {});
+  const settings = {
+    CDN_STORAGE_DRIVER: 'sftp', CDN_PUBLIC_BASE_URL: 'https://cdn.example.com',
+    CDN_SFTP_HOST: 'sftp.example.com', CDN_SFTP_USERNAME: 'test-user',
+    CDN_SFTP_HOST_KEY_SHA256: pin, CDN_SFTP_PASSWORD: 'test-password',
+    CDN_SFTP_AUTH_METHOD: 'password', CDN_SFTP_PRIVATE_KEY_PATH: '/unavailable/private/key',
+  };
+  const input = file();
+  const result = await service(settings).upload(input, { resourceType: 'assets', resourceId: 'record-1', purpose: 'invoice' });
+  assert.deepEqual(connections[0].authHandler, ['password']);
+  assert.equal(connections[0].password, 'test-password');
+  assert.equal(connections[0].privateKey, undefined);
+  assert.deepEqual(written, [{ target: '/uploads/' + result.key, bytes: input.buffer }]);
+
+  await assert.rejects(service({ ...settings, CDN_SFTP_AUTH_METHOD: 'private-key' }).upload(input,
+    { resourceType: 'assets', purpose: 'invoice' }), /CDN_SFTP_PRIVATE_KEY_PATH/);
+  await assert.rejects(service({ ...settings, CDN_SFTP_PASSWORD: '' }).upload(input,
+    { resourceType: 'assets', purpose: 'invoice' }), /CDN_SFTP_PASSWORD/);
+  assert.equal(connections.length, 1);
+});

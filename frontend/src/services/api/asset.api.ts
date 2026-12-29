@@ -130,7 +130,6 @@ export type AssetInput = Partial<
     Asset,
     | 'name'
     | 'kind'
-    | 'assetTag'
     | 'manufacturer'
     | 'model'
     | 'serialNumber'
@@ -142,11 +141,12 @@ export type AssetInput = Partial<
     | 'notes'
     | 'trackingMode'
     | 'quantity'
+    | 'reorderLevel'
     | 'organisationId'
     | 'vendorId'
     | 'invoiceNumber'
     | 'warrantyStart'
-  > & { categoryId: string; locationId: string | null }
+  > & { categoryId: string; locationId: string | null; assetTag: string | null }
 >;
 
 export type CreateAssetRequest = AssetInput & {

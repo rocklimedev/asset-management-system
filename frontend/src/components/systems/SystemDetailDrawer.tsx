@@ -1,5 +1,6 @@
 import { RecordAttachments } from '../attachments/RecordAttachments';
 import { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import * as Tabs from '@radix-ui/react-tabs';
 import {
   Monitor,
@@ -36,7 +37,6 @@ import {
 import { RowActions } from '../ui/row-actions';
 import { AssetPool } from '../asset-manager/AssetPool';
 import { AssetDetailDrawer } from '../asset-manager/AssetDetailDrawer';
-import { CreateAssetModal } from '../asset-manager/CreateAssetModal';
 import { useGetEmployeeQuery, type Employee } from '../../services/api/employees.api';
 import { Button } from '../../components/ui/button';
 import { toast } from '../../components/ui/toast';
@@ -78,12 +78,12 @@ export function SystemDetailDrawer({
   onOpenAssetPool,
   onShowHistory,
 }: Props) {
+  const navigate = useNavigate();
+  const location = useLocation();
   const [assetPoolOpen, setAssetPoolOpen] = useState(false);
   const [peripheralAsset, setPeripheralAsset] = useState<Asset | null>(null);
-  const [editingPeripheral, setEditingPeripheral] = useState<Asset | null>(null);
   useEffect(() => {
     setPeripheralAsset(null);
-    setEditingPeripheral(null);
   }, [system?.id]);
   const [reclassify, reclassifyState] = useTransferAssetMutation();
   const { currentData: employeeResponse } = useGetEmployeeQuery(system?.employeeId ?? '', {
@@ -887,17 +887,12 @@ export function SystemDetailDrawer({
         onClose={() => setPeripheralAsset(null)}
         onEdit={(asset) => {
           setPeripheralAsset(null);
-          setEditingPeripheral(asset);
+          navigate(`/inventory/${asset.id}/edit`, { state: { returnTo: location.pathname + location.search } });
         }}
         onTransfer={(asset) => {
           setPeripheralAsset(null);
           setTransferTarget({ id: asset.id, name: asset.name, kind: 'component' });
         }}
-      />
-      <CreateAssetModal
-        open={Boolean(editingPeripheral)}
-        asset={editingPeripheral}
-        onClose={() => setEditingPeripheral(null)}
       />
       <AssetPool
         open={assetPoolOpen && Boolean(system.employeeId)}

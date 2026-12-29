@@ -1,11 +1,14 @@
 import { useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/services/context/AuthContext';
 import { Button } from '@/components/ui/button';
+import { toast } from '@/components/ui/toast';
 import { request, sendFile, sendPhoto, sendReceipt, useAct, useMeta } from './api';
 import { AREA, Count, Done, Drop, Field, Head, LinkButton, newReceiving, Page, Panel, Pick, Problem, ReceivingFields, Text, Wait } from './kit';
 import { count, sentence, today } from './look';
 
 export default function AddItem() {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const meta = useMeta();
   const [photo, setPhoto] = useState<File | null>(null);
@@ -36,7 +39,19 @@ export default function AddItem() {
     return { id, name: name.trim(), n };
   });
   if (!meta.data) return <Wait q={meta} />;
-  const head = <Head title="Add equipment" description="Record a new item and how it was received." back={{ to: '/inventory', label: 'Inventory' }} actions={!save.data && <LinkButton variant="ghost" to="/inventory?create=1">Open full form</LinkButton>} />;
+  function openFullRecord() {
+    if (photo || r.photo || r.bill) toast.add({ title: 'Select attachments again on the creation page', type: 'info' });
+    navigate('/inventory/new', { state: {
+      returnTo: '/add',
+      draft: {
+        name, kind: 'HARDWARE', categoryId: type, quantity: n,
+        trackingMode: n === 1 ? 'INDIVIDUAL' : 'QUANTITY', warrantyExpiry: x.warranty,
+        organisationId: x.company, locationId: x.place, purchasePrice: x.price,
+        serialNumbers: x.serials.split(/[\n,]+/).map(s => s.trim()).filter(Boolean),
+      },
+    } });
+  }
+  const head = <Head title="Add equipment" description="Record a new item and how it was received." back={{ to: '/inventory', label: 'Inventory' }} actions={!save.data && <Button variant="ghost" disabled={save.isPending || Boolean(made.current)} onClick={openFullRecord}>Create full asset record</Button>} />;
   if (save.data) return <Page>{head}<Done title="Equipment added" actions={<><LinkButton variant="default" to={`/items/${save.data.id}`}>View item</LinkButton><LinkButton to={`/cards/${save.data.id}`}>Item card and barcode</LinkButton><Button variant="outline" onClick={() => { made.current = null; save.reset(); setName(''); setN(1); setX({ price: '', warranty: '', serials: '', place: x.place, company: x.company }); setR(newReceiving(r.by)); }}>Add another</Button></>}>{save.data.name}, {count(save.data.n, 'unit')}, is now in stock.{!r.bill && ' The bill is marked as pending.'}</Done></Page>;
   const set = (k: keyof typeof x) => (v: string) => setX((o) => ({ ...o, [k]: v }));
   return (

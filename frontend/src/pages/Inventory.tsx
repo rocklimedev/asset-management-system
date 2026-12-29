@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, ArrowDown, ArrowUp, ChevronRight, IdCard, PackageOpen, Plus, Undo2 } from 'lucide-react';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { AlertTriangle, ArrowDown, ArrowUp, ChevronRight, FilePlus2, IdCard, PackageOpen, Plus, Undo2 } from 'lucide-react';
 
 import { TablePagination } from '../components/list/TablePagination';
-import { CreateAssetModal } from '../components/asset-manager/CreateAssetModal';
 import { AssetDetailDrawer } from '../components/asset-manager/AssetDetailDrawer';
 import { EmptyState, SkeletonCard } from '../components/ui/EmptyState';
 import { Badge } from '../components/ui/badge';
@@ -113,10 +112,16 @@ export default function Inventory() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, page, totalPages]);
 
-  // Older links: ?assetId= opens the record, ?create=1 opens the full form.
+  // Older links: ?assetId= opens the record, ?create=1 redirects to the creation page.
   const recordId = params.get('assetId') ?? '';
   const { data: record } = useGetAssetQuery(recordId, { skip: !recordId });
-  const [editing, setEditing] = useState<Asset | null>(null);
+
+  if (params.get('create') === '1') {
+    const previous = new URLSearchParams(params);
+    previous.delete('create');
+    previous.delete('assetId');
+    return <Navigate to="/inventory/new" replace state={{ returnTo: `/inventory${previous.size ? `?${previous.toString()}` : ''}`, draft: { kind, categoryId } }} />;
+  }
 
   const heading = (key: string, label: string) => {
     const on = sort.by === key;
@@ -144,6 +149,7 @@ export default function Inventory() {
           <>
             <LinkButton to="/take-back" icon={Undo2}>Take back</LinkButton>
             <LinkButton to="/give" icon={PackageOpen}>Give equipment</LinkButton>
+            <LinkButton to="/inventory/new" icon={FilePlus2}>Create asset</LinkButton>
             <LinkButton to="/add" variant="default" icon={Plus}>Add equipment</LinkButton>
           </>
         }
@@ -255,17 +261,10 @@ export default function Inventory() {
       )}
 
       <AssetDetailDrawer
-        asset={recordId && !editing ? (record?.data ?? null) : null}
+        asset={recordId ? (record?.data ?? null) : null}
         onClose={() => put({ assetId: '' })}
         onTransfer={() => navigate(`/items/${recordId}`)}
-        onEdit={(asset) => setEditing(asset)}
-      />
-      <CreateAssetModal
-        open={params.get('create') === '1' || Boolean(editing)}
-        onClose={() => { setEditing(null); put({ create: '', assetId: '' }); }}
-        asset={editing}
-        locations={[]}
-        vendors={[]}
+        onEdit={(asset) => navigate(`/inventory/${asset.id}/edit`, { state: { returnTo: `/inventory?${params.toString()}` } })}
       />
     </Page>
   );

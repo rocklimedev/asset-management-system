@@ -5,10 +5,11 @@ import { cn } from '@/lib/utils';
 import { AssetMore } from '@/components/asset-manager/AssetMore';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { request, sendFile, sendPhoto, sendReceipt, useAct, useItem, useMeta, type ItemDetail, type Piece, type Receipt, type Story } from './api';
-import { Ask, Box, Count, Done, Drop, Face, Facts, Field, Foot, Head, LinkButton, newReceiving, Nothing, Page, Panel, PersonPick, Pick, Problem, ReceivingFields, STATUS, StatusBadge, TABLE, TD, Text, TH, Wait } from './kit';
+import { request, sendFile, sendPhoto, sendReceipt, useAct, useItem, type ItemDetail, type Piece, type Receipt, type Story } from './api';
+import { Ask, Box, Count, Done, Drop, Facts, Field, Foot, Head, LinkButton, newReceiving, Nothing, Page, Panel, PersonPick, Problem, ReceivingFields, STATUS, TABLE, TD, TH, Wait } from './kit';
 import { count, day, itemIcon, rupees, sentence } from './look';
 import { ReportForm } from './Report';
+import { UnitCustodyCard, UnitCustodyLabel, UnitCustodyStatus, unitAssignmentName } from './UnitCustody';
 
 const LINK = 'font-medium text-primary underline-offset-4 hover:underline';
 
@@ -25,28 +26,6 @@ function tell(h: Story): string {
   }
   if (/^STATUS_|STATUS_CHANGED/.test(h.action) && to) return to === 'DISPOSED' ? 'Written off' : to === 'AVAILABLE' ? 'Returned to stock' : `Marked as ${(STATUS[to as Piece['status']]?.label ?? sentence(to)).toLowerCase()}`;
   return sentence(h.action.replace(/^(ASSET_)?UNIT_/, ''));
-}
-
-function Edit({ item, unit, onClose }: { item: ItemDetail; unit?: Piece; onClose: () => void }) {
-  const meta = useMeta();
-  const [f, setF] = useState({ name: item.name, typeId: item.typeId, price: item.price?.toString() ?? '', warranty: item.warrantyExpiry?.slice(0, 10) ?? '', low: item.reorderLevel?.toString() ?? '', serial: unit?.serial ?? '' });
-  const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
-  const save = useAct(async () => {
-    await request('PATCH', `/simple/items/${item.id}`, { name: f.name.trim(), categoryId: f.typeId, price: f.price ? Number(f.price) : null, warrantyExpiry: f.warranty || null, reorderLevel: f.low ? Number(f.low) : null });
-    if (unit && f.serial.trim() !== (unit.serial ?? '')) await request('PATCH', `/asset-units/${unit.id}`, { serialNumber: f.serial.trim() || null });
-  });
-  return (
-    <Box title="Edit item" onClose={onClose}><form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(undefined, { onSuccess: onClose }); }}>
-      <Text label="Name" required maxLength={150} value={f.name} onChange={set('name')} />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Pick label="Category" value={f.typeId} onChange={set('typeId')} options={(meta.data?.types ?? []).map((t) => ({ id: t.id, name: sentence(t.name) }))} />
-        {unit && <Text label="Serial number" hint="selected unit" maxLength={255} value={f.serial} onChange={set('serial')} />}
-        <Text label="Unit price" hint="₹" type="number" min={0} step="any" value={f.price} onChange={set('price')} /><Text label="Warranty until" type="date" value={f.warranty} onChange={set('warranty')} />
-        <Text label="Low stock alert at" type="number" min={0} value={f.low} onChange={set('low')} placeholder="No alert" />
-      </div>
-      <Problem>{save.error?.message}</Problem><Foot yes="Save changes" busy={save.isPending} onClose={onClose} />
-    </form></Box>
-  );
 }
 
 function Receive({ item, onClose }: { item: ItemDetail; onClose: () => void }) {
@@ -85,7 +64,7 @@ export default function Item() {
   const go = useNavigate();
   const q = useItem(id);
   const [shot, setShot] = useState(0);
-  const [open, setOpen] = useState<'edit' | 'move' | 'fix' | 'receive' | 'photo' | 'back' | null>(null);
+  const [open, setOpen] = useState<'move' | 'fix' | 'receive' | 'photo' | 'back' | null>(null);
   const [to, setTo] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [own, setOwn] = useState(false);
@@ -129,14 +108,15 @@ export default function Item() {
         </section>
         <div className="space-y-5 lg:pt-8">
           <Head title={item.name} description={`${sentence(item.type)} · ${free} of ${units.length} in stock`} />
-          <div className="flex flex-wrap gap-2"><LinkButton icon={IdCard} to={`/cards/${encodeURIComponent(unit?.code ?? unit?.serial ?? item.id)}`}>Item card</LinkButton><Button variant="outline" onClick={() => setOpen('edit')}><Pencil aria-hidden="true" />Edit</Button><Button variant="outline" onClick={() => setOpen('receive')}><PackagePlus aria-hidden="true" />Record receiving</Button><AssetMore assetId={item.id} back="/inventory" /></div>
+          <div className="flex flex-wrap gap-2"><LinkButton icon={IdCard} to={`/cards/${encodeURIComponent(unit?.code ?? unit?.serial ?? item.id)}`}>Item card</LinkButton><Button variant="outline" onClick={() => go(`/inventory/${item.id}/edit`, { state: { returnTo: `/items/${item.id}${unit ? `?piece=${unit.id}` : ''}` } })}><Pencil aria-hidden="true" />Edit</Button><Button variant="outline" onClick={() => setOpen('receive')}><PackagePlus aria-hidden="true" />Record receiving</Button><AssetMore assetId={item.id} back="/inventory" /></div>
           {forms.length > 0 && <Done title="Saved" actions={forms.map((f) => <LinkButton key={f.id} icon={Printer} to={`/forms/${f.id}`}>{f.label}</LinkButton>)}>Print the form and get it signed.</Done>}
-          <Panel title={unit ? `Unit ${unit.code ?? unit.serial}` : 'Details'} action={unit && <StatusBadge status={unit.status} />}>
-          {unit?.holder && <Link to={`/people/${unit.holder.id}`} className="mb-5 flex items-center gap-3 rounded-lg border border-border bg-muted/40 px-3 py-2.5 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"><Face name={unit.holder.name} /><span><span className="block text-sm font-medium text-foreground">{unit.holder.name}</span><span className="text-xs text-muted-foreground">Since {day(unit.holder.since)}</span></span></Link>}
-          {unit?.notes && !unit.holder && <p className="mb-5 rounded-lg bg-muted px-3 py-2.5 text-sm text-foreground">{unit.notes}</p>}
+          <Panel title={unit ? `Unit ${unit.code ?? unit.serial}` : 'Details'} action={unit && <UnitCustodyStatus unit={unit} />}>
+          {unit && (unit.workstation || unit.holder) && <div className="mb-5"><UnitCustodyCard unit={unit} /></div>}
+          {unit?.status === 'ASSIGNED' && !unit.workstation && !unit.holder && <p className="mb-5 text-sm text-muted-foreground">Assignment details are unavailable.</p>}
+          {unit?.notes && !unit.holder && !unit.workstation && <p className="mb-5 rounded-lg bg-muted px-3 py-2.5 text-sm text-foreground">{unit.notes}</p>}
           <Facts items={[!!unit && ['Serial number', unit.serial ?? '—'], ['Location', unit?.place ?? item.place ?? '—'], ['Company', item.company ?? '—'], ['Unit price', rupees(item.price)], ['Purchased', day(item.boughtOn)], ['Vendor', item.vendor ?? '—'], ['Warranty', !item.warrantyExpiry ? '—' : new Date(item.warrantyExpiry) < new Date() ? `Expired ${day(item.warrantyExpiry)}` : `Until ${day(item.warrantyExpiry)}`], ['Low stock alert', item.reorderLevel === null ? 'Not set' : `At ${item.reorderLevel}`], !!unit?.processor && ['Processor', unit.processor], !!unit?.ram && ['Memory', unit.ram]]} />
           {unit && <div className="mt-5 flex flex-wrap gap-2 border-t border-border pt-4">
-            {unit.status === 'ASSIGNED' && <><Button onClick={() => setOpen('back')}><Undo2 aria-hidden="true" />Take back</Button><Button variant="outline" onClick={() => setOpen('move')}><ArrowRightLeft aria-hidden="true" />Transfer</Button></>}
+            {unit.status === 'ASSIGNED' && unit.holder && !unit.workstation && <><Button onClick={() => setOpen('back')}><Undo2 aria-hidden="true" />Take back</Button><Button variant="outline" onClick={() => setOpen('move')}><ArrowRightLeft aria-hidden="true" />Transfer</Button></>}
             {unit.status === 'AVAILABLE' && <LinkButton variant="default" icon={PackageOpen} to={`/give?item=${item.id}&piece=${unit.id}`}>Give to someone</LinkButton>}
             {(unit.status === 'AVAILABLE' || unit.status === 'ASSIGNED') && <Button variant="outline" onClick={() => setOpen('fix')}><Wrench aria-hidden="true" />Report a repair</Button>}
             {['REPAIR', 'DAMAGED', 'LOST'].includes(unit.status) && <Button loading={good.isPending} onClick={() => good.mutate(undefined)}>{unit.status === 'LOST' ? 'Mark as found' : 'Mark as repaired'}</Button>}
@@ -148,16 +128,15 @@ export default function Item() {
       <section className="rounded-xl border border-border bg-card shadow-card">
         <div role="tablist" aria-label="More about this item" className="flex gap-6 border-b border-border px-5">{sheets.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={sheet === key} onClick={() => setSheet(key)} className={cn('-mb-px border-b-2 py-3 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring', sheet === key ? 'border-highlight text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground')}>{label}</button>)}</div>
         <div role="tabpanel">
-          {sheet === 'units' && <div className="max-h-80 overflow-auto"><table className={TABLE}><thead><tr>{['Unit', 'Serial number', 'Status', 'Held by'].map((h) => <th key={h} className={TH}>{h}</th>)}</tr></thead><tbody>{units.map((u) => <tr key={u.id} className={u.id === unit?.id ? 'bg-primary-muted' : 'hover:bg-muted/40'}><td className={TD}><button type="button" aria-pressed={u.id === unit?.id} className={LINK} onClick={() => { setParams({ piece: u.id }, { replace: true }); setShot(0); }}>{u.code ?? 'View'}</button></td><td className={TD}>{u.serial ?? '—'}</td><td className={TD}><StatusBadge status={u.status} /></td><td className={TD}>{u.holder?.name ?? '—'}</td></tr>)}</tbody></table></div>}
+          {sheet === 'units' && <div className="max-h-80 overflow-auto"><table className={TABLE}><thead><tr>{['Unit', 'Serial number', 'Status', 'Assigned to'].map((h) => <th key={h} className={TH}>{h}</th>)}</tr></thead><tbody>{units.map((u) => <tr key={u.id} className={u.id === unit?.id ? 'bg-primary-muted' : 'hover:bg-muted/40'}><td className={TD}><button type="button" aria-pressed={u.id === unit?.id} className={LINK} onClick={() => { setParams({ piece: u.id }, { replace: true }); setShot(0); }}>{u.code ?? 'View'}</button></td><td className={TD}>{u.serial ?? '—'}</td><td className={TD}><UnitCustodyStatus unit={u} /></td><td className={TD}><UnitCustodyLabel unit={u} /></td></tr>)}</tbody></table></div>}
           {sheet === 'receiving' && (item.receipts.length ? <div><Receipts list={item.receipts} /></div> : <Nothing>No receiving recorded yet.</Nothing>)}
           {sheet === 'history' && (story.length ? <ul className="divide-y divide-border">{story.map((h) => <li key={h.id} className="flex items-baseline justify-between gap-4 px-5 py-3 text-sm"><span className="min-w-0"><span className="font-medium text-foreground">{tell(h)}</span>{h.notes && !/^Unit |^Purchased|^Bulk|^Moved to /.test(h.notes) && <span className="block text-xs text-muted-foreground">{h.notes}</span>}</span><span className="shrink-0 text-xs text-muted-foreground">{day(h.createdAt)}</span></li>)}</ul> : <Nothing>No history yet.</Nothing>)}
         </div>
       </section>
-      {open === 'edit' && <Edit item={item} unit={unit} onClose={shut} />}
       {open === 'receive' && <Receive item={item} onClose={shut} />}
-      {open === 'back' && unit?.holder && <Ask title="Take back this item?" description={`${item.name} will be returned to stock from ${unit.holder.name}.`} yes="Take back" busy={back.isPending} error={back.error?.message} onClose={shut} onYes={() => back.mutate(undefined, { onSuccess: (r) => { shut(); ready([['Print return form', r.formId]]); } })} />}
-      {open === 'move' && unit?.holder && <Box title="Transfer item" description={`Currently with ${unit.holder.name}.`} onClose={shut}><PersonPick label="New holder" value={to} onChange={setTo} not={unit.holder.id} /><Problem>{move.error?.message}</Problem><Foot yes="Transfer" busy={move.isPending} disabled={!to} onClose={shut} onYes={() => move.mutate(undefined, { onSuccess: (r) => { shut(); ready([['Print return form', r.returnFormId], ['Print handover form', r.formId]]); } })} /></Box>}
-      {open === 'fix' && unit && <Box title="Report a repair" description={`${item.name} · ${unit.serial ?? unit.code}`} onClose={shut}><ReportForm unitId={unit.id} holder={unit.holder?.name} onClose={shut} onDone={() => { shut(); go('/repair-maintenance'); }} /></Box>}
+      {open === 'back' && unit?.holder && !unit.workstation && <Ask title="Take back this item?" description={`${item.name} will be returned to stock from ${unit.holder.name}.`} yes="Take back" busy={back.isPending} error={back.error?.message} onClose={shut} onYes={() => back.mutate(undefined, { onSuccess: (r) => { shut(); ready([['Print return form', r.formId]]); } })} />}
+      {open === 'move' && unit?.holder && !unit.workstation && <Box title="Transfer item" description={`Currently with ${unit.holder.name}.`} onClose={shut}><PersonPick label="New holder" value={to} onChange={setTo} not={unit.holder.id} /><Problem>{move.error?.message}</Problem><Foot yes="Transfer" busy={move.isPending} disabled={!to} onClose={shut} onYes={() => move.mutate(undefined, { onSuccess: (r) => { shut(); ready([['Print return form', r.returnFormId], ['Print handover form', r.formId]]); } })} /></Box>}
+      {open === 'fix' && unit && <Box title="Report a repair" description={`${item.name} · ${unit.serial ?? unit.code}`} onClose={shut}><ReportForm unitId={unit.id} holder={unitAssignmentName(unit)} onClose={shut} onDone={() => { shut(); go('/repair-maintenance'); }} /></Box>}
       {open === 'photo' && <Box title="Add image" onClose={shut}><Drop label="Image" note="JPG, PNG or WebP" file={file} onFile={setFile} />{unit && units.length > 1 && <label className="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" checked={own} onChange={(e) => setOwn(e.target.checked)} className="h-4 w-4 accent-primary" />Only for unit {unit.code ?? unit.serial}</label>}<Problem>{photo.error?.message}</Problem><Foot yes="Upload" busy={photo.isPending} disabled={!file} onClose={shut} onYes={() => photo.mutate(undefined, { onSuccess: () => { shut(); setShot(0); } })} /></Box>}
     </Page>
   );

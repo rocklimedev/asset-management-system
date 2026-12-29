@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Monitor, Plus } from 'lucide-react';
 import { useGetOrganisationsQuery, type Organisation } from '../services/api/employees.api';
 import { useGetSystemsQuery, useDeleteSystemMutation, type Asset } from '../services/api/asset.api';
@@ -7,7 +7,6 @@ import { SystemDetailDrawer } from '../components/systems/SystemDetailDrawer';
 import { CreateUpdateSystemModal } from '../components/systems/CreateUpdateSystemModal';
 import { AssignSystemModal } from '../components/systems/AssignSystemModal';
 import { AssetHistoryModal } from '../components/asset-manager/AssetHistoryModal';
-import { CreateAssetModal } from '../components/asset-manager/CreateAssetModal';
 import { QuickAddAsset } from '../components/quick/QuickAddAsset';
 import { QuickBuildComputer } from '../components/quick/QuickBuildComputer';
 import { AssetPool } from '../components/asset-manager/AssetPool';
@@ -20,6 +19,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { apiErrorMessage, type SystemWithOrganisation } from '../types/systems';
 
 export default function AssetManager() {
+  const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [organisationId, setOrganisationId] = useState('');
   // Keep existing computer deep links working after the Work Station rename.
@@ -34,10 +34,6 @@ export default function AssetManager() {
   const [assignSystemOpen, setAssignSystemOpen] = useState(false);
   const [computerPoolOpen, setComputerPoolOpen] = useState(false);
   const [historyAsset, setHistoryAsset] = useState<Asset | null>(null);
-  const [assetModal, setAssetModal] = useState<{ open: boolean; asset: Asset | null }>({
-    open: false,
-    asset: null,
-  });
   const { data: organisationsData, isLoading: isOrganisationsLoading } = useGetOrganisationsQuery();
   const organisations: Organisation[] = Array.isArray(organisationsData)
     ? organisationsData
@@ -51,12 +47,6 @@ export default function AssetManager() {
   } = useGetSystemsQuery();
   const systems = systemsData as SystemWithOrganisation[];
   const selectedSystem = systems.find((system) => String(system.id) === selectedSystemId) ?? null;
-  function openCreateAsset() {
-    setAssetModal({ open: true, asset: null });
-  }
-  function closeAssetModal() {
-    setAssetModal({ open: false, asset: null });
-  }
   const visibleSystems = systems
     .filter((system) => {
       const query = search.trim().toLowerCase();
@@ -291,9 +281,14 @@ export default function AssetManager() {
       <QuickAddAsset
         open={quickAssetOpen}
         onClose={() => setQuickAssetOpen(false)}
-        onOpenFullForm={() => {
+        onOpenFullForm={(draft) => {
           setQuickAssetOpen(false);
-          openCreateAsset();
+          navigate('/inventory/new', {
+            state: {
+              draft,
+              returnTo: `/asset-manager${params.size ? `?${params.toString()}` : ''}`,
+            },
+          });
         }}
       />
 
@@ -304,14 +299,6 @@ export default function AssetManager() {
           setQuickComputerOpen(false);
           openCreateComputer();
         }}
-      />
-
-      <CreateAssetModal
-        open={assetModal.open}
-        onClose={closeAssetModal}
-        asset={assetModal.asset}
-        locations={[]}
-        vendors={[]}
       />
     </div>
   );

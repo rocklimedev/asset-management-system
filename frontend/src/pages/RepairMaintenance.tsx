@@ -117,7 +117,12 @@ export default function RepairMaintenance() {
     <RowActions
       recordName={unit.unitCode || unit.asset?.name || 'this unit'}
       primary={{
-        label: unit.status === 'REPAIR' ? 'Complete' : unit.status === 'LOST' ? 'Mark as found' : 'Start repair',
+        label:
+          unit.status === 'REPAIR'
+            ? 'Complete'
+            : unit.status === 'LOST'
+              ? 'Mark as found'
+              : 'Start repair',
         disabled: mutation.isLoading,
         onClick: () => openAction(unit, unit.status === 'DAMAGED' ? 'REPAIR' : 'AVAILABLE'),
       }}
@@ -169,14 +174,14 @@ export default function RepairMaintenance() {
             ))}
           </div>
           <div className="flex items-center gap-2">
-          <Input
-            className="min-w-0 sm:w-72"
-            aria-label="Search repair and maintenance assets"
-            placeholder="Search asset, tag, unit or serial…"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-          <ViewSwitch view={view} onChange={setView} />
+            <Input
+              className="min-w-0 sm:w-72"
+              aria-label="Search repair and maintenance assets"
+              placeholder="Search asset, tag, unit or serial…"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+            <ViewSwitch view={view} onChange={setView} />
           </div>
         </div>
         {list.isError ? (
@@ -218,70 +223,73 @@ export default function RepairMaintenance() {
                       to={`/items/${unit.assetId}?piece=${unit.id}`}
                       title={unit.asset?.name || 'View item'}
                       sub={unit.unitCode || unit.serialNumber}
-                      picture={<Icon className="h-12 w-12 text-muted-foreground" strokeWidth={1.2} aria-hidden="true" />}
+                      picture={
+                        <Icon
+                          className="h-12 w-12 text-muted-foreground"
+                          strokeWidth={1.2}
+                          aria-hidden="true"
+                        />
+                      }
                       action={actionsFor(unit)}
                     >
-                      <p className="mt-2 line-clamp-3 break-words text-xs text-foreground">{unit.notes || 'No notes'}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">Since {day(unit.updatedAt)}</p>
+                      <p className="mt-2 line-clamp-3 break-words text-xs text-foreground">
+                        {unit.notes || 'No notes'}
+                      </p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Since {day(unit.updatedAt)}
+                      </p>
                     </Tile>
                   );
                 })}
               </Tiles>
             ) : (
-            <div className="overflow-x-auto" aria-busy={list.isFetching}>
-              <table className="w-full text-left text-sm">
-                <thead className="border-b text-xs text-muted-foreground">
-                  <tr>
-                    {[
-                      'Item',
-                      'Notes',
-                      'Since',
-                      '',
-                    ].map((label) => (
-                      <th key={label} className="px-3 py-3 font-medium">
-                        {label || <span className="sr-only">Actions</span>}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {data.items.map((unit) => (
-                    <tr key={unit.id} className="hover:bg-muted/40">
-                      <td className="px-3 py-4">
-                        <Link
-                          className="font-medium underline-offset-4 hover:underline"
-                          to={`/items/${unit.assetId}?piece=${unit.id}`}
-                        >
-                          {unit.asset?.name || 'View asset'}
-                        </Link>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {unit.unitCode || unit.serialNumber}
-                        </p>
-                      </td>
-                      <td className="max-w-xs whitespace-pre-wrap break-words px-3 py-4">
-                        {unit.notes || '—'}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-4">
-                        {day(unit.updatedAt)}
-                      </td>
-                      <td className="px-3 py-4">
-                        {actionsFor(unit)}
-                      </td>
+              <div className="overflow-x-auto" aria-busy={list.isFetching}>
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b text-xs text-muted-foreground">
+                    <tr>
+                      {['Item', 'Notes', 'Since', ''].map((label) => (
+                        <th key={label} className="px-3 py-3 font-medium">
+                          {label || <span className="sr-only">Actions</span>}
+                        </th>
+                      ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y">
+                    {data.items.map((unit) => (
+                      <tr key={unit.id} className="hover:bg-muted/40">
+                        <td className="px-3 py-4">
+                          <Link
+                            className="font-medium underline-offset-4 hover:underline"
+                            to={`/items/${unit.assetId}?piece=${unit.id}`}
+                          >
+                            {unit.asset?.name || 'View asset'}
+                          </Link>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {unit.unitCode || unit.serialNumber}
+                          </p>
+                        </td>
+                        <td className="max-w-xs whitespace-pre-wrap break-words px-3 py-4">
+                          {unit.notes || '—'}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-4">{day(unit.updatedAt)}</td>
+                        <td className="px-3 py-4">{actionsFor(unit)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
-            {data.totalPages > 1 && <TablePagination
-              page={page}
-              pageSize={PAGE_SIZE}
-              total={data.total}
-              totalPages={data.totalPages}
-              onPageChange={setPage}
-              disabled={list.isFetching}
-              noun="units"
-            />}
+            {data.totalPages > 1 && (
+              <TablePagination
+                page={page}
+                pageSize={PAGE_SIZE}
+                total={data.total}
+                totalPages={data.totalPages}
+                onPageChange={setPage}
+                disabled={list.isFetching}
+                noun="units"
+              />
+            )}
           </>
         )}
       </section>

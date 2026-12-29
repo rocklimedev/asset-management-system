@@ -7,7 +7,7 @@ import { Wait } from './kit';
 import { day, sentence } from './look';
 import { FORM } from './terms';
 
-interface FormItem { name: string; type: string; serial: string | null; code: string | null; unitId?: string }
+interface FormItem { name: string; type: string; serial: string | null; code: string | null; unitId?: string | null; systemTag?: string; details?: string[] }
 export interface FormDoc { id: string | null; number: number | null; kind: 'HANDOVER' | 'RETURN'; person: { name: string; code: string | null; designation: string | null; company: string | null }; items: FormItem[]; byName: string; byTitle: string | null; createdAt: string }
 
 export const formNumber = (f: { kind: 'HANDOVER' | 'RETURN'; number: number }) => `${FORM[f.kind].code}-${String(f.number).padStart(4, '0')}`;
@@ -31,7 +31,21 @@ function Paper({ f }: { f: FormDoc }) {
       <p className="mt-4">{w.intro(company)}</p>
       <div className="mt-3 overflow-x-auto print:overflow-visible print:px-px"><table className="w-full border-collapse">
         <thead><tr className="bg-[#d7d7d7]">{['No.', 'Item', 'Serial number', 'Unit code', 'Condition', 'Remarks'].map((h) => <th key={h} className={`${cell} font-semibold`}>{h}</th>)}</tr></thead>
-        <tbody>{f.items.map((i, n) => <tr key={`${i.code}-${n}`} className="break-inside-avoid"><td className={cell}>{n + 1}</td><td className={cell}><span className="font-semibold">{i.name}</span><span className="block text-[#424453]">{sentence(i.type)}</span></td><td className={cell}>{i.serial ?? '—'}</td><td className={`${cell} whitespace-nowrap`}>{i.code ?? '—'}</td><td className={`${cell} whitespace-nowrap`}><Tick>{f.kind === 'RETURN' ? 'Good' : 'New'}</Tick><Tick>{f.kind === 'RETURN' ? 'Damaged' : 'Used'}</Tick></td><td className={`${cell} w-[18%]`} /></tr>)}</tbody>
+        <tbody>{f.items.map((i, n) => (
+          <tr key={`${i.code}-${n}`} className="break-inside-avoid">
+            <td className={cell}>{n + 1}</td>
+            <td className={`${cell} break-words`}>
+              <span className="font-semibold">{i.name}</span>
+              <span className="block text-[#424453]">{sentence(i.type)}</span>
+              {i.systemTag && <span className="block text-[#424453]">Workstation: {i.systemTag}</span>}
+              {i.details?.map((detail, index) => <span key={index} className="block whitespace-pre-wrap text-[#424453]">{detail}</span>)}
+            </td>
+            <td className={cell}>{i.serial ?? '—'}</td>
+            <td className={`${cell} whitespace-nowrap`}>{i.code ?? '—'}</td>
+            <td className={`${cell} whitespace-nowrap`}><Tick>{f.kind === 'RETURN' ? 'Good' : 'New'}</Tick><Tick>{f.kind === 'RETURN' ? 'Damaged' : 'Used'}</Tick></td>
+            <td className={`${cell} w-[18%]`} />
+          </tr>
+        ))}</tbody>
       </table></div>
       <section className="mt-5 print:mt-3">
         <h2 className="text-sm font-semibold print:text-[13px]">Terms and conditions</h2>

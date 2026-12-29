@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Boxes, CircleDot, FileText, Gift, History, Monitor, MoreHorizontal, PackagePlus, SquarePen, Trash2 } from 'lucide-react';
 
 import {
@@ -30,7 +30,6 @@ import { sentence } from '@/simple/look';
 
 import { AssetDetailDrawer } from './AssetDetailDrawer';
 import { AssetHistoryModal } from './AssetHistoryModal';
-import { CreateAssetModal } from './CreateAssetModal';
 import { InventoryHistoryModal } from './InventoryHistoryModal';
 import { UpdateInventoryModal } from './UpdateInventoryModal';
 
@@ -56,10 +55,11 @@ const reason = (error: unknown) => {
   return Array.isArray(message) ? message.join(' ') : message || 'Please try again.';
 };
 
-type Open = 'record' | 'edit' | 'history' | 'stock' | 'stockHistory' | 'status' | 'computer' | null;
+type Open = 'record' | 'history' | 'stock' | 'stockHistory' | 'status' | 'computer' | null;
 
 export function AssetMore({ assetId, back }: { assetId: string; back: string }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const confirm = useConfirm();
   const { data } = useGetAssetQuery(assetId, { refetchOnMountOrArgChange: true });
   const asset: Asset | null = data?.data ?? null;
@@ -73,6 +73,7 @@ export function AssetMore({ assetId, back }: { assetId: string; back: string }) 
     setOpen(null);
     refresh.mutate(undefined);
   };
+  const editAsset = () => navigate(`/inventory/${assetId}/edit`, { state: { returnTo: location.pathname + location.search } });
 
   const [disposition, setDisposition] = useState<{
     asset: Asset;
@@ -148,7 +149,7 @@ export function AssetMore({ assetId, back }: { assetId: string; back: string }) 
           }}
         >
           <DropdownMenuItem onSelect={() => { chosen.current = () => setOpen('record'); }}><FileText aria-hidden="true" />Full record</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => { chosen.current = () => setOpen('edit'); }}><SquarePen aria-hidden="true" />Edit all details</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => { chosen.current = editAsset; }}><SquarePen aria-hidden="true" />Edit all details</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => { chosen.current = () => { setStatus(asset.status); setOpen('status'); }; }}><CircleDot aria-hidden="true" />Change status</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => { chosen.current = () => setOpen('history'); }}><History aria-hidden="true" />Full history</DropdownMenuItem>
           <DropdownMenuSeparator />
@@ -256,9 +257,8 @@ export function AssetMore({ assetId, back }: { assetId: string; back: string }) 
         asset={open === 'record' ? asset : null}
         onClose={close}
         onTransfer={() => toast.add({ type: 'info', title: 'Use Transfer on the item page' })}
-        onEdit={() => setOpen('edit')}
+        onEdit={editAsset}
       />
-      <CreateAssetModal open={open === 'edit'} onClose={close} asset={asset} locations={[]} vendors={[]} />
       <AssetHistoryModal open={open === 'history'} asset={asset} onClose={close} />
       <UpdateInventoryModal open={open === 'stock'} asset={asset} onClose={close} />
       <InventoryHistoryModal open={open === 'stockHistory'} asset={asset} onClose={close} />
