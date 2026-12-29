@@ -18,6 +18,8 @@ import { AdjustInventoryDto } from './dto/adjust-inventory.dto';
 import { AssetUnitsService } from './asset-units.service';
 import { DisposeAssetDto } from './dto/dispose-asset.dto';
 import { AssetsService } from './assets.service';
+import { AssetMergeService } from './asset-merge.service';
+import { MergeAssetDto } from './dto/merge-asset.dto';
 import { CreateAssetDto } from './dto/create-asset.dto';
 import { QuickCreateAssetDto } from './dto/quick-create-asset.dto';
 import { UpdateAssetDto } from './dto/update-asset.dto';
@@ -34,11 +36,24 @@ export class AssetsController {
   constructor(
     private readonly service: AssetsService,
     private readonly units: AssetUnitsService,
+    private readonly merger: AssetMergeService,
   ) {}
 
   // ============================================================
   // GET ALL ASSETS
   // ============================================================
+
+  @Get(':id/merge-preview/:sourceId')
+  @RequirePermissions('assets:write')
+  mergePreview(@Param('id', ParseUUIDPipe) id: string, @Param('sourceId', ParseUUIDPipe) sourceId: string) {
+    return this.merger.preview(id, sourceId);
+  }
+
+  @Post(':id/merge')
+  @RequirePermissions('assets:write')
+  merge(@Param('id', ParseUUIDPipe) id: string, @Body() dto: MergeAssetDto, @CurrentUser() user: AuthUser) {
+    return this.merger.merge(id, dto.sourceId, user);
+  }
 
   @Post(':id/dispose')
   @RequirePermissions('assets:write')

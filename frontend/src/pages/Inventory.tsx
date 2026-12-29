@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, ArrowDown, ArrowUp, ChevronRight, FilePlus2, IdCard, PackageOpen, Plus, Undo2 } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowUp, ChevronRight, FilePlus2, GitMerge, IdCard, PackageOpen, Plus, Undo2 } from 'lucide-react';
 
 import { TablePagination } from '../components/list/TablePagination';
 import { AssetDetailDrawer } from '../components/asset-manager/AssetDetailDrawer';
@@ -149,6 +149,7 @@ export default function Inventory() {
           <>
             <LinkButton to="/take-back" icon={Undo2}>Take back</LinkButton>
             <LinkButton to="/give" icon={PackageOpen}>Give equipment</LinkButton>
+            <LinkButton to={`/inventory/merge?kind=${kind}`} icon={GitMerge}>Merge assets</LinkButton>
             <LinkButton to="/inventory/new" icon={FilePlus2}>Create asset</LinkButton>
             <LinkButton to="/add" variant="default" icon={Plus}>Add equipment</LinkButton>
           </>

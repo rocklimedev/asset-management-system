@@ -6,8 +6,10 @@ import {
 import { ComputerCategorySelect } from './ComputerCategorySelect';
 import { LaptopAssetPicker, type LaptopSelection } from './LaptopAssetPicker';
 import { useGetEmployeesQuery } from '../../services/api/employees.api';
-import { useEffect, useRef, useState } from 'react';
-import { Cpu, Wifi, Cloud, HardDrive, Monitor } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { ArrowLeft, Cpu, Wifi, Cloud, HardDrive, Monitor } from 'lucide-react';
+import { PageHeader } from '../layout/PageHeader';
+import type { SystemSpecs } from '../../services/api/asset.api';
 
 import {
   useCreateSystemMutation,
@@ -15,24 +17,15 @@ import {
   useAssignSystemMutation,
   useUpdateSystemMutation,
   useUpsertSystemSpecsMutation,
-  useGetSystemSpecsQuery,
 } from '../../services/api/asset.api';
 
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Textarea } from '../../components/ui/textarea';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from '../../components/ui/dialog';
 import { toast } from '../../components/ui/toast';
 
 import {
-  emptySpecs,
   specsToForm,
   apiErrorMessage,
   type OrganisationInfo,
@@ -41,10 +34,10 @@ import {
 } from '../../types/systems';
 
 type Props = {
-  open: boolean;
   /** Pass a system to edit it, or omit/null for "new system". */
   system?: SystemWithOrganisation | null;
   organisations: OrganisationInfo[];
+  initialSpecs?: SystemSpecs | null;
   onClose: () => void;
   onSaved: (systemId: string) => void;
 };
@@ -69,72 +62,41 @@ const emptyEditor: EditorState = {
   organisationId: '',
 };
 
-export function CreateUpdateSystemModal({ open, system, organisations, onClose, onSaved }: Props) {
-  const attachments = usePendingAttachments(open, system?.id);
+export function WorkstationForm({ system, organisations, initialSpecs, onClose, onSaved }: Props) {
+  const attachments = usePendingAttachments(true, system?.id);
   const [laptop, setLaptop] = useState<LaptopSelection>(null);
   const [employeeId, setEmployeeId] = useState('');
   const [employeeSearch, setEmployeeSearch] = useState('');
   const progress = useRef<{ id?: string; laptopUnitId?: string; assignedEmployeeId?: string }>({});
   const savingRef = useRef(false);
   const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState('');
   const [assignAsset, assetAssignment] = useAssignAssetMutation();
   const [assignSystem, systemAssignment] = useAssignSystemMutation();
   const { currentData: employeeData, isFetching: loadingEmployees } = useGetEmployeesQuery(
     { search: employeeSearch },
-    { skip: !open },
   );
   const employees = (
     Array.isArray(employeeData) ? employeeData : (employeeData?.items ?? [])
   ).filter((employee) => employee.status === 'ACTIVE' || employee.status === 'ON_LEAVE');
-  useEffect(() => {
-    progress.current = {};
-    setLaptop(null);
-    setEmployeeId('');
-    setEmployeeSearch('');
-  }, [open, system?.id]);
-  const [editor, setEditor] = useState<EditorState>(emptyEditor);
-  const [specsForm, setSpecsForm] = useState<SpecsForm>({ ...emptySpecs });
+  const [editor, setEditor] = useState<EditorState>(() =>
+    system
+      ? {
+          categoryId: system.categoryId ?? '',
+          name: system.name,
+          computerParts: system.computerParts ?? '',
+          accessories: system.accessories ?? '',
+          systemTag: system.systemTag,
+          notes: system.notes ?? '',
+          organisationId: system.organisationId ?? '',
+        }
+      : { ...emptyEditor, systemTag: `COMP-${Date.now().toString(36).slice(-5).toUpperCase()}` },
+  );
+  const [specsForm, setSpecsForm] = useState<SpecsForm>(() => specsToForm(initialSpecs));
 
   const [create, createState] = useCreateSystemMutation();
   const [update, updateState] = useUpdateSystemMutation();
   const [upsertSpecs, upsertSpecsState] = useUpsertSystemSpecsMutation();
-
-  // Fetch fresh specs for the system being edited rather than relying on
-  // whatever was embedded in the list row.
-  const {
-    data: specsResponse,
-    isFetching: loadingSpecs,
-    isError: specsError,
-  } = useGetSystemSpecsQuery(system?.id ?? '', {
-    skip: !open || !system?.id,
-  });
-
-  const existingSpecs = specsResponse;
-
-  useEffect(() => {
-    if (!open || savingRef.current) return;
-
-    if (system) {
-      setEditor({
-        categoryId: system.categoryId ?? '',
-        name: system.name,
-        computerParts: system.computerParts ?? '',
-        accessories: system.accessories ?? '',
-        systemTag: system.systemTag,
-        notes: system.notes ?? '',
-        organisationId: system.organisationId ?? '',
-      });
-    } else {
-      setEditor(emptyEditor);
-      setSpecsForm({ ...emptySpecs });
-    }
-  }, [open, system]);
-
-  useEffect(() => {
-    if (open && system?.id) {
-      setSpecsForm(specsToForm(existingSpecs));
-    }
-  }, [open, system?.id, existingSpecs]);
 
   const busy =
     saving ||
@@ -155,9 +117,10 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
-    if (busy || (laptop && !laptop.assetUnitId)) return;
+    if (savingRef.current || busy || (laptop && !laptop.assetUnitId) || !editor.categoryId || !editor.name.trim() || !editor.systemTag.trim()) return;
     savingRef.current = true;
     setSaving(true);
+    setFormError('');
 
     try {
       const body = {
@@ -217,14 +180,12 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
         progress.current.assignedEmployeeId = employeeId;
       }
       await attachments.save('systems', systemId);
-      toast.add({ title: 'System saved', type: 'success' });
+      toast.add({ title: system ? 'Workstation updated' : 'Workstation created', type: 'success' });
       onSaved(systemId);
     } catch (error) {
-      toast.add({
-        title: 'Could not save system',
-        description: `${apiErrorMessage(error)}${progress.current.id ? ' Computer details were saved. Retry to finish the remaining steps.' : ''}`,
-        type: 'error',
-      });
+      const message = `${apiErrorMessage(error)}${progress.current.id ? ' Workstation details were saved. Retry to finish the remaining steps.' : ''}`;
+      setFormError(message);
+      toast.add({ title: 'Could not save workstation', description: message, type: 'error' });
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -232,91 +193,32 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
   }
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && close()}>
-      <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{system ? 'Edit system' : 'New system'}</DialogTitle>
-
-          <DialogDescription>
-            A system groups the assets and hardware specifications that make up a desktop PC or
-            laptop. Organisation is optional. Choose a laptop and employee below, or leave
-            assignment for later.
-          </DialogDescription>
-        </DialogHeader>
-
-        <form onSubmit={save} className="space-y-6">
-          {system?.id && <RecordAttachments resource="systems" id={system.id} readOnly />}
-          <AttachmentFields
-            files={attachments.files}
-            setFiles={attachments.setFiles}
-            disabled={busy}
-          />
+    <div className="mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8">
+      <header className="mb-6">
+        <button type="button" onClick={close} disabled={busy} className="mb-3 inline-flex items-center gap-1.5 rounded text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to asset manager
+        </button>
+        <PageHeader
+          title={system ? 'Edit workstation' : 'Create workstation'}
+          description="Manage computer details, hardware, linked assets and optional employee assignment."
+        />
+      </header>
+      <form onSubmit={save} className="space-y-5">
+        <fieldset disabled={busy} className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+          <div className="min-w-0 space-y-5">
           {/* ============================================================
               SYSTEM INFORMATION
           ============================================================ */}
 
-          <div className="space-y-4">
-            <div className="flex items-center gap-2 border-b pb-2">
+          <section className="space-y-4 rounded-xl border border-border bg-card p-4 shadow-card sm:p-5">
+            <div className="flex items-center gap-2 border-b pb-3">
               <Monitor className="h-4 w-4" />
-              <h3 className="font-medium">System information</h3>
+              <h2 className="text-sm font-semibold">Workstation details</h2>
             </div>
 
-            <ComputerCategorySelect
-              value={editor.categoryId}
-              organisationId={editor.organisationId}
-              disabled={busy || Boolean(progress.current.laptopUnitId)}
-              onChange={(categoryId) => {
-                setEditor((current) => ({ ...current, categoryId }));
-                setLaptop(null);
-              }}
-            />
-            <LaptopAssetPicker
-              key={editor.categoryId}
-              categoryId={editor.categoryId}
-              value={laptop}
-              onChange={setLaptop}
-              system={system}
-              disabled={busy || Boolean(progress.current.laptopUnitId)}
-            />
-            <div className="space-y-2 rounded-md border p-3">
-              <Label htmlFor="computer-team member">
-                Assign this computer to an employee (optional)
-              </Label>
-              <Input
-                aria-label="Search team member to assign computer"
-                placeholder="Search team members"
-                value={employeeSearch}
-                disabled={busy}
-                onChange={(event) => setEmployeeSearch(event.target.value)}
-              />
-              <select
-                id="computer-team member"
-                value={employeeId}
-                disabled={busy || loadingEmployees}
-                onChange={(event) => setEmployeeId(event.target.value)}
-                className="h-10 w-full rounded-md border bg-background px-3 text-sm"
-              >
-                <option value="">
-                  {system?.employeeId
-                    ? 'Keep current team member'
-                    : 'Assign later — keep in inventory'}
-                </option>
-                {employeeId && !employees.some((employee) => employee.id === employeeId) && (
-                  <option value={employeeId}>Selected employee</option>
-                )}
-                {employees.map((employee) => (
-                  <option key={employee.id} value={employee.id}>
-                    {employee.name} · {employee.employeeCode}
-                  </option>
-                ))}
-              </select>
-              <p className="text-xs text-muted-foreground">
-                The linked laptop and all other computer assets follow this employee assignment.
-              </p>
-            </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <Label htmlFor="system-tag">System tag</Label>
+                <Label htmlFor="system-tag">Workstation tag</Label>
                 <Input
                   id="system-tag"
                   required
@@ -375,8 +277,25 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
               )}
             </div>
 
+            <ComputerCategorySelect
+              value={editor.categoryId}
+              organisationId={editor.organisationId}
+              disabled={busy || Boolean(progress.current.laptopUnitId)}
+              onChange={(categoryId) => {
+                setEditor((current) => ({ ...current, categoryId }));
+                setLaptop(null);
+              }}
+            />
+            <LaptopAssetPicker
+              key={editor.categoryId}
+              categoryId={editor.categoryId}
+              value={laptop}
+              onChange={setLaptop}
+              system={system}
+              disabled={busy || Boolean(progress.current.laptopUnitId)}
+            />
             <div>
-              <Label htmlFor="system-notes">System notes</Label>
+              <Label htmlFor="system-notes">Workstation notes</Label>
               <Textarea
                 id="system-notes"
                 maxLength={5000}
@@ -384,17 +303,17 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
                 onChange={(e) => setEditor((c) => ({ ...c, notes: e.target.value }))}
               />
             </div>
-          </div>
+          </section>
 
           {/* ============================================================
               HARDWARE
           ============================================================ */}
 
-          <div className="space-y-4 rounded-xl border p-4">
+          <div className="space-y-4 rounded-xl border border-border bg-card p-4 shadow-card sm:p-5">
             <div className="flex items-center gap-2 border-b pb-3">
               <Cpu className="h-4 w-4" />
               <div>
-                <h3 className="font-medium">Hardware specifications</h3>
+                <h2 className="text-sm font-semibold">Hardware specifications</h2>
                 <p className="text-xs text-muted-foreground">
                   Core hardware configuration of this system.
                 </p>
@@ -488,11 +407,11 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
               OS + NETWORK
           ============================================================ */}
 
-          <div className="space-y-4 rounded-xl border p-4">
+          <div className="space-y-4 rounded-xl border border-border bg-card p-4 shadow-card sm:p-5">
             <div className="flex items-center gap-2 border-b pb-3">
               <Wifi className="h-4 w-4" />
               <div>
-                <h3 className="font-medium">Operating system & network</h3>
+                <h2 className="text-sm font-semibold">Operating system & network</h2>
                 <p className="text-xs text-muted-foreground">
                   Software, network and device identification.
                 </p>
@@ -546,11 +465,11 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
               CLOUD STORAGE
           ============================================================ */}
 
-          <div className="space-y-4 rounded-xl border p-4">
+          <div className="space-y-4 rounded-xl border border-border bg-card p-4 shadow-card sm:p-5">
             <div className="flex items-center gap-2 border-b pb-3">
               <Cloud className="h-4 w-4" />
               <div>
-                <h3 className="font-medium">Cloud storage</h3>
+                <h2 className="text-sm font-semibold">Cloud storage</h2>
                 <p className="text-xs text-muted-foreground">
                   Cloud storage service and account details.
                 </p>
@@ -600,7 +519,7 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
               SPEC NOTES
           ============================================================ */}
 
-          <div className="space-y-3">
+          <section className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-card sm:p-5">
             <div className="flex items-center gap-2">
               <HardDrive className="h-4 w-4" />
               <Label htmlFor="spec-notes">Specification notes</Label>
@@ -612,7 +531,6 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
               value={specsForm.notes}
               onChange={(e) => updateSpec('notes', e.target.value)}
             />
-          </div>
 
           {(['computerParts', 'accessories'] as const).map((field) => (
             <div key={field} className="space-y-2">
@@ -635,39 +553,65 @@ export function CreateUpdateSystemModal({ open, system, organisations, onClose, 
               />
             </div>
           ))}
-          {system && loadingSpecs && (
-            <p className="text-xs text-muted-foreground">Loading existing specifications…</p>
-          )}
-
-          {system && specsError && (
-            <p className="text-sm text-destructive">
-              Could not load existing system specifications.
-            </p>
-          )}
-
-          <div className="flex items-center justify-end gap-2 border-t pt-4">
-            <Button type="button" variant="outline" disabled={busy} onClick={close}>
-              Cancel
-            </Button>
-
-            <Button
-              type="submit"
-              disabled={
-                busy ||
-                loadingSpecs ||
-                Boolean(laptop && !laptop.assetUnitId) ||
-                !editor.categoryId ||
-                !editor.name.trim() ||
-                !editor.systemTag.trim()
-              }
-            >
-              {busy ? 'Saving…' : system ? 'Save changes' : 'Create system'}
-            </Button>
+          </section>
           </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+          <aside className="min-w-0 space-y-5">
+            <section className="space-y-4 rounded-xl border border-border bg-card p-4 shadow-card sm:p-5">
+              <h2 className="text-sm font-semibold">Assignment</h2>
+            <div className="space-y-2">
+              <Label htmlFor="workstation-employee">
+                Team member (optional)
+              </Label>
+              <Input
+                aria-label="Search team member to assign computer"
+                placeholder="Search team members"
+                value={employeeSearch}
+                disabled={busy}
+                onChange={(event) => setEmployeeSearch(event.target.value)}
+              />
+              <select
+                id="workstation-employee"
+                value={employeeId}
+                disabled={busy || loadingEmployees}
+                onChange={(event) => setEmployeeId(event.target.value)}
+                className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+              >
+                <option value="">
+                  {system?.employeeId
+                    ? `Keep ${system.employee?.name ?? 'current team member'}`
+                    : 'Assign later — keep in inventory'}
+                </option>
+                {employeeId && !employees.some((employee) => employee.id === employeeId) && (
+                  <option value={employeeId}>Selected employee</option>
+                )}
+                {employees.map((employee) => (
+                  <option key={employee.id} value={employee.id}>
+                    {employee.name} · {employee.employeeCode}
+                  </option>
+                ))}
+              </select>
+              <p className="text-xs text-muted-foreground">
+                The linked laptop and all other computer assets follow this employee assignment.
+              </p>
+            </div>
+            </section>
+            <section className="space-y-4 rounded-xl border border-border bg-card p-4 shadow-card sm:p-5">
+              <h2 className="text-sm font-semibold">Attachments</h2>
+              {system?.id && <RecordAttachments resource="systems" id={system.id} readOnly />}
+              <AttachmentFields files={attachments.files} setFiles={attachments.setFiles} disabled={busy} />
+            </section>
+          </aside>
+        </fieldset>
+        <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 rounded-xl border border-border bg-card px-4 py-3 shadow-card sm:px-5">
+          {formError && <p role="alert" className="w-full text-sm text-destructive sm:mr-auto sm:w-auto"> {formError}</p>}
+          <Button type="button" variant="outline" disabled={busy} onClick={close}>Cancel</Button>
+          <Button type="submit" disabled={busy || Boolean(laptop && !laptop.assetUnitId) || !editor.categoryId || !editor.name.trim() || !editor.systemTag.trim()}>
+            {busy ? 'Saving...' : system ? 'Save changes' : 'Create workstation'}
+          </Button>
+        </div>
+      </form>
+    </div>
   );
 }
 
-export default CreateUpdateSystemModal;
+export default WorkstationForm;

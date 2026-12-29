@@ -1,6 +1,6 @@
 import * as Tabs from '@radix-ui/react-tabs';
 import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Monitor, Plus, Search, Building2 } from 'lucide-react';
 
 import { useGetSystemsQuery, useDeleteSystemMutation } from '../services/api/asset.api';
@@ -16,7 +16,6 @@ import { toast } from '../components/ui/toast';
 import { useConfirm } from '../components/ui/confirm-dialog';
 
 import { SystemDetailDrawer } from '../components/systems/SystemDetailDrawer';
-import { CreateUpdateSystemModal } from '../components/systems/CreateUpdateSystemModal';
 import { AssignSystemModal } from '../components/systems/AssignSystemModal';
 import {
   apiErrorMessage,
@@ -27,6 +26,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 
 export default function SystemsPage() {
   const confirm = useConfirm();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
 
   const [search, setSearch] = useState('');
@@ -89,10 +89,6 @@ export default function SystemsPage() {
     );
   });
 
-  // Editor (create/update) modal
-  const [editorOpen, setEditorOpen] = useState(false);
-  const [editingSystem, setEditingSystem] = useState<SystemWithOrganisation | null>(null);
-
   // Assign / transfer modal
   const [assignOpen, setAssignOpen] = useState(false);
 
@@ -105,23 +101,11 @@ export default function SystemsPage() {
   const busy = deleteSystemState.isLoading;
 
   function openCreate() {
-    setEditingSystem(null);
-    setEditorOpen(true);
+    navigate('/asset-manager/new');
   }
 
   function openEdit(system: SystemWithOrganisation) {
-    setEditingSystem(system);
-    setEditorOpen(true);
-  }
-
-  function closeEditor() {
-    setEditorOpen(false);
-    setEditingSystem(null);
-  }
-
-  function handleSaved(systemId: string) {
-    closeEditor();
-    setParams({ tab: editingSystem?.employeeId ? 'grid' : 'inventory', system: systemId });
+    navigate(`/asset-manager/${encodeURIComponent(system.id)}/edit`);
   }
 
   async function deleteSelectedSystem(system: SystemWithOrganisation) {
@@ -331,14 +315,6 @@ export default function SystemsPage() {
       {/* ============================================================
           MODALS
       ============================================================ */}
-
-      <CreateUpdateSystemModal
-        open={editorOpen}
-        system={editingSystem}
-        organisations={organisations}
-        onClose={closeEditor}
-        onSaved={handleSaved}
-      />
 
       <AssignSystemModal
         open={assignOpen}

@@ -11,10 +11,12 @@ import { useAccess } from '../simple/access';
 // first page open quickly instead of downloading the whole app.
 const Dashboard = lazy(() => import('../pages/Dashboard'));
 const AssetManager = lazy(() => import('../pages/AssetManager'));
+const WorkstationEditor = lazy(() => import('../pages/WorkstationEditor'));
 const AssetCategories = lazy(() => import('../pages/AssetCategories'));
 const RepairMaintenance = lazy(() => import('../pages/RepairMaintenance'));
 const Inventory = lazy(() => import('../pages/Inventory'));
 const AssetCreate = lazy(() => import('../pages/AssetCreate'));
+const AssetMerge = lazy(() => import('../pages/AssetMerge'));
 const PeopleDirectory = lazy(() => import('../pages/PeopleDirectory'));
 const Reports = lazy(() => import('../pages/Reports'));
 const RolesPermissions = lazy(() => import('../pages/RolesPermissions'));
@@ -166,10 +168,14 @@ export default function AppRoutes() {
           {/* Older QR labels point here. */}
           <Route path="/scan/:code" element={<CardPage />} />
           <Route path="/asset-manager" element={<AssetManager />} />
+          <Route path="/asset-manager/new" element={<WorkstationEditor />} />
+          <Route path="/asset-manager/:systemId/edit" element={<WorkstationEditor />} />
           <Route path="/systems" element={<SystemsRedirect />} />
           <Route path="/repair-maintenance" element={<RepairMaintenance />} />
           <Route path="/inventory" element={<Inventory />} />
           <Route path="/inventory/new" element={<AssetCreate />} />
+          <Route path="/inventory/merge" element={<AssetMerge key="select" />} />
+          <Route path="/inventory/:assetId/merge" element={<AssetMerge key="asset" />} />
           <Route path="/inventory/:assetId/edit" element={<AssetCreate />} />
           <Route path="/employees" element={<PeopleDirectory />} />
           <Route path="/reports" element={<Reports />} />
