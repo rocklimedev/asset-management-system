@@ -16,6 +16,8 @@ import { ZohoAuthModule } from '../zoho-auth/zoho-auth.module';
 import { IntegrationStore } from './integration.store';
 import { Connector, ZohoMailConnector, ZohoCliqConnector } from './zoho.providers';
 import { ZohoHttpService } from './zoho-http.service';
+import { CliqNotifications } from './cliq-notifications.service';
+import { CliqNotificationsController } from './cliq-notifications.controller';
 
 @Injectable()
 export class ConnectorRegistry {
@@ -128,8 +130,8 @@ export class ZohoHealthController {
 }
 @Module({
   imports: [ZohoAuthModule],
-  providers: [ZohoHttpService, ZohoMailConnector, ZohoCliqConnector, ConnectorRegistry],
-  controllers: [ConnectorsController, ZohoHealthController],
-  exports: [ConnectorRegistry, ZohoAuthModule],
+  providers: [ZohoHttpService, ZohoMailConnector, ZohoCliqConnector, ConnectorRegistry, CliqNotifications],
+  controllers: [ConnectorsController, ZohoHealthController, CliqNotificationsController],
+  exports: [ConnectorRegistry, ZohoAuthModule, CliqNotifications],
 })
 export class ConnectorsModule {}

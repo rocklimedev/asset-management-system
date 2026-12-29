@@ -73,7 +73,7 @@ export class SystemsService {
           {
             model: AssetUnit,
             as: 'assetUnit',
-            attributes: ['id', 'unitCode', 'serialNumber', 'status', 'cellularIdentities'],
+            attributes: ['id', 'unitCode', 'deviceId', 'serialNumber', 'status', 'cellularIdentities'],
             required: false,
           },
           {
@@ -108,6 +108,8 @@ export class SystemsService {
                     [Op.like]: `%${search.trim()}%`,
                   },
                 },
+                { deviceId: { [Op.like]: `%${search.trim()}%` } },
+                { serialNumber: { [Op.like]: `%${search.trim()}%` } },
               ],
             }
           : {}),

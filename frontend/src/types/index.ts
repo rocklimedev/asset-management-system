@@ -133,6 +133,8 @@ export interface AssetHistoryEntry {
 export type AssetHistory = AssetHistoryEntry;
 
 export interface SystemRecord {
+  deviceId?: string | null;
+  serialNumber?: string | null;
   organisationId?: string | null;
   attachments?: import('../services/api/asset.api').RecordAttachment[] | null;
   computerParts?: string | null;
@@ -152,6 +154,8 @@ export interface SystemRecord {
 }
 
 export interface SystemInput {
+  deviceId?: string | null;
+  serialNumber?: string | null;
   computerParts?: string | null;
   accessories?: string | null;
   categoryId?: string | null;

@@ -12,6 +12,7 @@ import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../ui/dialog';
 import { toast } from '../ui/toast';
+import { workstationIdentitySearch } from '../../types/systems';
 
 // ============================================================
 // TYPES
@@ -72,7 +73,7 @@ export function SystemPool({ open, employee, onClose }: SystemPoolProps) {
     }
 
     return unassigned.filter((system) =>
-      `${system.name} ${system.systemTag}`.toLowerCase().includes(query),
+      `${system.name} ${system.systemTag} ${workstationIdentitySearch(system)}`.toLowerCase().includes(query),
     );
   }, [unassigned, search]);
 

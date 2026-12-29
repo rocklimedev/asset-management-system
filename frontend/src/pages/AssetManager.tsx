@@ -14,7 +14,7 @@ import { Button } from '../components/ui/button';
 import { useConfirm } from '../components/ui/confirm-dialog';
 import { toast } from '../components/ui/toast';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { apiErrorMessage, type SystemWithOrganisation } from '../types/systems';
+import { apiErrorMessage, compareWorkstationTags, workstationIdentitySearch, type SystemWithOrganisation } from '../types/systems';
 
 export default function AssetManager() {
   const navigate = useNavigate();
@@ -47,7 +47,7 @@ export default function AssetManager() {
 
       const matchesSearch =
         !query ||
-        `${system.name} ${system.systemTag} ${system.category?.name ?? ''} ${system.employee?.name ?? ''} ${
+        `${system.name} ${system.systemTag} ${workstationIdentitySearch(system)} ${system.category?.name ?? ''} ${system.employee?.name ?? ''} ${
           system.organisation?.name ?? ''
         }`
           .toLowerCase()
@@ -58,8 +58,7 @@ export default function AssetManager() {
 
       return matchesSearch && matchesOrganisation;
     })
-    // Unassigned computers first: those are the ones still waiting for someone.
-    .sort((a, b) => Number(Boolean(a.employeeId)) - Number(Boolean(b.employeeId)));
+    .sort(compareWorkstationTags);
 
   function openComputer(systemId: string) {
     setParams((prev) => {

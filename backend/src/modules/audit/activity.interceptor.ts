@@ -11,6 +11,7 @@ const ENTITIES: Record<string, string> = {
   OrganisationsController: 'Organisation',
   AssetAssignmentController: 'AssetAssignment',
   AuthController: 'Account',
+  CliqNotificationsController: 'CliqNotifications',
 };
 
 @Injectable()

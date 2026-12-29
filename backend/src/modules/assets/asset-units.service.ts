@@ -20,6 +20,7 @@ import { Employee, EmployeeStatus } from '../organisation/models/employees.model
 import { Location } from '../organisation/models/location.model';
 import { System } from './models/system.model';
 
+import { CliqNotifications } from '../connectors/cliq-notifications.service';
 import { AuditService } from '@/modules/audit/audit.service';
 import { AuthUser } from '@/common/decorator/current-user.decorator';
 
@@ -51,6 +52,7 @@ export class AssetUnitsService {
     private readonly sequelize: Sequelize,
 
     private readonly audit: AuditService,
+    private readonly notifications: CliqNotifications,
   ) {}
 
   // ============================================================
@@ -381,6 +383,7 @@ export class AssetUnitsService {
         t,
       );
 
+      await this.notifications.asset(t, actor.name, asset, null, unit.status, unit, unit.notes);
       return this.assetUnitModel.findByPk(unit.id, {
         include: this.unitInclude,
         transaction: t,
@@ -581,6 +584,7 @@ export class AssetUnitsService {
       // --------------------------------------------------------
 
       if (data.status !== undefined && data.status !== previousStatus) {
+        await this.notifications.asset(t, actor.name, asset, previousStatus, data.status, unit, data.notes);
         await this.assetHistoryModel.create(
           {
             assetId: unit.assetId,
@@ -1049,9 +1053,11 @@ export class AssetUnitsService {
         t,
       );
 
+      const asset = await this.assetModel.findByPk(unit.assetId, { transaction: t });
+      if (asset) await this.notifications.asset(t, actor.name, asset, previousStatus, status, unit, notes);
       await this.syncParentAsset(unit.assetId, t);
 
-      return this.findOne(id);
+      return this.assetUnitModel.findByPk(id, { include: this.unitInclude, transaction: t });
     });
   }
 

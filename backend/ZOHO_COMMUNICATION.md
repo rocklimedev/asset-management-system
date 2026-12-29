@@ -418,3 +418,25 @@ New: the three module directories above, migration
 Modified: `src/app.module.ts` (module and safe error filter registration), `package.json`
 (migration/test commands), `.env.example` (configuration). Existing employee/auth/RBAC
 implementations and frontend were reused without redesign.
+
+## Cliq notifications and workstation identifiers
+
+Run from the backend before starting the updated server:
+
+```sh
+npm run migrate:cliq
+npm run build
+```
+
+The migration is repeatable and adds nullable workstation identifiers, a notification configuration record and a durable delivery queue. It does not enable notifications or send anything. Existing Zoho communication tables must already exist (run `npm run migrate:communication` if this installation has not configured Zoho).
+
+1. Go to Settings → Connectors, reconnect the organisation's Zoho account to authorize the new `ZohoCliq.Webhooks.CREATE` scope.
+2. Under Cliq notifications, enter a private channel's unique name (More Info → Connectors) or a group chat's ID. The connected account must be a member.
+3. Save, send a test message, then enable automatic notifications. Ensure the Zoho Cliq connector is enabled.
+4. Check Delivery activity for failures or uncertain sends. Check Cliq before retrying to avoid duplicates.
+
+Notifications are queued with the database transaction and delivered approximately every five seconds during normal operation. Repair, lost, damaged, retired and disposed status changes send one message per affected physical unit (or an asset-level message if no physical units exist). Re-saving the same status does not notify. New IT requests include their request number, title/details and link; closing replies to the opening message using its saved ID. If the opening was never queued (notifications disabled at creation), the closure posts a standalone message with the same request number. Queued messages retain their destination; replies use the original conversation. Disabling pauses queued deliveries and suppresses new events. No photos or stored credentials are copied to Cliq; request comments and details are visible to the destination's members.
+
+Cliq Mini is available in the app header and uses a separate, per-user online OAuth session to read conversation previews (not the administrator token). Set `APP_PUBLIC_URL` to the actual frontend origin, e.g. `http://localhost:5173` when local. The Zoho OAuth redirect URI remains the backend `/api/integrations/zoho/auth/callback`; the backend routes Mini callbacks to the frontend's static callback page. Users can open Cliq to reply; the mini widget is read-only.
+
+API references: https://www.zoho.com/cliq/help/restapi/v2/messages/ and https://www.zoho.com/cliq/help/restapi/v3/chats/

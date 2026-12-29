@@ -229,7 +229,7 @@ export class SimpleService {
       this.rows(`SELECT m.id AS assignmentId, a.id, a.name, a.image_url AS logoUrl FROM software_license_assignments m
                  JOIN systems s ON s.id=m.system_id JOIN assets a ON a.id=m.asset_id
                  WHERE s.employee_id=:id AND m.assignment_status='ACTIVE' ORDER BY a.name`, { id }),
-      this.rows(`SELECT s.id, s.name, s.systemTag, c.name AS type, s.computerParts, s.accessories,
+      this.rows(`SELECT s.id, s.name, s.systemTag, c.name AS type, s.computerParts, s.accessories, s.deviceId, s.serialNumber,
                    sp.processor, sp.ram, sp.local_storage AS storage, sp.graphics_card AS graphicsCard,
                    sp.motherboard, sp.power_supply AS powerSupply, sp.monitor, sp.monitor_size AS monitorSize,
                    sp.operating_system AS operatingSystem, sp.os_version AS osVersion
@@ -375,6 +375,8 @@ export class SimpleService {
       const main = primary.length === 1 ? equipment(primary[0]) : null;
       const details = [
         ['Workstation name', main && computer.name !== main.name ? computer.name : null],
+        ['Device ID', computer.deviceId],
+        ['Workstation serial number', main?.serial && computer.serialNumber !== main.serial ? computer.serialNumber : null],
         ['Processor', computer.processor], ['RAM', computer.ram], ['Storage', computer.storage],
         ['Graphics card', computer.graphicsCard], ['Motherboard', computer.motherboard],
         ['Power supply', computer.powerSupply], ['Recorded monitor', computer.monitor],
@@ -383,8 +385,8 @@ export class SimpleService {
         ['Recorded accessories', computer.accessories],
       ].filter(([, value]) => typeof value === 'string' && value.trim()).map(([label, value]) => `${label}: ${value.trim()}`);
       items.push({
-        name: computer.name, type: computer.type ?? 'Workstation', serial: null, code: null, unitId: null,
-        ...main, systemTag: computer.systemTag, details,
+        name: computer.name, type: computer.type ?? 'Workstation', code: null, unitId: null,
+        ...main, serial: main?.serial ?? computer.serialNumber ?? null, systemTag: computer.systemTag, details,
       });
       for (const component of computer.equipment) {
         const item = equipment(component);

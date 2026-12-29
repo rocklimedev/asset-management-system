@@ -5,6 +5,7 @@ import { Link, useLocation } from 'react-router-dom';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 
 import { CommandPalette } from './CommandPalette';
+import { CliqMini } from './CliqMini';
 import { ThemeToggle } from './ThemeToggle';
 import { crumbsFor } from './nav-config';
 import { useAuth } from '../../services/context/AuthContext';
@@ -133,6 +134,7 @@ export function Header({ onMobileMenu }: { onMobileMenu: () => void }) {
           </button>}
         </div>
 
+        {user?.id && <CliqMini key={user.id} id={user.id} />}
         <ThemeToggle />
 
         {/* ACCOUNT */}

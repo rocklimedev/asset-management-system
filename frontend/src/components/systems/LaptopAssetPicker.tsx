@@ -8,7 +8,7 @@ import {
 import type { SystemRecord } from '../../services/api/asset.api';
 import { Input } from '../ui/input';
 
-export type LaptopSelection = { assetId: string; assetUnitId: string } | null;
+export type LaptopSelection = { assetId: string; assetUnitId: string; deviceId?: string | null; serialNumber?: string | null } | null;
 type Props = {
   categoryId: string;
   value: LaptopSelection;
@@ -26,7 +26,8 @@ export function LaptopAssetPicker({ categoryId, value, onChange, system, disable
   );
   const linked =
     system?.assignments?.filter(
-      (assignment) => assignment.status === 'ACTIVE' && assignment.asset?.categoryId === categoryId,
+      (assignment) => assignment.status === 'ACTIVE' &&
+        (assignment.asset?.categoryId === categoryId || assignment.asset?.category?.name.trim().toLowerCase() === 'laptop'),
     ) ?? [];
   const {
     currentData: pool,
@@ -125,7 +126,10 @@ export function LaptopAssetPicker({ categoryId, value, onChange, system, disable
                 required
                 value={value.assetUnitId}
                 disabled={disabled || loadingUnits || unitsError}
-                onChange={(event) => onChange({ ...value, assetUnitId: event.target.value })}
+                onChange={(event) => {
+                  const unit = units?.find((item) => item.id === event.target.value);
+                  onChange({ assetId: value.assetId, assetUnitId: event.target.value, deviceId: unit?.deviceId, serialNumber: unit?.serialNumber });
+                }}
                 className="h-10 w-full rounded-md border bg-background px-3 text-sm"
               >
                 <option value="">Select the physical laptop</option>

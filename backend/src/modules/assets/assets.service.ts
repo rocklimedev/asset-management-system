@@ -14,6 +14,7 @@ import { Includeable, IncludeOptions, Op, Transaction, WhereOptions } from 'sequ
 import { Sequelize } from 'sequelize-typescript';
 import { OnEvent } from '@nestjs/event-emitter';
 
+import { CliqNotifications } from '../connectors/cliq-notifications.service';
 import { AuditService } from '@/modules/audit/audit.service';
 import { AuthUser } from '@/common/decorator/current-user.decorator';
 
@@ -105,6 +106,7 @@ export class AssetsService {
     private readonly audit: AuditService,
 
     private readonly systemsService: SystemsService,
+    private readonly notifications: CliqNotifications,
   ) {}
 
   // ============================================================
@@ -128,6 +130,7 @@ export class AssetsService {
         const assignment = await this.assetAssignmentModel.findOne({ where: { assetUnitId: unit.id, status: AssignmentStatus.ACTIVE }, transaction });
         if (assignment) throw new BadRequestException('Return assigned units first.');
         await unit.update({ status: AssetUnitStatus.DISPOSED, notes: [unit.notes, notes].filter(Boolean).join('\n') }, { transaction });
+        await this.notifications.asset(transaction, actor.name, asset, AssetUnitStatus.AVAILABLE, AssetUnitStatus.DISPOSED, unit, notes);
         await this.assetHistoryModel.create({ assetId: id, assetUnitId: unit.id, action: dto.action === 'GIVE_AWAY' ? 'ASSET_GIVEN_AWAY' : 'ASSET_DISCARDED', performedBy: actor.name, fromValue: unit.unitCode, toValue: 'DISPOSED', notes } as AssetHistory, { transaction });
       }
       await this.refreshAssetAssignmentState(id, transaction);
@@ -926,11 +929,13 @@ export class AssetsService {
       // CREATE PHYSICAL UNITS
       // ========================================================
 
-      await this.createAssetUnits(asset, quantity, t, {
+      const createdUnits = await this.createAssetUnits(asset, quantity, t, {
         assigned: Boolean(dto.assignEmployeeId),
         serialNumber: dto.serialNumber ?? null,
         initialUnits: dto.initialUnits,
       });
+      for (const unit of createdUnits) await this.notifications.asset(t, actor.name, asset, null, unit.status, unit, unit.notes);
+      if (!createdUnits.some(unit => unit.status === String(asset.status))) await this.notifications.asset(t, actor.name, asset, null, asset.status, undefined, dto.notes);
 
       // ========================================================
       // SOFTWARE LICENSE
@@ -1246,12 +1251,14 @@ export class AssetsService {
             if (unit.status === String(dto.status)) continue;
             const previousStatus = unit.status;
             await unit.update({ status: dto.status as unknown as AssetUnitStatus }, { transaction: t });
+            await this.notifications.asset(t, actor.name, lockedAsset, previousStatus, dto.status, unit, dto.notes);
             await this.assetHistoryModel.create({
               assetId: id, assetUnitId: unit.id, action: 'UNIT_STATUS_CHANGED',
               performedBy: actor.name, fromValue: previousStatus, toValue: dto.status,
               notes: 'Status updated from Inventory.',
             } as AssetHistory, { transaction: t });
           }
+          if (!units.length) await this.notifications.asset(t, actor.name, lockedAsset, previousStatus, dto.status, undefined, dto.notes);
           updateData.quantityAssigned = 0;
         }
         updateData.status = dto.status;
@@ -2692,6 +2699,8 @@ export class AssetsService {
         },
       );
 
+      const asset = await this.assetModel.findByPk(assetId, { transaction: t });
+      if (asset) await this.notifications.asset(t, actor.name, asset, previousStatus, status, unit, notes);
       // Refresh aggregate compatibility fields.
 
       await this.refreshAssetAssignmentState(assetId, t);

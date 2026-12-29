@@ -1,4 +1,5 @@
-import { Controller, Get, Header, Post, Query } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Header, Post, Query, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { IsOptional, IsString, MaxLength } from 'class-validator';
 import { CurrentUser, AuthUser } from '../../common/decorator/current-user.decorator';
 import { RequirePermissions } from '../../common/decorator/roles.decorator';
@@ -31,8 +32,18 @@ export class ZohoAuthController {
   @Public()
   @Header('Cache-Control', 'no-store')
   @Header('Referrer-Policy', 'no-referrer')
-  callback(@Query() query: OAuthCallbackDto) {
-    return this.auth.callback(query.state, query.code, query.error);
+  callback(@Query() query: OAuthCallbackDto, @Res() response?: Response) {
+    if (/^mini\.[\w-]{43}$/.test(query.state)) {
+      const url = new URL('/cliq-mini-callback.html', process.env.APP_PUBLIC_URL || 'https://itos.spsyndicate.net');
+      if (url.protocol !== 'https:' && !(url.protocol === 'http:' && url.hostname === 'localhost'))
+        throw new BadRequestException('Invalid app URL.');
+      url.hash = new URLSearchParams({ state: query.state.slice(5), code: query.error ? '' : query.code || '' }).toString();
+      if (!response) throw new BadRequestException('Missing OAuth response.');
+      response.redirect(303, url.href);
+      return;
+    }
+    const result = this.auth.callback(query.state, query.code, query.error);
+    return response ? Promise.resolve(result).then(data => response.json(data)) : result;
   }
   @Get('status')
   @Header('Cache-Control', 'no-store')

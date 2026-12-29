@@ -9,7 +9,7 @@ const { renderToStaticMarkup } = require('react-dom/server');
 let poolQuery, unitQuery;
 let categories = [{ id: 'laptops', name: 'Laptop' }, { id: 'desktops', name: 'Desktop PC' }];
 let pool = { items: [{ id: 'asset', name: 'Finance laptop', quantityAvailable: 1 }], totalPages: 1 };
-let units = [{ id: 'available', status: 'AVAILABLE', unitCode: 'LAP-001', serialNumber: 'SERIAL-1' }, { id: 'assigned', status: 'ASSIGNED', unitCode: 'BUSY-LAPTOP' }];
+let units = [{ id: 'available', status: 'AVAILABLE', unitCode: 'LAP-001', serialNumber: 'SERIAL-1', deviceId: 'DEVICE-1' }, { id: 'assigned', status: 'ASSIGNED', unitCode: 'BUSY-LAPTOP' }];
 const api = {
   useGetAssetCategoriesQuery: () => ({ data: categories }),
   useGetAssetPoolQuery: (query, options) => { poolQuery = { query, options }; return { currentData: pool }; },
@@ -54,6 +54,7 @@ test('physical laptop choices exclude assigned units and show identifying serial
   assert.equal(unitQuery.id, 'asset');
   assert.match(html, /LAP-001/);
   assert.match(html, /SERIAL-1/);
+  assert.match(html, /DEVICE-1/);
   assert.doesNotMatch(html, /BUSY-LAPTOP/);
 });
 test('editing a linked laptop shows current assignment without offering duplicate stock', () => {

@@ -150,6 +150,7 @@ export class ZohoCliqConnector implements Connector {
       'channels.remove',
       'bots.list',
       'bots.details',
+      'messages.send',
     ] as const;
   }
   connect(actorId: string) {
@@ -194,6 +195,15 @@ export class ZohoCliqConnector implements Connector {
       throw new ZohoFailure('CLIQ_INVITATION_REJECTED');
     // Success_users means invitation accepted by API, not an active user.
     return this.lookup(email);
+  }
+  async postNotification(type: 'channel' | 'chat', destination: string, text: string, replyTo?: string): Promise<string> {
+    const base = type === 'chat' ? 'chats' : 'channelsbyname';
+    const result = await this.http.request(this.provider, `/api/v2/${base}/${encodeURIComponent(destination)}/message`, 'POST', {
+      text, sync_message: true, ...(replyTo ? { reply_to: replyTo } : {}),
+    });
+    const id = result.message_id ?? result.data?.message_id ?? result.data?.id ?? result.id;
+    if (typeof id !== 'string' || !id) throw new ZohoFailure('MESSAGE_ID_UNCONFIRMED', true);
+    return id;
   }
   channels() {
     return this.http.paged('/api/v2/channels?limit=100', 'channels');

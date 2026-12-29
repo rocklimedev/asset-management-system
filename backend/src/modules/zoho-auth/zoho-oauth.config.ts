@@ -10,6 +10,7 @@ export const REQUIRED_SCOPES = [
   'ZohoCliq.Channels.READ',
   'ZohoCliq.Channels.UPDATE',
   'ZohoCliq.Bots.READ',
+  'ZohoCliq.Webhooks.CREATE',
 ];
 const CENTERS: Record<string, string> = {
   us: 'zoho.com',

@@ -28,6 +28,7 @@ import { toast } from '../../components/ui/toast';
 import {
   specsToForm,
   apiErrorMessage,
+  getWorkstationIdentity,
   type OrganisationInfo,
   type SpecsForm,
   type SystemWithOrganisation,
@@ -43,6 +44,8 @@ type Props = {
 };
 
 type EditorState = {
+  deviceId: string;
+  serialNumber: string;
   computerParts: string;
   accessories: string;
   categoryId: string;
@@ -53,6 +56,8 @@ type EditorState = {
 };
 
 const emptyEditor: EditorState = {
+  deviceId: '',
+  serialNumber: '',
   computerParts: '',
   accessories: '',
   categoryId: '',
@@ -83,6 +88,8 @@ export function WorkstationForm({ system, organisations, initialSpecs, onClose, 
     system
       ? {
           categoryId: system.categoryId ?? '',
+          deviceId: system.deviceId ?? '',
+          serialNumber: system.serialNumber ?? '',
           name: system.name,
           computerParts: system.computerParts ?? '',
           accessories: system.accessories ?? '',
@@ -93,6 +100,9 @@ export function WorkstationForm({ system, organisations, initialSpecs, onClose, 
       : { ...emptyEditor, systemTag: `COMP-${Date.now().toString(36).slice(-5).toUpperCase()}` },
   );
   const [specsForm, setSpecsForm] = useState<SpecsForm>(() => specsToForm(initialSpecs));
+  const linkedIdentity = system && editor.categoryId === system.categoryId ? getWorkstationIdentity(system) : undefined;
+  const selectedIdentity = laptop?.assetUnitId ? laptop : undefined;
+  const inheritedIdentity = selectedIdentity ?? (linkedIdentity?.linkedLaptopCount ? linkedIdentity : undefined);
 
   const [create, createState] = useCreateSystemMutation();
   const [update, updateState] = useUpdateSystemMutation();
@@ -125,6 +135,10 @@ export function WorkstationForm({ system, organisations, initialSpecs, onClose, 
     try {
       const body = {
         categoryId: editor.categoryId,
+        ...(!inheritedIdentity ? {
+          deviceId: editor.deviceId.trim() || null,
+          serialNumber: editor.serialNumber.trim() || null,
+        } : {}),
         name: editor.name.trim(),
         computerParts: editor.computerParts.trim() || null,
         accessories: editor.accessories.trim() || null,
@@ -242,6 +256,11 @@ export function WorkstationForm({ system, organisations, initialSpecs, onClose, 
               </div>
             </div>
 
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div><Label htmlFor="workstation-device-id">Device ID</Label><Input id="workstation-device-id" maxLength={255} value={inheritedIdentity ? inheritedIdentity.deviceId ?? '' : editor.deviceId} readOnly={Boolean(inheritedIdentity)} onChange={(e) => setEditor((c) => ({ ...c, deviceId: e.target.value }))} /></div>
+              <div><Label htmlFor="workstation-serial-number">Serial number</Label><Input id="workstation-serial-number" maxLength={255} value={inheritedIdentity ? inheritedIdentity.serialNumber ?? '' : editor.serialNumber} readOnly={Boolean(inheritedIdentity)} onChange={(e) => setEditor((c) => ({ ...c, serialNumber: e.target.value }))} /></div>
+              {inheritedIdentity && <p className="text-xs text-muted-foreground sm:col-span-2">These identifiers come from the laptop unit. Edit them in Inventory.</p>}
+            </div>
             <div className="space-y-2">
               <Label htmlFor="system-organisation">Organisation</Label>
 

@@ -46,6 +46,12 @@ export class System extends Model<System> {
   })
   name!: string;
 
+  @Column({ type: DataType.STRING(255), allowNull: true })
+  deviceId!: string | null;
+
+  @Column({ type: DataType.STRING(255), allowNull: true })
+  serialNumber!: string | null;
+
   @Column({ type: DataType.JSON, allowNull: true })
   attachments!: import('../record-attachments.service').RecordAttachment[] | null;
   @Column({ type: DataType.TEXT, allowNull: true })
