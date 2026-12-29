@@ -40,3 +40,60 @@ test('person detail groups active workstation equipment separately from direct c
   ]);
   assert.deepEqual(result.apps, [{ id: 'app' }]);
 });
+
+const actor = { id: 'admin', name: 'IT Admin' };
+function formService(items, computers) {
+  const service = new SimpleService({
+    async query(sql, { replacements }) {
+      assert.match(sql, /FROM users u JOIN employees e/);
+      assert.equal(replacements.id, actor.id);
+      return [{ designation: 'IT Manager' }];
+    },
+  }, {}, {}, {}, {}, {});
+  service.person = async (id) => ({ id, name: 'Employee', code: 'EMP-001', company: 'Example', items, computers });
+  return service;
+}
+const piece = (unitId, name, type, extra = {}) => ({ assignmentId: `assignment-${unitId}`, unitId, name, type, serial: `SN-${unitId}`, code: `CODE-${unitId}`, ...extra });
+
+test('current handover includes direct assets, workstations, specs and active linked equipment without duplicate physical units', async () => {
+  const phone = piece('phone', 'Phone', 'Mobile');
+  const laptop = piece('laptop', 'ThinkPad T14', 'Laptop');
+  const monitor1 = piece('monitor-1', 'Dell monitor', 'Monitor');
+  const monitor2 = piece('monitor-2', 'Dell monitor', 'Monitor');
+  const keyboard = piece(null, 'Keyboard', 'Keyboard', { assignmentId: 'legacy-keyboard', serial: null, code: null });
+  const service = formService([phone, { ...laptop, assignmentId: 'old-direct' }], [
+    { name: 'Design laptop', type: 'Laptop', systemTag: 'LAP-01', processor: 'Core i7', ram: '16 GB', storage: '512 GB SSD', graphicsCard: '  ', accessories: 'Charger', cloudStoragePassword: 'secret', equipment: [laptop, monitor1, monitor2] },
+    { name: 'Design PC', type: 'Desktop PC', systemTag: 'PC-02', computerParts: 'Extra fan', equipment: [keyboard] },
+  ]);
+  const form = await service.currentForm('person', actor);
+  assert.equal(form.kind, 'HANDOVER');
+  assert.equal(form.number, null);
+  assert.equal(form.byTitle, 'IT Manager');
+  assert.deepEqual(form.items.map(i => i.name), ['ThinkPad T14', 'Dell monitor', 'Dell monitor', 'Design PC', 'Keyboard', 'Phone']);
+  assert.deepEqual(form.items.map(i => i.systemTag), ['LAP-01', 'LAP-01', 'LAP-01', 'PC-02', 'PC-02', undefined]);
+  assert.equal(form.items[0].unitId, 'laptop');
+  assert.equal(form.items[0].serial, 'SN-laptop');
+  assert.equal(form.items[0].code, 'CODE-laptop');
+  assert.deepEqual(form.items[0].details, ['Workstation name: Design laptop', 'Processor: Core i7', 'RAM: 16 GB', 'Storage: 512 GB SSD', 'Recorded accessories: Charger']);
+  assert.deepEqual(form.items[3].details, ['Recorded parts: Extra fan']);
+  assert.equal(form.items[4].unitId, null);
+  assert.doesNotMatch(JSON.stringify(form), /secret/);
+});
+
+test('current handover supports a workstation-only employee, including a linked desktop as one item', async () => {
+  const desktop = piece('desktop', 'Custom PC', 'Desktop PC');
+  const form = await formService([], [
+    { name: 'Design PC', type: 'Desktop PC', systemTag: 'PC-01', equipment: [desktop] },
+    { name: 'Unlinked PC', type: 'Desktop PC', systemTag: 'PC-02', equipment: [] },
+  ]).currentForm('person', actor);
+  assert.deepEqual(form.items.map(i => [i.name, i.systemTag, i.unitId]), [
+    ['Custom PC', 'PC-01', 'desktop'], ['Unlinked PC', 'PC-02', null],
+  ]);
+});
+
+test('current handover preserves direct-only and empty forms', async () => {
+  const direct = piece('phone', 'Phone', 'Mobile');
+  const form = await formService([direct], []).currentForm('person', actor);
+  assert.deepEqual(form.items, [{ name: 'Phone', type: 'Mobile', serial: 'SN-phone', code: 'CODE-phone', unitId: 'phone' }]);
+  assert.deepEqual((await formService([], []).currentForm('person', actor)).items, []);
+});

@@ -68,6 +68,18 @@ test('saving the current aggregate status preserves mixed physical unit statuses
   assert.equal(writes.length, 0);
 });
 
+test('asset metadata edit stores low-stock threshold without changing assignments or units', async () => {
+  const { service, asset, units, writes } = fixture({ status: 'ASSIGNED', unitStatuses: ['ASSIGNED'], active: 1 });
+  await service.update('asset', { name: 'Renamed', reorderLevel: 0 }, actor);
+  assert.equal(asset.name, 'Renamed');
+  assert.equal(asset.reorderLevel, 0);
+  assert.equal(asset.status, 'ASSIGNED');
+  assert.equal(units[0].status, 'ASSIGNED');
+  assert.equal(writes.length, 0);
+  await service.update('asset', { reorderLevel: null }, actor);
+  assert.equal(asset.reorderLevel, null);
+});
+
 test('idle is manual and preserves physical unit availability and maintenance history', async () => {
   const { service, asset, writes, history } = fixture({ unitStatuses: ['AVAILABLE', 'REPAIR'] });
   await service.update('asset', { status: 'IDLE' }, actor);

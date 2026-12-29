@@ -903,6 +903,8 @@ export class AssetsService {
 
           quantity,
 
+          reorderLevel: dto.reorderLevel ?? null,
+
           quantityAssigned: dto.assignEmployeeId ? 1 : 0,
 
           status: dto.assignEmployeeId
@@ -1061,7 +1063,7 @@ export class AssetsService {
   async update(id: string, dto: UpdateAssetDto, actor: AuthUser) {
     const existing = await this.findOne(id);
 
-    const organisationId = dto.organisationId ?? existing.organisationId;
+    const organisationId = dto.organisationId !== undefined ? dto.organisationId : existing.organisationId;
 
     // ORGANISATION
 
@@ -1098,7 +1100,7 @@ export class AssetsService {
     // LOCATION
 
     if (dto.locationId !== undefined || dto.organisationId !== undefined) {
-      const locationId = dto.locationId ?? existing.locationId;
+      const locationId = dto.locationId !== undefined ? dto.locationId : existing.locationId;
 
       if (locationId) {
         const location = await this.locationModel.findByPk(locationId);
@@ -1193,6 +1195,8 @@ export class AssetsService {
       }
 
       if (dto.purchasePrice !== undefined) updateData.purchasePrice = dto.purchasePrice;
+
+      if (dto.reorderLevel !== undefined) updateData.reorderLevel = dto.reorderLevel;
 
       if (dto.vendorId !== undefined) updateData.vendorId = dto.vendorId;
 

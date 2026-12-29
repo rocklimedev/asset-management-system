@@ -21,6 +21,7 @@ import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { toast } from '../ui/toast';
 import { cn } from '@/lib/utils';
+import type { AssetCreationDraft } from '../asset-manager/CreateAssetModal';
 
 // ============================================================
 // QUICK ADD ASSET
@@ -35,7 +36,7 @@ interface QuickAddAssetProps {
   open: boolean;
   onClose: () => void;
   /** Opens the complete asset form for advanced fields. */
-  onOpenFullForm: () => void;
+  onOpenFullForm: (draft: AssetCreationDraft) => void;
 }
 
 interface CategoryOption {
@@ -111,6 +112,18 @@ export function QuickAddAsset({ open, onClose, onOpenFullForm }: QuickAddAssetPr
   }, [categories, categoryId]);
 
   const finalQuantity = several ? Math.max(2, Math.floor(quantity) || 2) : 1;
+
+  function openFullRecord() {
+    if (saving || savedId.current) return;
+    if (attachments.files.length) {
+      toast.add({ title: 'Select attachments again on the creation page', type: 'info' });
+    }
+    onOpenFullForm({
+      name, kind, categoryId, quantity: finalQuantity,
+      trackingMode: several ? 'QUANTITY' : 'INDIVIDUAL',
+      assetTag, manufacturer, model, serialNumbers: several ? [] : [serialNumber],
+    });
+  }
 
   const canContinue =
     step === 1
@@ -313,7 +326,7 @@ export function QuickAddAsset({ open, onClose, onOpenFullForm }: QuickAddAssetPr
                     There are no {kind === 'SOFTWARE' ? 'software' : 'hardware'} categories yet.{' '}
                     <button
                       type="button"
-                      onClick={onOpenFullForm}
+                      onClick={openFullRecord}
                       className="font-medium text-primary underline-offset-4 hover:underline"
                     >
                       Create one in the full form
@@ -465,10 +478,11 @@ export function QuickAddAsset({ open, onClose, onOpenFullForm }: QuickAddAssetPr
         <div className="border-t border-border px-6 py-2.5 text-center">
           <button
             type="button"
-            onClick={onOpenFullForm}
+            onClick={openFullRecord}
+            disabled={saving || Boolean(savedId.current)}
             className="text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
           >
-            Need every field? Open the full form
+            Create a full asset record
           </button>
         </div>
       </DialogContent>

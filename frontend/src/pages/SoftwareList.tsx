@@ -208,7 +208,13 @@ export function SoftwareList() {
                 saveCsv(
                   'ITOS software',
                   ['Software', 'Seats', 'Used', 'Expiry', 'Cost'],
-                  (apps.data ?? []).map((a) => [a.name, a.seats, a.used, a.endsOn ? day(a.endsOn) : '', a.cost]),
+                  (apps.data ?? []).map((a) => [
+                    a.name,
+                    a.seats,
+                    a.used,
+                    a.endsOn ? day(a.endsOn) : '',
+                    a.cost,
+                  ]),
                 )
               }
             >
@@ -223,7 +229,8 @@ export function SoftwareList() {
       {attention > 0 && (
         <p className="flex items-center gap-2 text-sm font-medium text-destructive-strong">
           <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-          {attention} {attention === 1 ? 'licence has' : 'licences have'} expired or will expire soon
+          {attention} {attention === 1 ? 'licence has' : 'licences have'} expired or will expire
+          soon
         </p>
       )}
 
@@ -366,11 +373,29 @@ export function SoftwareList() {
                 onOpen={() => setSelectedId(row.id)}
                 sub={row.publisher ?? row.asset?.manufacturer}
                 white={Boolean(logo)}
-                picture={logo ? <img src={logo} alt="" loading="lazy" className="h-full w-full object-contain p-6" /> : <span aria-hidden="true" className="text-4xl font-semibold text-muted-foreground">{name[0]?.toUpperCase()}</span>}
+                picture={
+                  logo ? (
+                    <img
+                      src={logo}
+                      alt=""
+                      loading="lazy"
+                      className="h-full w-full object-contain p-6"
+                    />
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className="text-4xl font-semibold text-muted-foreground"
+                    >
+                      {name[0]?.toUpperCase()}
+                    </span>
+                  )
+                }
                 badge={<UsageBadge usage={row.usage ?? 'UNKNOWN'} />}
                 action={actionsFor(row)}
               >
-                <p className="mt-2 truncate text-xs text-muted-foreground">{licensingLabel(row.subscriptionType)} · {row.activeInstallations ?? 0} installed</p>
+                <p className="mt-2 truncate text-xs text-muted-foreground">
+                  {licensingLabel(row.subscriptionType)} · {row.activeInstallations ?? 0} installed
+                </p>
               </Tile>
             );
           })}
@@ -414,20 +439,20 @@ export function SoftwareList() {
                   >
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
-                      <Logo url={logos.get(row.asset?.id ?? '')} name={name} />
-                      <div className="min-w-0">
-                      <button
-                        type="button"
-                        className="text-left font-medium text-foreground outline-none hover:underline focus-visible:underline"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedId(row.id);
-                        }}
-                      >
-                        {name}
-                      </button>
-                      {sub ? <p className="text-xs text-muted-foreground">{sub}</p> : null}
-                      </div>
+                        <Logo url={logos.get(row.asset?.id ?? '')} name={name} />
+                        <div className="min-w-0">
+                          <button
+                            type="button"
+                            className="text-left font-medium text-foreground outline-none hover:underline focus-visible:underline"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedId(row.id);
+                            }}
+                          >
+                            {name}
+                          </button>
+                          {sub ? <p className="text-xs text-muted-foreground">{sub}</p> : null}
+                        </div>
                       </div>
                     </td>
 

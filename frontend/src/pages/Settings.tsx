@@ -314,26 +314,26 @@ export default function Settings() {
 
       {!employee && (
         <>
-      <Card className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
-        <CardHeader className="min-w-0 flex-1 flex-col gap-1 p-0">
-          <CardTitle className="flex items-center gap-2">
-            <Plug aria-hidden="true" />
-            Connectors
-          </CardTitle>
-          <CardDescription>
-            Connect Zoho Mail and Cliq, check connection health and manage access.
-          </CardDescription>
-        </CardHeader>
-        <Link to="/settings/connectors" className={buttonVariants()}>
-          Manage connectors
-          <ArrowRight aria-hidden="true" />
-        </Link>
-      </Card>
+          <Card className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+            <CardHeader className="min-w-0 flex-1 flex-col gap-1 p-0">
+              <CardTitle className="flex items-center gap-2">
+                <Plug aria-hidden="true" />
+                Connectors
+              </CardTitle>
+              <CardDescription>
+                Connect Zoho Mail and Cliq, check connection health and manage access.
+              </CardDescription>
+            </CardHeader>
+            <Link to="/settings/connectors" className={buttonVariants()}>
+              Manage connectors
+              <ArrowRight aria-hidden="true" />
+            </Link>
+          </Card>
 
-      <p className="text-sm text-muted-foreground">
-        Organisation-wide preferences, such as notification rules and transfer approvals, are not
-        configurable in this version of ITOS.
-      </p>
+          <p className="text-sm text-muted-foreground">
+            Organisation-wide preferences, such as notification rules and transfer approvals, are
+            not configurable in this version of ITOS.
+          </p>
         </>
       )}
     </div>

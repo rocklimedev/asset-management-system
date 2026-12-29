@@ -140,6 +140,11 @@ export class CreateAssetDto {
   @Min(1)
   quantity?: number;
 
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  reorderLevel?: number | null;
+
   // ==========================================================
   // ORGANISATION / CATEGORY
   // ==========================================================

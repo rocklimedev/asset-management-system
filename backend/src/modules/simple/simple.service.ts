@@ -14,6 +14,15 @@ import {
 } from './simple.dto';
 
 type Row = Record<string, any>;
+type FormItem = {
+  name: string;
+  type: string;
+  serial: string | null;
+  code: string | null;
+  unitId: string | null;
+  systemTag?: string;
+  details?: string[];
+};
 const DAY = 86400000;
 const SOON_DAYS = 30;
 const HOLDER_STATUSES = ['ACTIVE', 'ON_LEAVE'];
@@ -144,12 +153,16 @@ export class SimpleService {
       this.rows(
         `SELECT u.id, u.unit_code AS code, u.serial_number AS serial, u.status, u.notes, u.photos, l.name AS place,
            x.assignedAt AS since, e.id AS holderId, e.name AS holderName, o.name AS holderCompany,
-           sp.processor, sp.ram, s.systemTag
+           s.id AS workstationId, s.name AS workstationName, s.systemTag, sc.name AS workstationType,
+           se.id AS workstationEmployeeId, se.name AS workstationEmployeeName,
+           sp.processor, sp.ram
          FROM asset_units u LEFT JOIN locations l ON l.id=u.location_id
          LEFT JOIN asset_assignments x ON x.asset_unit_id=u.id AND x.status='ACTIVE'
-         LEFT JOIN employees e ON e.id=x.employee_id LEFT JOIN organisations o ON o.id=e.organisation_id
-         LEFT JOIN systems s ON s.id=x.system_id AND s.category_id=:cat
-         LEFT JOIN system_specs sp ON sp.system_id=s.id
+         LEFT JOIN employees e ON e.id=x.employee_id AND x.system_id IS NULL LEFT JOIN organisations o ON o.id=e.organisation_id
+         LEFT JOIN systems s ON s.id=x.system_id
+         LEFT JOIN asset_categories sc ON sc.id=s.category_id
+         LEFT JOIN employees se ON se.id=s.employee_id AND se.deletedAt IS NULL
+         LEFT JOIN system_specs sp ON sp.system_id=s.id AND s.category_id=:cat
          WHERE u.asset_id=:id AND u.status NOT IN ('DISPOSED')
          ORDER BY FIELD(u.status,'ASSIGNED','AVAILABLE','REPAIR','DAMAGED','LOST','RETIRED'), e.name, u.unit_code`, { id, cat: a.category_id }),
       this.rows(`SELECT id, asset_unit_id AS unitId, action, performedBy, fromValue, toValue, notes, createdAt
@@ -167,6 +180,11 @@ export class SimpleService {
       units: units.map((u) => ({
         id: u.id, code: u.code, serial: u.serial, status: u.status, notes: u.notes, place: u.place, photos: json<Row[]>(u.photos, []),
         holder: u.holderId ? { id: u.holderId, name: u.holderName, company: u.holderCompany, since: u.since } : null,
+        workstation: u.workstationId ? {
+          id: u.workstationId, name: u.workstationName, systemTag: u.systemTag, type: u.workstationType,
+          since: u.since,
+          employee: u.workstationEmployeeId ? { id: u.workstationEmployeeId, name: u.workstationEmployeeName } : null,
+        } : null,
         processor: u.processor, ram: u.ram,
       })),
     };
@@ -202,7 +220,8 @@ export class SimpleService {
        FROM employees e LEFT JOIN organisations o ON o.id=e.organisation_id LEFT JOIN locations l ON l.id=e.location_id
        WHERE e.id=:id AND e.deletedAt IS NULL`, { id }, 'Person not found.');
     const [items, apps, computers, components] = await Promise.all([
-      this.rows(`SELECT x.id AS assignmentId, x.assignedAt AS since, u.id AS unitId, u.serial_number AS serial, u.unit_code AS code,
+      this.rows(`SELECT x.id AS assignmentId, x.assignedAt AS since, u.id AS unitId,
+                   CASE WHEN u.id IS NULL THEN a.serialNumber ELSE u.serial_number END AS serial, u.unit_code AS code,
                    a.id AS assetId, a.name, a.image_url AS imageUrl, c.name AS type
                  FROM asset_assignments x JOIN assets a ON a.id=x.asset_id AND a.kind='HARDWARE'
                  JOIN asset_categories c ON c.id=a.category_id LEFT JOIN asset_units u ON u.id=x.asset_unit_id
@@ -211,12 +230,14 @@ export class SimpleService {
                  JOIN systems s ON s.id=m.system_id JOIN assets a ON a.id=m.asset_id
                  WHERE s.employee_id=:id AND m.assignment_status='ACTIVE' ORDER BY a.name`, { id }),
       this.rows(`SELECT s.id, s.name, s.systemTag, c.name AS type, s.computerParts, s.accessories,
-                   sp.processor, sp.ram, sp.local_storage AS storage, sp.graphics_card AS graphicsCard
+                   sp.processor, sp.ram, sp.local_storage AS storage, sp.graphics_card AS graphicsCard,
+                   sp.motherboard, sp.power_supply AS powerSupply, sp.monitor, sp.monitor_size AS monitorSize,
+                   sp.operating_system AS operatingSystem, sp.os_version AS osVersion
                  FROM systems s LEFT JOIN asset_categories c ON c.id=s.category_id
                  LEFT JOIN system_specs sp ON sp.system_id=s.id
                  WHERE s.employee_id=:id ORDER BY s.name, s.systemTag`, { id }),
       this.rows(`SELECT x.system_id AS systemId, x.id AS assignmentId, x.assignedAt AS since,
-                   u.id AS unitId, u.serial_number AS serial, u.unit_code AS code,
+                   u.id AS unitId, CASE WHEN u.id IS NULL THEN a.serialNumber ELSE u.serial_number END AS serial, u.unit_code AS code,
                    a.id AS assetId, a.name, a.image_url AS imageUrl, c.name AS type
                  FROM systems s JOIN asset_assignments x ON x.system_id=s.id AND x.status='ACTIVE'
                  JOIN assets a ON a.id=x.asset_id AND a.kind='HARDWARE'
@@ -230,7 +251,7 @@ export class SimpleService {
       equipmentByComputer.set(systemId, equipment);
     }
     const forms = await this.rows(`SELECT id, number, kind, JSON_LENGTH(items) AS count, by_name AS byName, createdAt FROM custody_forms WHERE employee_id=:id ORDER BY number DESC LIMIT 100`, { id });
-    return { ...p, id, items, apps, forms, computers: computers.map((computer) => ({ ...computer, equipment: equipmentByComputer.get(computer.id) ?? [] })) };
+    return { ...p, id, items, apps, forms, computers: computers.map((computer): Row & { equipment: Row[] } => ({ ...computer, equipment: equipmentByComputer.get(computer.id) ?? [] })) };
   }
 
   async fix() {
@@ -333,9 +354,50 @@ export class SimpleService {
   /** A handover form for everything a person holds now. It is not saved, so it has no number. */
   async currentForm(employeeId: string, actor: AuthUser) {
     const p = await this.person(employeeId);
+    const items: FormItem[] = [];
+    const seen = new Set<string>();
+    const equipment = (item: Row): FormItem | null => {
+      // Use physical identity (or the legacy assignment ID), not asset name:
+      // two identical monitors can be two different pieces of equipment.
+      const key = item.unitId ? `unit:${item.unitId}` : `assignment:${item.assignmentId}`;
+      if (seen.has(key)) return null;
+      seen.add(key);
+      return { name: item.name, type: item.type, serial: item.serial ?? null, code: item.code ?? null, unitId: item.unitId ?? null };
+    };
+    for (const computer of p.computers) {
+      const category = (computer.type ?? '').trim().toLowerCase();
+      const primary = computer.equipment.filter((item) => {
+        const type = (item.type ?? '').trim().toLowerCase();
+        return ['laptop', 'desktop pc'].includes(type) && (!category || type === category);
+      });
+      // A computer and its linked inventory laptop/desktop are one physical item.
+      // Only merge when there is an unambiguous main asset.
+      const main = primary.length === 1 ? equipment(primary[0]) : null;
+      const details = [
+        ['Workstation name', main && computer.name !== main.name ? computer.name : null],
+        ['Processor', computer.processor], ['RAM', computer.ram], ['Storage', computer.storage],
+        ['Graphics card', computer.graphicsCard], ['Motherboard', computer.motherboard],
+        ['Power supply', computer.powerSupply], ['Recorded monitor', computer.monitor],
+        ['Monitor size', computer.monitorSize], ['Operating system', computer.operatingSystem],
+        ['OS version', computer.osVersion], ['Recorded parts', computer.computerParts],
+        ['Recorded accessories', computer.accessories],
+      ].filter(([, value]) => typeof value === 'string' && value.trim()).map(([label, value]) => `${label}: ${value.trim()}`);
+      items.push({
+        name: computer.name, type: computer.type ?? 'Workstation', serial: null, code: null, unitId: null,
+        ...main, systemTag: computer.systemTag, details,
+      });
+      for (const component of computer.equipment) {
+        const item = equipment(component);
+        if (item) items.push({ ...item, systemTag: computer.systemTag });
+      }
+    }
+    for (const direct of p.items) {
+      const item = equipment(direct);
+      if (item) items.push(item);
+    }
     return {
       id: null, number: null, kind: 'HANDOVER', personId: p.id, person: { name: (p as Row).name, code: (p as Row).code, designation: (p as Row).designation, company: (p as Row).company },
-      items: p.items.map((i) => ({ name: i.name, type: i.type, serial: i.serial, code: i.code, unitId: i.unitId })), byName: actor.name, byTitle: await this.titleOf(actor), createdAt: new Date(),
+      items, byName: actor.name, byTitle: await this.titleOf(actor), createdAt: new Date(),
     };
   }
 

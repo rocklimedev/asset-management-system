@@ -383,7 +383,9 @@ export default function UsersRoles() {
                           {/* ROLE */}
 
                           <td className="px-5 py-2.5">
-                            <StatusPill tone="info">{sentence(user.role?.name) || 'No role'}</StatusPill>
+                            <StatusPill tone="info">
+                              {sentence(user.role?.name) || 'No role'}
+                            </StatusPill>
                           </td>
 
                           {/* STATUS */}

@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { Download, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useItem, usePieces, type ItemDetail, type Piece } from './api';
 import { Barcode, findPiece, saveBarcode, useHandScanner } from './barcode';
-import { Face, Head, LinkButton, Page, Panel, Pick, Problem, StatusBadge, Wait } from './kit';
+import { Head, LinkButton, Page, Panel, Pick, Problem, Wait } from './kit';
 import { day, itemIcon, sentence } from './look';
 import { usePrinter } from './print';
+import { UnitCustodyCard, UnitCustodyStatus, unitAssignmentName } from './UnitCustody';
 
 /** Browsers know A4 by name but not A6, so the size is given exactly. */
 const A6 = '105mm 148mm';
@@ -53,11 +54,11 @@ export function CardPage() {
       <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
         <div className="overflow-hidden rounded-xl border border-border shadow-card"><ItemCard item={item} unit={unit} /></div>
         <div className="max-w-md space-y-4">
-          <Panel title="Current status" action={unit && <StatusBadge status={unit.status} />}>
-            {unit?.holder ? <Link to={`/people/${unit.holder.id}`} className="flex items-center gap-3 rounded outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"><Face name={unit.holder.name} /><span><span className="block text-sm font-medium text-foreground">{unit.holder.name}</span><span className="text-xs text-muted-foreground">Since {day(unit.holder.since)}</span></span></Link> : <p className="text-sm text-muted-foreground">Nobody has this item.</p>}
+          <Panel title="Current status" action={unit && <UnitCustodyStatus unit={unit} />}>
+            {unit && (unit.workstation || unit.holder) ? <UnitCustodyCard unit={unit} /> : <p className="text-sm text-muted-foreground">{unit?.status === 'ASSIGNED' ? 'Assignment details are unavailable.' : 'No current assignment.'}</p>}
             <div className="mt-4"><LinkButton to={`/items/${item.id}?piece=${piece.id}`}>View item</LinkButton></div>
           </Panel>
-          {item.units.length > 1 && <Panel><Pick label={`Unit, ${item.units.length} in total`} value={piece.id} onChange={(v) => { const u = item.units.find((x) => x.id === v); go(`/cards/${encodeURIComponent(u?.code ?? u?.serial ?? item.id)}`, { replace: true }); }} options={item.units.map((u) => ({ id: u.id, name: [u.code ?? u.serial ?? 'No code', u.holder?.name].filter(Boolean).join(' · ') }))} /><Button variant="outline" className="mt-3 w-full" disabled={printing} onClick={() => print(<>{item.units.map((u) => <ItemCard key={u.id} print item={item} unit={u} />)}</>, A6)}><Printer aria-hidden="true" />Print all {item.units.length} cards</Button></Panel>}
+          {item.units.length > 1 && <Panel><Pick label={`Unit, ${item.units.length} in total`} value={piece.id} onChange={(v) => { const u = item.units.find((x) => x.id === v); go(`/cards/${encodeURIComponent(u?.code ?? u?.serial ?? item.id)}`, { replace: true }); }} options={item.units.map((u) => ({ id: u.id, name: [u.code ?? u.serial ?? 'No code', unitAssignmentName(u)].filter(Boolean).join(' · ') }))} /><Button variant="outline" className="mt-3 w-full" disabled={printing} onClick={() => print(<>{item.units.map((u) => <ItemCard key={u.id} print item={item} unit={u} />)}</>, A6)}><Printer aria-hidden="true" />Print all {item.units.length} cards</Button></Panel>}
           {id && <Button variant="outline" className="w-full" onClick={() => saveBarcode(id)}><Download aria-hidden="true" />Download barcode</Button>}
         </div>
       </div>

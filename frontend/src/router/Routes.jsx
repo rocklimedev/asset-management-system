@@ -14,6 +14,7 @@ const AssetManager = lazy(() => import('../pages/AssetManager'));
 const AssetCategories = lazy(() => import('../pages/AssetCategories'));
 const RepairMaintenance = lazy(() => import('../pages/RepairMaintenance'));
 const Inventory = lazy(() => import('../pages/Inventory'));
+const AssetCreate = lazy(() => import('../pages/AssetCreate'));
 const PeopleDirectory = lazy(() => import('../pages/PeopleDirectory'));
 const Reports = lazy(() => import('../pages/Reports'));
 const RolesPermissions = lazy(() => import('../pages/RolesPermissions'));
@@ -168,6 +169,8 @@ export default function AppRoutes() {
           <Route path="/systems" element={<SystemsRedirect />} />
           <Route path="/repair-maintenance" element={<RepairMaintenance />} />
           <Route path="/inventory" element={<Inventory />} />
+          <Route path="/inventory/new" element={<AssetCreate />} />
+          <Route path="/inventory/:assetId/edit" element={<AssetCreate />} />
           <Route path="/employees" element={<PeopleDirectory />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/asset-categories" element={<AssetCategories />} />
