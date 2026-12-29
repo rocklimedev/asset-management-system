@@ -16,6 +16,7 @@ function fixture({ status = 'AVAILABLE', unitStatuses = ['AVAILABLE'], active = 
     },
   }));
   Object.assign(service, {
+    notifications: { asset: async (transaction) => assert.equal(transaction, tx) },
     findOne: async () => asset,
     sequelize: { transaction: async callback => callback(tx) },
     assetModel: {

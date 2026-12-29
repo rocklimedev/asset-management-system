@@ -50,6 +50,7 @@ import { Employee } from '@/modules/organisation/models/employees.model';
 import { Location } from '@/modules/organisation/models/location.model';
 
 // Modules
+import { ConnectorsModule } from '../connectors/connectors.module';
 import { AuditModule } from '@/modules/audit/audit.module';
 import { CdnModule } from '@/modules/cdn/cdn.module';
 
@@ -86,6 +87,7 @@ import { CdnModule } from '@/modules/cdn/cdn.module';
 
     AuditModule,
     CdnModule,
+    ConnectorsModule,
 
     // EventEmitterModule.forRoot() removed: it must be registered ONCE in
     // AppModule. Calling forRoot() in a feature module creates a second

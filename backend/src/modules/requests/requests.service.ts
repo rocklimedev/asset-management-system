@@ -1,11 +1,12 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/sequelize';
 import { randomUUID } from 'crypto';
-import { QueryTypes } from 'sequelize';
+import { QueryTypes, Transaction } from 'sequelize';
 import { Sequelize } from 'sequelize-typescript';
 import { AuthUser } from '@/common/decorator/current-user.decorator';
 import { AuditService } from '../audit/audit.service';
 import { CdnService, CdnUploadFile } from '../cdn/cdn.service';
+import { CliqNotifications } from '../connectors/cliq-notifications.service';
 import { CloseRequestDto, RaiseRequestDto } from './requests.dto';
 
 type Row = Record<string, any>;
@@ -16,10 +17,11 @@ export class RequestsService {
     @InjectConnection() private readonly db: Sequelize,
     private readonly cdn: CdnService,
     private readonly audit: AuditService,
+    private readonly notifications: CliqNotifications,
   ) {}
 
-  private rows(sql: string, replacements: Row = {}): Promise<Row[]> {
-    return this.db.query(sql, { replacements, type: QueryTypes.SELECT }) as Promise<Row[]>;
+  private rows(sql: string, replacements: Row = {}, transaction?: Transaction): Promise<Row[]> {
+    return this.db.query(sql, { replacements, type: QueryTypes.SELECT, transaction }) as Promise<Row[]>;
   }
 
   async list(actor: AuthUser) {
@@ -58,44 +60,51 @@ export class RequestsService {
   async raise(dto: RaiseRequestDto, file: CdnUploadFile | undefined, actor: AuthUser) {
     const title = dto.title.trim();
     if (!title) throw new BadRequestException('Say what you need in a few words.');
-    if (dto.unitId && !(await this.mine(actor)).items.some((i) => i.unitId === dto.unitId))
+    const item = dto.unitId ? (await this.mine(actor)).items.find((i) => i.unitId === dto.unitId) : undefined;
+    if (dto.unitId && !item)
       throw new BadRequestException('This item is not with you any more. Refresh and try again.');
     const id = randomUUID();
+    const employeeId = await this.employeeOf(actor.id);
     const photo = file ? await this.cdn.upload(file, { resourceType: 'requests', resourceId: id, purpose: 'image' }) : null;
     try {
-      await this.db.query(
-        `INSERT INTO it_requests (id, kind, title, details, asset_unit_id, photo_key, photo_url, raised_by, raised_by_name, employee_id, createdAt)
-         VALUES (:id, :kind, :title, :details, :unitId, :pk, :pu, :me, :name, :employeeId, NOW())`,
-        { replacements: { id, kind: dto.kind, title, details: dto.details?.trim() || null, unitId: dto.unitId ?? null, pk: photo?.key ?? null, pu: photo?.url ?? null, me: actor.id, name: actor.name, employeeId: await this.employeeOf(actor.id) } });
+      return await this.db.transaction(async transaction => {
+        await this.db.query(
+          `INSERT INTO it_requests (id, kind, title, details, asset_unit_id, photo_key, photo_url, raised_by, raised_by_name, employee_id, createdAt)
+           VALUES (:id, :kind, :title, :details, :unitId, :pk, :pu, :me, :name, :employeeId, NOW())`,
+          { replacements: { id, kind: dto.kind, title, details: dto.details?.trim() || null, unitId: dto.unitId ?? null, pk: photo?.key ?? null, pu: photo?.url ?? null, me: actor.id, name: actor.name, employeeId }, transaction });
+        const [r] = await this.rows('SELECT number FROM it_requests WHERE id=:id', { id }, transaction);
+        await this.audit.log({ userId: actor.id, action: 'REQUEST_RAISED', entity: 'Request', entityId: id, metadata: { number: r.number, title } }, transaction);
+        await this.notifications.requestOpened(transaction, { id, number: r.number, kind: dto.kind, title, details: dto.details, actor: actor.name, item: item ? [item.name, item.code ?? item.serial].filter(Boolean).join(' | ') : undefined });
+        return { id, number: r.number };
+      });
     } catch (error) {
       if (photo) await this.cdn.deleteFile(photo.key).catch(() => undefined);
       throw error;
     }
-    const [r] = await this.rows(`SELECT number FROM it_requests WHERE id=:id`, { id });
-    await this.audit.log({ userId: actor.id, action: 'REQUEST_RAISED', entity: 'Request', entityId: id, metadata: { number: r.number, title } });
-    return { id, number: r.number };
   }
 
   async close(id: string, dto: CloseRequestDto, file: CdnUploadFile | undefined, actor: AuthUser) {
     const comment = dto.comment.trim();
     if (!comment) throw new BadRequestException('Add a comment.');
     if (dto.status === 'SOLVED' && !file) throw new BadRequestException('Add a confirmation image.');
-    const [r] = await this.rows(`SELECT number, status FROM it_requests WHERE id=:id`, { id });
+    const [r] = await this.rows('SELECT number, title, status FROM it_requests WHERE id=:id', { id });
     if (!r) throw new NotFoundException('Request not found.');
     const taken = new ConflictException('Someone has already closed this request.');
     if (r.status !== 'OPEN') throw taken;
     const proof = file ? await this.cdn.upload(file, { resourceType: 'requests', resourceId: id, purpose: 'image' }) : null;
     try {
-      // Two people closing at once: only the first one counts.
-      const changed = await this.db.query(
-        `UPDATE it_requests SET status=:status, comment=:comment, proof_key=:pk, proof_url=:pu, closed_by=:me, closed_by_name=:name, closed_at=NOW() WHERE id=:id AND status='OPEN'`,
-        { replacements: { id, status: dto.status, comment, pk: proof?.key ?? null, pu: proof?.url ?? null, me: actor.id, name: actor.name }, type: QueryTypes.UPDATE });
-      if (!changed[1]) throw taken;
+      return await this.db.transaction(async transaction => {
+        const changed = await this.db.query(
+          `UPDATE it_requests SET status=:status, comment=:comment, proof_key=:pk, proof_url=:pu, closed_by=:me, closed_by_name=:name, closed_at=NOW() WHERE id=:id AND status='OPEN'`,
+          { replacements: { id, status: dto.status, comment, pk: proof?.key ?? null, pu: proof?.url ?? null, me: actor.id, name: actor.name }, type: QueryTypes.UPDATE, transaction });
+        if (!changed[1]) throw taken;
+        await this.audit.log({ userId: actor.id, action: `REQUEST_${dto.status}`, entity: 'Request', entityId: id, metadata: { number: r.number } }, transaction);
+        await this.notifications.requestClosed(transaction, { id, number: r.number, title: r.title, status: dto.status, comment, actor: actor.name });
+        return { ok: true };
+      });
     } catch (error) {
       if (proof) await this.cdn.deleteFile(proof.key).catch(() => undefined);
       throw error;
     }
-    await this.audit.log({ userId: actor.id, action: `REQUEST_${dto.status}`, entity: 'Request', entityId: id, metadata: { number: r.number } });
-    return { ok: true };
   }
 }

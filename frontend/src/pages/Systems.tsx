@@ -19,6 +19,7 @@ import { SystemDetailDrawer } from '../components/systems/SystemDetailDrawer';
 import { AssignSystemModal } from '../components/systems/AssignSystemModal';
 import {
   apiErrorMessage,
+  workstationIdentitySearch,
   type OrganisationInfo,
   type SystemWithOrganisation,
 } from '../types/systems';
@@ -70,7 +71,7 @@ export default function SystemsPage() {
 
     const matchesSearch =
       !query ||
-      `${system.name} ${system.systemTag} ${
+      `${system.name} ${system.systemTag} ${workstationIdentitySearch(system)} ${
         system.employee?.name ?? ''
       } ${system.organisation?.name ?? ''}`
         .toLowerCase()

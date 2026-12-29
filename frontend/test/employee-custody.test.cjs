@@ -52,6 +52,22 @@ test('a failed asset creation keeps employee data cached', async () => {
 });
 
 const { assetApi } = require('../src/services/api/asset.api.ts');
+for (const endpointName of ['updateAssetUnit', 'updateAssetUnitStatus']) {
+  test(`${endpointName} refreshes both workstation list and detail identifiers`, async () => {
+    store.dispatch(assetApi.util.resetApiState());
+    const workstation = { id: 'system', assignments: [] };
+    await store.dispatch(assetApi.util.upsertQueryData('getSystems', undefined, [workstation]));
+    await store.dispatch(assetApi.util.upsertQueryData('getSystem', 'system', workstation));
+    assert.equal(Object.keys(store.getState().assetApi.queries).length, 2);
+    store.dispatch({
+      type: 'assetApi/executeMutation/fulfilled', payload: { id: 'unit', assetId: 'asset' },
+      meta: { requestStatus: 'fulfilled', requestId: `workstation-identity-${endpointName}`,
+        arg: { type: 'mutation', endpointName, originalArgs: { id: 'unit' } } },
+    });
+    assert.equal(Object.keys(store.getState().assetApi.queries).length, 0);
+    store.dispatch(assetApi.util.resetApiState());
+  });
+}
 for (const endpointName of ['assignAsset', 'returnAsset', 'transferAsset']) {
   test(`${endpointName} refreshes workstation components and an empty employee Assets tab`, async () => {
     store.dispatch(assetApi.util.resetApiState());

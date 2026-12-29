@@ -3,6 +3,8 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "migrate:cliq": "node scripts/migrate-cliq.cjs",
+    "test:cliq": "npm run build && node --test test/cliq-notifications.test.cjs",
     "migrate:communication": "node scripts/migrate-communication.cjs",
     "test:communication": "npm run build && node --test test/communication.test.cjs",
     "build": "nest build && tsc-alias -p tsconfig.json",

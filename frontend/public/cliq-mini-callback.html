@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>Cliq connection</title></head>
+<body><p id="status">Completing Cliq connection…</p><script>
+const params = new URLSearchParams(location.hash.slice(1));
+history.replaceState(null, '', location.pathname);
+const state = params.get('state');
+if (state && /^[\w-]{43}$/.test(state)) {
+  const channel = new BroadcastChannel('cliq-' + state);
+  channel.postMessage(params.get('code') || '');
+  setTimeout(() => { channel.close(); window.close(); }, 300);
+  document.getElementById('status').textContent = 'Return to ITOS to finish connecting Cliq.';
+} else document.getElementById('status').textContent = 'Invalid Cliq authorization. Return to ITOS and try again.';
+</script></body></html>

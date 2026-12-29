@@ -202,7 +202,7 @@ export function CliqMini({ id }: { id: string }) {
             role="dialog"
             aria-label="Cliq Mini"
             className={
-              'fixed bottom-2 right-2 z-50 flex max-h-[calc(100dvh-1rem)] max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-2xl border bg-card text-sm text-foreground shadow-2xl sm:bottom-4 sm:right-4 sm:max-h-[calc(100dvh-2rem)] ' +
+              'print:hidden fixed bottom-2 right-2 z-50 flex max-h-[calc(100dvh-1rem)] max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-2xl border bg-card text-sm text-foreground shadow-2xl sm:bottom-4 sm:right-4 sm:max-h-[calc(100dvh-2rem)] ' +
               (large ? 'h-[780px] w-[600px]' : 'h-[560px] w-[344px]')
             }
           >
@@ -404,7 +404,7 @@ export function CliqMini({ id }: { id: string }) {
           <button
             title="Open Cliq"
             aria-label="Open Cliq"
-            className="fixed bottom-5 right-5 z-40 grid size-12 place-items-center rounded-full bg-emerald-900 text-white shadow-lg transition hover:bg-emerald-800 dark:bg-emerald-700"
+            className="print:hidden fixed bottom-5 right-5 z-40 grid size-12 place-items-center rounded-full bg-emerald-900 text-white shadow-lg transition hover:bg-emerald-800 dark:bg-emerald-700"
             onClick={() => show(true)}
           >
             <MessagesSquare size={22} />

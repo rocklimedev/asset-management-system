@@ -151,6 +151,7 @@ function AssignedComputer({ computer }: { computer: PersonComputer }) {
           </p>
         )}
       </div>
+      {(computer.deviceId || computer.serialNumber) && <dl className="grid gap-3 border-t border-border p-4 sm:grid-cols-2 text-sm"><div><dt className="text-xs text-muted-foreground">Device ID</dt><dd className="break-all font-medium">{computer.deviceId || 'Not set'}</dd></div><div><dt className="text-xs text-muted-foreground">Serial number</dt><dd className="break-all font-medium">{computer.serialNumber || 'Not set'}</dd></div></dl>}
       {(computer.computerParts || computer.accessories) && (
         <div className="grid gap-4 border-t border-border p-4 sm:grid-cols-2">
           {computer.computerParts && (

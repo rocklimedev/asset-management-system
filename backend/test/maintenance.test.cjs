@@ -7,6 +7,8 @@ function fixture(status = 'AVAILABLE', assigned = false) {
  const tx = { LOCK: { UPDATE: 'UPDATE' } };
  const unit = { id: 'unit', assetId: 'asset', status, notes: 'Existing note', update: async (values, options) => { assert.equal(options.transaction, tx); writes.push(['unit', values]); Object.assign(unit, values); } };
  Object.assign(service, {
+  notifications: { asset: async (transaction) => assert.equal(transaction, tx) },
+  assetModel: { findByPk: async () => ({id:'asset', name:'Asset'}) },
   sequelize: { transaction: async fn => fn(tx) },
   assetUnitModel: { findByPk: async () => unit },
   assetAssignmentModel: { findOne: async () => assigned ? { id: 'assignment' } : null },

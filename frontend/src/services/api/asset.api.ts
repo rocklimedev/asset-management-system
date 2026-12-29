@@ -836,6 +836,7 @@ export const assetApi = createApi({
       }),
 
       invalidatesTags: (result, error, { id }) => [
+        { type: 'System', id: 'LIST' },
         { type: 'AssetUnit', id },
         { type: 'AssetUnit', id: 'LIST' },
         { type: 'AssetUnit', id: `asset-${result?.assetId}` },
@@ -855,6 +856,7 @@ export const assetApi = createApi({
       }),
 
       invalidatesTags: (result, error, { id }) => [
+        { type: 'System', id: 'LIST' },
         { type: 'AssetUnit', id },
         { type: 'AssetUnit', id: 'LIST' },
         'Asset',

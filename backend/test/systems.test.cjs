@@ -12,12 +12,29 @@ const { System } = require('../dist/modules/assets/models/system.model');
 const { AssetCategory } = require('../dist/modules/assets/models/asset-category.model');
 const { Employee } = require('../dist/modules/organisation/models/employees.model');
 const { AssetAssignment } = require('../dist/modules/assets/models/asset-assignment.model');
+const { AssetUnit } = require('../dist/modules/assets/models/asset-unit.model');
 const { AssetHistory } = require('../dist/modules/assets/models/asset-history.model');
 const { CreateSystemDto } = require('../dist/modules/assets/dto/system.dto');
 const actor = { id: 'actor', name: 'Admin' };
 const restores = [];
 function stub(target, key, value) { const previous = target[key]; target[key] = value; restores.push(() => { target[key] = previous; }); }
 afterEach(() => { while (restores.length) restores.pop()(); });
+
+test('system list and detail include the linked physical unit device ID and serial number', async () => {
+  const service = new SystemsService({}, {});
+  const verify = options => {
+    const assignment = options.include.find(item => item.model === AssetAssignment);
+    assert.equal(assignment.where.status, 'ACTIVE');
+    const unit = assignment.include.find(item => item.model === AssetUnit);
+    assert.ok(unit.attributes.includes('deviceId'));
+    assert.ok(unit.attributes.includes('serialNumber'));
+    assert.ok(!unit.attributes.includes('pcPassword'));
+  };
+  stub(System, 'findAll', async options => { verify(options); return []; });
+  stub(System, 'findByPk', async (id, options) => { verify(options); return { id }; });
+  await service.list();
+  await service.get('laptop-workstation');
+});
 function fixture() {
   const writes = [], audit = [], history = [];
   const t = { LOCK: { UPDATE: 'UPDATE' } };

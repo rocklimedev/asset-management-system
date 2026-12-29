@@ -1,3 +1,5 @@
+import { CliqNotificationSettings } from '@/components/communication/CliqNotificationSettings';
+import { useAccess } from '@/simple/access';
 import { sentence } from '@/simple/look';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -24,6 +26,7 @@ function message(error: unknown): string {
 }
 
 export default function Connectors() {
+  const access = useAccess();
   const status = useZohoStatusQuery(undefined, { refetchOnFocus: true, pollingInterval: 30000 });
   const connectors = useConnectorsQuery(undefined, { refetchOnFocus: true });
   const [authorize] = useAuthorizeZohoMutation();
@@ -200,6 +203,7 @@ export default function Connectors() {
           </Card>
         )
       )}
+      {access.can('integrations:manage') && <CliqNotificationSettings />}
       <div className="space-y-3">
         <h2 className="text-lg font-semibold">Available connectors</h2>
         {connectors.isLoading && (

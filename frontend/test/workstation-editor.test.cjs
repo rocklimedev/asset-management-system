@@ -43,6 +43,41 @@ const { WorkstationForm } = load('components/systems/WorkstationForm.tsx', {
 const system = { id: 'system-1', name: 'Studio PC', systemTag: 'COMP-001', categoryId: 'desktop', organisationId: 'company', employeeId: 'person-1', employee: { name: 'Employee One' }, computerParts: 'Internal SSD', accessories: 'Keyboard' };
 const initialSpecs = { processor: 'Intel i7', ram: '32 GB', cloudStorageEmail: 'office@example.com', cloudStoragePassword: 'secret stored server side' };
 
+const linkedLaptopSystem = {
+  ...system, categoryId: 'laptop', category: { id: 'laptop', name: 'Laptop' },
+  deviceId: 'Old workstation ID', serialNumber: 'Old workstation serial',
+  assignments: [
+    { status: 'ACTIVE', assetUnitId: 'monitor-unit', asset: { categoryId: 'monitor' }, assetUnit: { deviceId: 'MONITOR-ID', serialNumber: 'MONITOR-SN' } },
+    { status: 'RETURNED', assetUnitId: 'old-laptop', asset: { categoryId: 'laptop' }, assetUnit: { deviceId: 'OLD-ID', serialNumber: 'OLD-SN' } },
+    { status: 'ACTIVE', assetUnitId: 'laptop-unit', asset: { categoryId: 'laptop' }, assetUnit: { deviceId: 'LAPTOP-ID', serialNumber: 'LAPTOP-SN' } },
+  ],
+};
+
+test('laptop workstation shows and searches the active physical laptop identifiers instead of duplicated or peripheral values', () => {
+  const { getWorkstationIdentity, workstationIdentitySearch } = load('types/systems.ts');
+  assert.deepEqual(getWorkstationIdentity(linkedLaptopSystem), { deviceId: 'LAPTOP-ID', serialNumber: 'LAPTOP-SN', linkedLaptopCount: 1 });
+  assert.equal(workstationIdentitySearch(linkedLaptopSystem), 'LAPTOP-ID LAPTOP-SN');
+  assert.deepEqual(getWorkstationIdentity({ ...linkedLaptopSystem, deviceId: null, serialNumber: null }), { deviceId: 'LAPTOP-ID', serialNumber: 'LAPTOP-SN', linkedLaptopCount: 1 });
+  const assignments = linkedLaptopSystem.assignments.map(a => a.assetUnitId === 'laptop-unit' ? { ...a, assetUnit: { deviceId: 'NEW-ID', serialNumber: null } } : a);
+  assert.deepEqual(getWorkstationIdentity({ ...linkedLaptopSystem, assignments }), { deviceId: 'NEW-ID', serialNumber: '', linkedLaptopCount: 1 });
+  assert.deepEqual(getWorkstationIdentity({ ...linkedLaptopSystem, assignments: assignments.slice(0, 2) }), { deviceId: 'Old workstation ID', serialNumber: 'Old workstation serial', linkedLaptopCount: 0 });
+  assert.deepEqual(getWorkstationIdentity({ ...linkedLaptopSystem, category: { name: 'Desktop PC' } }), { deviceId: 'Old workstation ID', serialNumber: 'Old workstation serial', linkedLaptopCount: 0 });
+});
+
+test('linked laptop identifiers are displayed in edit form but cannot be edited independently', () => {
+  const html = renderToStaticMarkup(React.createElement(WorkstationForm, { system: linkedLaptopSystem, organisations: [], onClose() {}, onSaved() {} }));
+  for (const [id, value] of [['workstation-device-id', 'LAPTOP-ID'], ['workstation-serial-number', 'LAPTOP-SN']]) {
+    const input = html.match(new RegExp(`<input[^>]*id="${id}"[^>]*>`))[0];
+    assert.ok(input.includes(`value="${value}"`));
+    assert.match(input, /readonly/i);
+  }
+  assert.doesNotMatch(html, /Old workstation ID|Old workstation serial/);
+  const desktop = renderToStaticMarkup(React.createElement(WorkstationForm, { system: { ...system, deviceId: 'PC-ID' }, organisations: [], onClose() {}, onSaved() {} }));
+  const input = desktop.match(/<input[^>]*id="workstation-device-id"[^>]*>/)[0];
+  assert.match(input, /value="PC-ID"/);
+  assert.doesNotMatch(input, /readonly/i);
+});
+
 test('new workstation is a standalone page with one form, generated tag, all sections and one uploader', () => {
   const html = renderToStaticMarkup(React.createElement(WorkstationForm, { organisations: [{ id: 'company', name: 'Company' }], onClose() {}, onSaved() {} }));
   assert.match(html, /<h1>Create workstation<\/h1>/);
@@ -113,4 +148,42 @@ test('page loads existing records and specs, handles missing specs, and returns 
   props.onClose();
   props.onSaved('new-system');
   assert.deepEqual(navigations.slice(2), [['/asset-manager?system=old', { replace: true }], ['/asset-manager?view=computers&system=new-system', { replace: true }]]);
+});
+
+test('workstation sidebar uses one numeric sequence per company across device types and assignments', () => {
+  const tags = ['SPRP-PC04', 'SPCM-LAP10', 'SPRL-PC03', 'SPRP-PC02', 'SPCM-LAP02',
+    'SPCM -LAP01', 'SPRL-PC2', 'SPRP-PC01', 'SPRP-PC03', 'SPCM-LAP03',
+    'SPRP-LAP05', 'SPRL-MAC01', 'SPCM-PC04', 'SPRP-LAP12'];
+  const systems = Object.freeze(tags.map((systemTag, index) => ({
+    id: String(index),
+    systemTag,
+    name: `Workstation ${index}`,
+    employeeId: index === 0 || index === 3 ? null : 'person-1',
+  })));
+  const empty = () => null;
+  const AssetManager = load('pages/AssetManager.tsx', {
+    'react-router-dom': { useNavigate: () => empty, useSearchParams: () => [new URLSearchParams(), empty] },
+    '../services/api/employees.api': { useGetOrganisationsQuery: () => ({ data: [] }) },
+    '../services/api/asset.api': { useGetSystemsQuery: () => ({ data: systems }), useDeleteSystemMutation: mutation },
+    '../components/systems/SystemDetailDrawer': { SystemDetailDrawer: empty },
+    '../components/systems/AssignSystemModal': { AssignSystemModal: empty },
+    '../components/asset-manager/AssetHistoryModal': { AssetHistoryModal: empty },
+    '../components/quick/QuickAddAsset': { QuickAddAsset: empty },
+    '../components/asset-manager/AssetPool': { AssetPool: empty },
+    '../components/ui/EmptyState': { SkeletonCard: empty, EmptyState: empty },
+    '../components/ui/input': { Input: props => React.createElement('input', props) },
+    '../components/ui/button': { Button: ({ variant, ...props }) => React.createElement('button', props) },
+    '../components/ui/confirm-dialog': { useConfirm: () => empty },
+    '../components/ui/toast': { toast: { add() {} } },
+    '@/components/layout/PageHeader': { PageHeader: empty },
+    '../types/systems': load('types/systems.ts'),
+  }).default;
+  const html = renderToStaticMarkup(React.createElement(AssetManager));
+  const ordered = [...html.matchAll(/<span class="block truncate text-sm font-medium text-foreground">([^<]+)<\/span>/g)].map(match => match[1]);
+  assert.deepEqual(ordered, [
+    'SPCM -LAP01', 'SPCM-LAP02', 'SPCM-LAP03', 'SPCM-PC04', 'SPCM-LAP10',
+    'SPRL-MAC01', 'SPRL-PC2', 'SPRL-PC03',
+    'SPRP-PC01', 'SPRP-PC02', 'SPRP-PC03', 'SPRP-PC04', 'SPRP-LAP05', 'SPRP-LAP12',
+  ]);
+  assert.deepEqual(systems.map(system => system.systemTag), tags);
 });

@@ -97,3 +97,15 @@ test('current handover preserves direct-only and empty forms', async () => {
   assert.deepEqual(form.items, [{ name: 'Phone', type: 'Mobile', serial: 'SN-phone', code: 'CODE-phone', unitId: 'phone' }]);
   assert.deepEqual((await formService([], []).currentForm('person', actor)).items, []);
 });
+
+test('handover preserves workstation device ID and serial without repeating the same linked serial', async () => {
+  const laptop = piece('laptop', 'Laptop', 'Laptop');
+  const form = await formService([], [
+    { name: 'Laptop', type: 'Laptop', systemTag: 'LAP-01', deviceId: 'DEVICE-1', serialNumber: laptop.serial, equipment: [laptop] },
+    { name: 'Desktop', type: 'Desktop PC', systemTag: 'PC-01', deviceId: 'DEVICE-2', serialNumber: 'SN-002', equipment: [] },
+  ]).currentForm('person', actor);
+  assert.equal(form.items[0].serial, laptop.serial);
+  assert.deepEqual(form.items[0].details, ['Device ID: DEVICE-1']);
+  assert.equal(form.items[1].serial, 'SN-002');
+  assert.ok(form.items[1].details.includes('Device ID: DEVICE-2'));
+});

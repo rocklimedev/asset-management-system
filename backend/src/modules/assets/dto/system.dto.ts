@@ -3,6 +3,12 @@ import { IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-valid
 import { PartialType } from '@nestjs/mapped-types';
 
 export class CreateSystemDto {
+  @IsOptional() @IsString() @MaxLength(255)
+  @Transform(({ value }) => typeof value === 'string' ? value.trim() || null : value)
+  deviceId?: string | null;
+  @IsOptional() @IsString() @MaxLength(255)
+  @Transform(({ value }) => typeof value === 'string' ? value.trim() || null : value)
+  serialNumber?: string | null;
   @IsOptional() @IsString() @MaxLength(5000)
   computerParts?: string | null;
   @IsOptional() @IsString() @MaxLength(5000)

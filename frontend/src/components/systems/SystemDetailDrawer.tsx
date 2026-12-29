@@ -41,7 +41,7 @@ import { useGetEmployeeQuery, type Employee } from '../../services/api/employees
 import { Button } from '../../components/ui/button';
 import { toast } from '../../components/ui/toast';
 
-import { apiErrorMessage, type SystemWithOrganisation } from '../../types/systems';
+import { apiErrorMessage, getWorkstationIdentity, type SystemWithOrganisation } from '../../types/systems';
 
 import { SoftwareAssignModal } from '../asset-manager/SoftwareAssignModal';
 import { TransferSystemAssetModal, type SystemTransferTarget } from './TransferSystemAssetModal';
@@ -290,6 +290,7 @@ export function SystemDetailDrawer({
     );
   }
 
+  const identity = getWorkstationIdentity(system);
   return (
     <>
       <div className="fixed inset-0 z-40 flex justify-end lg:static lg:z-auto lg:block">
@@ -344,6 +345,15 @@ export function SystemDetailDrawer({
               </div>
             </div>
 
+            <dl className="grid gap-3 rounded-lg border p-3 text-sm sm:grid-cols-2">
+              <div><dt className="text-xs text-muted-foreground">Device ID</dt><dd className="mt-1 break-all font-medium">{identity.deviceId || 'Not set'}</dd></div>
+              <div><dt className="text-xs text-muted-foreground">Serial number</dt><dd className="mt-1 break-all font-medium">{identity.serialNumber || 'Not set'}</dd></div>
+              {identity.linkedLaptopCount > 0 && (
+                <div className="text-xs text-muted-foreground sm:col-span-2">
+                  {identity.linkedLaptopCount === 1 ? 'From linked laptop' : `From ${identity.linkedLaptopCount} linked laptops`}
+                </div>
+              )}
+            </dl>
             {system.notes && (
               <p className="whitespace-pre-wrap text-sm text-muted-foreground">{system.notes}</p>
             )}
@@ -730,6 +740,9 @@ export function SystemDetailDrawer({
                         Serial number: {assignment.assetUnit?.serialNumber ||
                           (!assignment.assetUnitId ? assignment.asset?.serialNumber : null) || 'Not recorded'}
                       </p>
+                      {assignment.assetUnit?.deviceId && (
+                        <p className="break-all text-xs text-muted-foreground">Device ID: {assignment.assetUnit.deviceId}</p>
+                      )}
                       {(assignment.assetUnit?.cellularIdentities ?? [])
                         .filter(identity => identity.imei?.trim())
                         .map((identity, index, identities) => (

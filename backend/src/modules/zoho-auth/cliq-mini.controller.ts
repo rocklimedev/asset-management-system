@@ -7,6 +7,7 @@ import {
   BadGatewayException,
 } from '@nestjs/common';
 import { Matches, IsString, MaxLength, IsIn } from 'class-validator';
+import { SelfService } from '../../common/decorator/self-service.decorator';
 import { CurrentUser, AuthUser } from '../../common/decorator/current-user.decorator';
 import { requireOAuthConfig } from './zoho-oauth.config';
 import { ZohoTokenService } from './zoho-token.service';
@@ -25,6 +26,7 @@ class Feed {
 }
 
 @Controller('cliq-mini')
+@SelfService()
 export class CliqMiniController {
   constructor(private readonly tokens: ZohoTokenService) {}
 

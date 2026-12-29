@@ -9,6 +9,8 @@ test('personal Cliq authorization, callback, isolated session and channel feed',
     ZOHO_CLIENT_ID: 'test',
     ZOHO_CLIENT_SECRET: 'secret',
     ZOHO_DATA_CENTER: 'in',
+    ZOHO_ORGANIZATION_ID: '123',
+    APP_PUBLIC_URL: 'http://localhost:5173',
     ZOHO_REDIRECT_URI: 'http://localhost:4000/api/integrations/zoho/auth/callback',
     ZOHO_TOKEN_ENCRYPTION_KEY: '12'.repeat(32),
   });
@@ -21,13 +23,11 @@ test('personal Cliq authorization, callback, isolated session and channel feed',
   new ZohoAuthController({}).callback(
     { state: url.searchParams.get('state'), code: 'a+b' },
     {
-      status() {
-        return this;
-      },
-      location(href) {
+      redirect(status, href) {
+        assert.equal(status, 303);
         assert.equal(
           href,
-          'http://localhost:5173/cliq-callback.html#state=' + state + '&code=a%2Bb',
+          'http://localhost:5173/cliq-mini-callback.html#state=' + state + '&code=a%2Bb',
         );
       },
     },

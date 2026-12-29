@@ -58,7 +58,7 @@ export default defineConfig({
 
         // Client-side routes resolve to the cached shell when offline.
         navigateFallback: "/index.html",
-        navigateFallbackDenylist: [/^\/api\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/cliq-mini-callback\.html$/],
 
         runtimeCaching: [
           {
