@@ -4,7 +4,7 @@ import { Download, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/toast';
 import { useItem, usePieces, type ItemDetail, type Piece } from './api';
-import { findPiece, useHandScanner } from './barcode';
+import { findPiece, scanPath, unitDetailPath, useHandScanner } from './barcode';
 import { A6, savePng, type CardData } from './card';
 import { CardArt, CardControls, useCardStyle } from './CardArt';
 import { Head, LinkButton, Page, Panel, Pick, Problem, Wait } from './kit';
@@ -25,7 +25,7 @@ export function CardPage() {
   const { print, sheet, printing } = usePrinter();
   const [style, setStyle] = useCardStyle();
   const [saving, setSaving] = useState(false);
-  useHandScanner((next) => go(`/cards/${encodeURIComponent(next)}`));
+  useHandScanner((next) => go(scanPath(next)));
   if (!pieces.data) return <Wait q={pieces} />;
   const back = { to: '/inventory', label: 'Inventory' };
   if (!piece) return <Page><Head title="Card not found" back={back} /><Problem>No item has the code “{code}”.</Problem><LinkButton to="/barcodes">Scan again</LinkButton></Page>;
@@ -40,12 +40,12 @@ export function CardPage() {
           <div className="overflow-hidden rounded-xl border border-border shadow-card"><CardArt card={card} style={style} /></div>
           <Panel title="Current status" action={unit && <UnitCustodyStatus unit={unit} />}>
             {unit && (unit.workstation || unit.holder) ? <UnitCustodyCard unit={unit} /> : <p className="text-sm text-muted-foreground">{unit?.status === 'ASSIGNED' ? 'Assignment details are unavailable.' : 'No current assignment.'}</p>}
-            <div className="mt-4"><LinkButton to={`/items/${item.id}?piece=${piece.id}`}>View item</LinkButton></div>
+            <div className="mt-4"><LinkButton to={unitDetailPath(item.id, piece.id, unit?.pcId)}>{unit?.pcId ? 'View PC' : 'View item'}</LinkButton></div>
           </Panel>
         </div>
         <div className="space-y-4">
           <Panel title="Card style"><CardControls style={style} onChange={setStyle} card={card} /></Panel>
-          {item.units.length > 1 && <Panel><Pick label={`Unit, ${item.units.length} in total`} value={piece.id} onChange={(v) => { const u = item.units.find((x) => x.id === v); go(`/cards/${u?.barcode ?? item.id}`, { replace: true }); }} options={item.units.map((u) => ({ id: u.id, name: [u.barcode, u.code ?? u.serial, unitAssignmentName(u)].filter(Boolean).join(' · ') }))} /><Button variant="outline" className="mt-3 w-full" disabled={printing} onClick={() => print(<>{item.units.map((u) => <CardArt key={u.id} print card={cardOf(item, u)} style={style} />)}</>, A6_PAPER)}><Printer aria-hidden="true" />Print all {item.units.length} cards</Button></Panel>}
+          {item.units.length > 1 && <Panel><Pick label={`Unit, ${item.units.length} in total`} value={piece.id} onChange={(v) => { const u = item.units.find((x) => x.id === v); go(`/cards/${u?.barcode ?? item.id}/print`, { replace: true }); }} options={item.units.map((u) => ({ id: u.id, name: [u.barcode, u.code ?? u.serial, unitAssignmentName(u)].filter(Boolean).join(' · ') }))} /><Button variant="outline" className="mt-3 w-full" disabled={printing} onClick={() => print(<>{item.units.map((u) => <CardArt key={u.id} print card={cardOf(item, u)} style={style} />)}</>, A6_PAPER)}><Printer aria-hidden="true" />Print all {item.units.length} cards</Button></Panel>}
         </div>
       </div>
       {sheet}

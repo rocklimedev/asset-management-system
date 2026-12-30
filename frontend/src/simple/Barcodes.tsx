@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { toast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { usePieces, type PieceRow } from './api';
-import { findPiece, useHandScanner } from './barcode';
+import { pieceDetailPath, scannedDetailPath, useHandScanner } from './barcode';
 import { labelFor, saveZip, savePng, type CardData } from './card';
 import { CardArt, CardControls, useCardStyle } from './CardArt';
 import { Find, Head, Nothing, Page, Panel, Problem, SELECT, STATUS, Thumb, Wait } from './kit';
@@ -18,11 +18,12 @@ function Scanner({ pieces }: { pieces: PieceRow[] }) {
   const video = useRef<HTMLVideoElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [text, setText] = useState(''), [problem, setProblem] = useState(''), [camera, setCamera] = useState(false);
+  const [cameraReady, setCameraReady] = useState(false);
   const open = (raw: string) => {
-    const piece = findPiece(pieces, raw);
-    if (piece) go(`/cards/${piece.barcode}`);
+    const destination = scannedDetailPath(pieces, raw);
+    if (destination) go(destination);
     else { setProblem(`No item has the code “${raw.trim()}”.`); setText(''); input.current?.focus(); }
-    return Boolean(piece);
+    return Boolean(destination);
   };
   useHandScanner(open);
   const latest = useRef(open);
@@ -30,24 +31,67 @@ function Scanner({ pieces }: { pieces: PieceRow[] }) {
 
   useEffect(() => {
     if (!camera) return;
+    const preview = video.current;
+    if (!preview) return;
     let live = true, last = '';
-    let stop = () => {};
+    let stream: MediaStream | undefined, timer: ReturnType<typeof setTimeout> | undefined;
+    const release = () => {
+      if (timer !== undefined) clearTimeout(timer);
+      stream?.getTracks().forEach((track) => track.stop());
+      if (preview.srcObject === stream) preview.srcObject = null;
+    };
+    const failed = (message: string) => {
+      live = false;
+      release();
+      setCamera(false);
+      setCameraReady(false);
+      setProblem(message);
+    };
     void (async () => {
       try {
-        const [{ BrowserMultiFormatReader }, { BarcodeFormat, DecodeHintType }] = await Promise.all([import('@zxing/browser'), import('@zxing/library')]);
+        if (!navigator.mediaDevices?.getUserMedia) { failed('Camera access requires HTTPS or localhost. Open the secure ITOS website or type the barcode number.'); return; }
+        const { createCameraDecoder } = await import('./camera-decoder');
         if (!live) return;
-        const hints = new Map<number, unknown>([[DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.CODE_128, BarcodeFormat.QR_CODE]], [DecodeHintType.TRY_HARDER, true]]);
-        const reader = new BrowserMultiFormatReader(hints as never, { delayBetweenScanAttempts: 150 });
-        const controls = await reader.decodeFromConstraints({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } } }, video.current!, (result) => {
-          const code = result?.getText();
-          if (live && code && code !== last) { last = code; latest.current(code); }
-        });
-        if (live) stop = () => controls.stop(); else controls.stop();
-      } catch {
-        if (live) { setCamera(false); setProblem('The camera could not start. Allow camera access in the browser, or type the code.'); }
+        const decode = createCameraDecoder();
+        stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+        if (!live) { release(); return; }
+        preview.srcObject = stream;
+        await preview.play();
+        if (!live) { release(); return; }
+        setCameraReady(true);
+        // Prefer continuous autofocus if the selected camera exposes it.
+        const track = stream.getVideoTracks()[0];
+        const capabilities = track?.getCapabilities?.() as (MediaTrackCapabilities & { focusMode?: string[] }) | undefined;
+        if (capabilities?.focusMode?.includes('continuous')) void track.applyConstraints({ advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet] }).catch(() => {});
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d', { willReadFrequently: true });
+        if (!context) { failed('The camera image could not be read. Try a different browser or enter the number printed below the barcode.'); return; }
+        const frame = () => {
+          if (!live) return;
+          try {
+            if (preview.readyState >= 2 && preview.videoWidth && preview.videoHeight) {
+              // Preserve the camera resolution; avoid stretching or cropping away the quiet zones.
+              const scale = Math.min(1, 1920 / Math.max(preview.videoWidth, preview.videoHeight));
+              const width = Math.round(preview.videoWidth * scale), height = Math.round(preview.videoHeight * scale);
+              if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+              context.drawImage(preview, 0, 0, width, height);
+              const code = decode(context.getImageData(0, 0, width, height).data, width, height);
+              if (code && code !== last) {
+                last = code;
+                if (latest.current(code)) { live = false; release(); setCamera(false); setCameraReady(false); return; }
+              } else if (!code) last = '';
+            }
+            timer = setTimeout(frame, 180);
+          } catch { failed('The camera scanner stopped unexpectedly. Please reopen it or enter the barcode number.'); }
+        };
+        frame();
+      } catch (e) {
+        if (!live) return;
+        const name = e instanceof Error ? e.name : '';
+        failed(name === 'NotAllowedError' ? 'Camera permission was denied. Allow camera access in your browser and try again.' : name === 'NotFoundError' ? 'No camera was found. Connect a camera or type the barcode number.' : 'The camera could not start. Check whether another app is using it, or type the code.');
       }
     })();
-    return () => { live = false; stop(); };
+    return () => { live = false; release(); };
   }, [camera]);
 
   return (
@@ -55,10 +99,13 @@ function Scanner({ pieces }: { pieces: PieceRow[] }) {
       <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); setProblem(''); if (text.trim()) open(text); }}>
         <div className="relative min-w-[13rem] flex-1"><ScanBarcode className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" /><Input ref={input} autoComplete="off" spellCheck={false} aria-label="Barcode or serial number" placeholder="Scan or type a code" value={text} onChange={(e) => setText(e.target.value)} className="pl-9" /></div>
         <Button type="submit" disabled={!text.trim()}>Open</Button>
-        <Button type="button" variant="outline" onClick={() => { setProblem(''); setCamera(!camera); }}><Camera aria-hidden="true" />{camera ? 'Close camera' : 'Use camera'}</Button>
+        <Button type="button" variant="outline" onClick={() => { setProblem(''); setCameraReady(false); setCamera(!camera); }}><Camera aria-hidden="true" />{camera ? 'Close camera' : 'Use camera'}</Button>
       </form>
       {problem && <div className="mt-3"><Problem>{problem}</Problem></div>}
-      {camera && <div className="relative mx-auto mt-4 max-w-2xl overflow-hidden rounded-lg bg-black"><video ref={video} muted playsInline className="aspect-video w-full object-cover" /><span aria-hidden="true" className="absolute inset-x-[10%] top-1/2 h-0.5 -translate-y-1/2 bg-destructive" /></div>}
+      {camera && <div className="mt-4 space-y-2">
+        <div className="relative mx-auto max-w-2xl overflow-hidden rounded-lg bg-black"><video ref={video} muted playsInline autoPlay className="aspect-video w-full object-contain" /><span aria-hidden="true" className="absolute inset-x-[10%] top-1/2 h-0.5 -translate-y-1/2 bg-destructive" /></div>
+        <p className="text-center text-sm text-muted-foreground" role="status">{cameraReady ? 'Hold the barcode horizontally across the red line. Move closer until all the bars and both white margins are clear.' : 'Starting camera…'}</p>
+      </div>}
     </Panel>
   );
 }
@@ -109,7 +156,7 @@ export default function Barcodes() {
 
   return (
     <Page>
-      <Head title="Barcodes" description="Each barcode opens its card." actions={<>
+      <Head title="Barcodes" description="Scan a barcode or QR code to open its full asset or PC details." actions={<>
         <Button variant="outline" disabled={!work.length || Boolean(step)} loading={printing} onClick={() => print(<div style={{ display: 'grid', gridTemplateColumns: `repeat(${style.kind === 'qr' ? 2 : 1}, ${labelFor(style.kind).w}mm)`, justifyContent: 'center' }}>{work.map((p) => <CardArt key={p.id} print size={labelFor(style.kind)} card={cardOf(p)} style={style} />)}</div>, 'A4', '9mm 0')}><Printer aria-hidden="true" />Print labels</Button>
         <Button disabled={!work.length || Boolean(step)} onClick={() => void download()}><Download aria-hidden="true" />Download {what}</Button>
       </>} />
@@ -134,12 +181,12 @@ export default function Barcodes() {
                 <div className="flex items-center gap-3 px-4 py-2.5">
                   <Tick label={`Select ${a.name}`} some={units.some((u) => picked.has(u.id))} all={units.every((u) => picked.has(u.id))} onChange={(on) => set(units, on)} />
                   <Thumb url={a.imageUrl} type={a.type} name={a.name} />
-                  <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-foreground">{a.name}</span><span className="block truncate text-xs text-muted-foreground">{one ? [a.barcode, a.code ?? a.serial].filter(Boolean).join(' · ') : count(units.length, 'unit')}</span></span>
-                  {one ? <Link to={`/cards/${a.barcode}`} className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">Card</Link>
+                  {one ? <Link to={pieceDetailPath(a)} className="min-w-0 flex-1 underline-offset-4 hover:underline"><span className="block truncate text-sm font-medium text-foreground">{a.name}</span><span className="block truncate text-xs text-muted-foreground">{[a.barcode, a.code ?? a.serial].filter(Boolean).join(' · ')}</span></Link> : <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-foreground">{a.name}</span><span className="block truncate text-xs text-muted-foreground">{count(units.length, 'unit')}</span></span>}
+                  {one ? <Link to={pieceDetailPath(a)} className="whitespace-nowrap text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">View details</Link>
                     : <Button size="sm" variant="ghost" aria-expanded={wide} aria-label={`Units of ${a.name}`} onClick={() => setOpen(wide ? null : a.assetId)}><ChevronDown className={cn('transition-transform', wide && 'rotate-180')} aria-hidden="true" /></Button>}
                 </div>
                 {!one && wide && <ul className="grid gap-x-4 border-t border-border bg-muted/30 px-4 py-2 sm:grid-cols-2">{units.map((u) => (
-                  <li key={u.id} className="flex items-center gap-3 py-1.5 text-sm"><Tick label={`Select ${u.barcode}`} some={false} all={picked.has(u.id)} onChange={(on) => set([u], on)} /><Link to={`/cards/${u.barcode}`} className="truncate font-medium text-foreground underline-offset-4 hover:underline">{u.barcode}</Link><span className="ml-auto truncate text-xs text-muted-foreground">{[u.code ?? u.serial, u.holder ?? u.insideHolder ?? u.inside ?? STATUS[u.status].label].filter(Boolean).join(' · ')}</span></li>))}</ul>}
+                  <li key={u.id} className="flex items-center gap-3 py-1.5 text-sm"><Tick label={`Select ${u.barcode}`} some={false} all={picked.has(u.id)} onChange={(on) => set([u], on)} /><Link to={pieceDetailPath(u)} className="truncate font-medium text-foreground underline-offset-4 hover:underline">{u.barcode}</Link><span className="ml-auto truncate text-xs text-muted-foreground">{[u.code ?? u.serial, u.holder ?? u.insideHolder ?? u.inside ?? STATUS[u.status].label].filter(Boolean).join(' · ')}</span></li>))}</ul>}
               </li>);
           })}</ul> : <Nothing>No barcode matches.</Nothing>}
           {items.length > shown && <div className="border-t border-border p-3"><Button variant="ghost" className="w-full" onClick={() => setShown(shown + PAGE)}>Show more</Button></div>}

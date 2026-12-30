@@ -115,7 +115,7 @@ export function PcPage() {
           !!pc.graphicsCard && ['Graphics', pc.graphicsCard], !!pc.motherboard && ['Motherboard', pc.motherboard], !!pc.powerSupply && ['Power supply', pc.powerSupply],
           ['Record added', day(pc.createdAt)], !!pc.notes && ['Notes', pc.notes],
         ]} /></Panel>
-        <Panel title="Barcode" action={<Link to={`/cards/${pc.barcode}`} className="text-sm font-medium text-foreground underline-offset-4 hover:underline">Print or download</Link>}><div className="overflow-hidden rounded-lg border border-border"><CardArt card={{ code: String(pc.barcode), name: pc.name, serial: pc.serial }} style={style} /></div></Panel>
+        <Panel title="Barcode" action={<Link to={`/cards/${pc.barcode}/print`} className="text-sm font-medium text-foreground underline-offset-4 hover:underline">Print or download</Link>}><div className="overflow-hidden rounded-lg border border-border"><CardArt card={{ code: String(pc.barcode), name: pc.name, serial: pc.serial }} style={style} /></div></Panel>
         <PcImage pc={pc} />
       </div>
       <PartList parts={parts} title={count(parts.length, 'part')} empty={/\bapple\s+m\d\b/i.test(pc.processor ?? '') ? 'Integrated hardware is listed in the PC specifications.' : 'No inventory parts linked. Use Change parts to add them.'} />

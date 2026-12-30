@@ -1,6 +1,6 @@
 // @ts-check
 import { lazy, Suspense } from 'react';
-import { Route, Routes, Navigate, Outlet, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { Route, Routes, Navigate, Outlet, useLocation, useSearchParams } from 'react-router-dom';
 import ApplicationLayout from '../components/layout/ApplicationLayout';
 import AuthLayout from '../components/layout/AuthLayout';
 import LoginPage from '../pages/Login';
@@ -64,6 +64,7 @@ const Give = lazy(() => import('../simple/Custody').then((m) => ({ default: m.Gi
 const TakeBack = lazy(() => import('../simple/Custody').then((m) => ({ default: m.TakeBack })));
 const Companies = lazy(() => import('../simple/More').then((m) => ({ default: m.Companies })));
 const CardPage = lazy(() => import('../simple/Cards').then((m) => ({ default: m.CardPage })));
+const ScanPage = lazy(() => import('../simple/Scan'));
 const Barcodes = lazy(() => import('../simple/Barcodes'));
 const PcBuild = lazy(() => import('../simple/PcBuild'));
 const Pcs = lazy(() => import('../simple/Pcs').then((m) => ({ default: m.Pcs })));
@@ -97,8 +98,8 @@ function PeopleRedirect({ accounts = false }) {
 function RequireAuth() {
   const { isAuthenticated } = useAuth();
   const { pathname } = useLocation();
-  // A scanned card opens after signing in, instead of the dashboard.
-  const next = /^\/cards?\/./.test(pathname) ? pathname : undefined;
+  // A scanned label opens after signing in, instead of the dashboard.
+  const next = /^\/(?:cards?|scan)\/./.test(pathname) ? pathname : undefined;
   return isAuthenticated ? <Outlet /> : <Navigate to="/login" state={{ next }} replace />;
 }
 
@@ -106,11 +107,6 @@ function RequireGuest() {
   const { isAuthenticated } = useAuth();
   const { state } = useLocation();
   return isAuthenticated ? <Navigate to={state?.next ?? '/'} replace /> : <Outlet />;
-}
-
-function CardRedirect() {
-  const { code = '' } = useParams();
-  return <Navigate to={`/cards/${encodeURIComponent(code)}`} replace />;
 }
 
 /** Employees get a small app of their own. The server refuses everything else too. */
@@ -177,12 +173,13 @@ export default function AppRoutes() {
           <Route path="/companies" element={<Companies />} />
           {/* Item cards are the boxes view of All items. */}
           <Route path="/cards" element={<Navigate to="/inventory?view=boxes" replace />} />
-          <Route path="/card/:code" element={<CardRedirect />} />
-          <Route path="/cards/:code" element={<CardPage />} />
+          {/* Both legacy URL spellings are scan entry points, never print views. */}
+          <Route path="/card/:code" element={<ScanPage />} />
+          <Route path="/cards/:code" element={<ScanPage />} />
+          <Route path="/cards/:code/print" element={<CardPage />} />
           <Route path="/barcodes" element={<Barcodes />} />
           <Route path="/scan" element={<Navigate to="/barcodes" replace />} />
-          {/* Older QR labels point here. */}
-          <Route path="/scan/:code" element={<CardPage />} />
+          <Route path="/scan/:code" element={<ScanPage />} />
           <Route path="/pcs" element={<Pcs />} />
           <Route path="/workstations" element={<Workstations />} />
           <Route path="/workstations/build" element={<WorkstationBuild />} />
