@@ -381,7 +381,7 @@ export default function Item() {
           <div className="flex flex-wrap gap-2">
             <LinkButton
               icon={IdCard}
-              to={`/cards/${unit?.barcode ?? item.id}`}
+              to={`/cards/${unit?.barcode ?? item.id}/print`}
             >
               Item card
             </LinkButton>

@@ -1,13 +1,14 @@
 import JsBarcode from 'jsbarcode';
 import QRCode from 'qrcode';
 import { day } from './look';
+import { scanPath } from './barcode';
 
 /**
  * One card, one drawing. The preview, the print, the PNG and the ZIP all come
  * from `layout`, so what is on the screen is what comes out of the printer.
  * Everything is in millimetres.
  */
-export interface CardData { /** The barcode number, printed under the bars and opened by the link inside them. */ code: string; name: string; serial?: string | null; boughtOn?: string | null; warrantyExpiry?: string | null }
+export interface CardData { /** The physical unit's identifier, encoded directly in Code 128 and included in the QR link. */ code: string; name: string; serial?: string | null; boughtOn?: string | null; warrantyExpiry?: string | null }
 export interface CardStyle { kind: 'barcode' | 'qr'; /** Points, on an A6 card. */ text: number; details: boolean; site: string }
 export type Mark =
   | { type: 'text'; x: number; y: number; size: number; weight: number; value: string; color: string; center?: boolean; /** Space between letters, as a share of the size. */ spread?: number }
@@ -24,13 +25,20 @@ const INK = '#000000', SOFT = '#424453', LINE = '#d7d7d7', PT = 25.4 / 72, QUIET
 /** The bars get hard to scan below this width. */
 export const FINE = 0.2;
 
-const LIVE = 'https://itos.spsyndicate.net', KEY = 'itos-card-style';
-const homeAddress = () => (/^(localhost|127\.|0\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[)/.test(location.hostname) ? LIVE : location.origin);
-/** "itos.example.com/cards/" and "https://itos.example.com" both mean the same site. */
+const KEY = 'itos-card-style';
+// A label generated in development must not silently point to an older live
+// deployment. Production labels still default to the production origin.
+const homeAddress = () => location.origin;
+/** Accept a website address or an existing scan/card link. */
 export function siteAddress(raw: string) {
-  const text = raw.trim().replace(/\/+$/, '').replace(/\/cards?$/i, '').replace(/\/+$/, '');
+  const text = raw.trim();
   if (!text) return null;
-  try { const url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`); return url.origin + url.pathname.replace(/\/+$/, ''); } catch { return null; }
+  try {
+    const local = /^(?:localhost|127\.\d+\.\d+\.\d+|\[::1\])(?::\d+)?(?:\/|$)/i.test(text);
+    const url = new URL(/^https?:\/\//i.test(text) ? text : `${local ? 'http' : 'https'}://${text}`);
+    const basePath = url.pathname.replace(/\/+$/, '').replace(/\/(?:scan|cards?)(?:\/[^/]+(?:\/print)?)?$/i, '').replace(/\/+$/, '');
+    return url.origin + basePath;
+  } catch { return null; }
 }
 export function savedStyle(): CardStyle {
   const start: CardStyle = { kind: 'barcode', text: TEXT.start, details: true, site: homeAddress() };
@@ -44,7 +52,7 @@ export function keepStyle({ site, ...style }: CardStyle) {
   try { localStorage.setItem(KEY, JSON.stringify(site === homeAddress() ? style : { ...style, site })); } catch { /* lasts until the page closes */ }
 }
 
-export const cardLink = (code: string, site: string) => `${site}/cards/${encodeURIComponent(code)}`;
+export const cardLink = (code: string, site: string) => `${site}${scanPath(code)}`;
 function code128(text: string): string {
   const out: { encodings?: { data: string }[] } = {};
   JsBarcode(out, text, { format: 'CODE128' });
@@ -99,7 +107,10 @@ export function layout(card: CardData, style: CardStyle, size: { w: number; h: n
     const under = at + side + gap * 0.9 + code * 0.75;
     text(card.code, w / 2, under, code, 600, INK, true, SPREAD);
   } else {
-    const bits = code128(link), tall = Math.min(space, small ? 18 : 42), y = top + (space - tall) / 2;
+    // A linear barcode is read at much lower resolution than a QR code. Encode
+    // just the unit number (Code 128 automatically uses compact numeric pairs),
+    // not the long URL. The ITOS scanner resolves the number to the same page.
+    const bits = code128(card.code), tall = Math.min(space, small ? 18 : 42), y = top + (space - tall) / 2;
     // A whole number of printer dots, so every bar comes out equally sharp.
     const dot = 25.4 / DPI, fits = inner / (bits.length + QUIET * 2);
     bar = Math.max(1, Math.floor(fits / dot)) * dot;

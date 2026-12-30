@@ -151,7 +151,7 @@ function Builder({ kind, units, pcs, saved }: BuilderProps) {
             {done.imageFailed && <div className="mt-4"><Problem>The image was not uploaded. Add it from the PC page.</Problem></div>}
             <div className="mt-6 flex flex-wrap gap-2">
               <LinkButton variant="default" to={`${base}/${done.id}`}>{desk ? 'Open workstation' : 'Open PC'}</LinkButton>
-              {!desk && !saved && <LinkButton icon={Barcode} to={`/cards/${done.barcode ?? encodeURIComponent(done.tag)}`}>Barcode</LinkButton>}
+              {!desk && !saved && <LinkButton icon={Barcode} to={`/cards/${done.barcode ?? encodeURIComponent(done.tag)}/print`}>Barcode</LinkButton>}
               {!saved && <Button variant="outline" onClick={again}><Plus aria-hidden="true" />Build another</Button>}
             </div>
           </Panel>

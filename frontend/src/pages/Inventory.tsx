@@ -26,7 +26,7 @@ import {
   type AssetKind,
   type AssetStatus,
 } from '../services/api/asset.api';
-import { useHandScanner } from '../simple/barcode';
+import { scanPath, useHandScanner } from '../simple/barcode';
 import { Find, Head, LinkButton, Page, SELECT, Thumb } from '../simple/kit';
 import { itemIcon, sentence } from '../simple/look';
 import { Tile, Tiles, useView, ViewSwitch } from '../simple/view';
@@ -89,8 +89,8 @@ export default function Inventory() {
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState('');
   const [view, setView] = useView('inventory');
-  // A barcode scanner opens that item's card from here too.
-  useHandScanner((code) => navigate(`/cards/${encodeURIComponent(code)}`));
+  // A barcode scanner opens the full asset or PC from here too.
+  useHandScanner((code) => navigate(scanPath(code)));
   const [sort, setSort] = useState<{ by: string; dir: 'ASC' | 'DESC' }>({ by: 'name', dir: 'ASC' });
 
   // Filters live in the address, so a link can open the list already filtered.
@@ -302,7 +302,7 @@ export default function Inventory() {
                     action={
                       !f.software && (
                         <Link
-                          to={`/cards/${asset.id}`}
+                          to={`/cards/${asset.id}/print`}
                           title="Item card and barcode"
                           aria-label={`Item card and barcode, ${asset.name}`}
                           className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"

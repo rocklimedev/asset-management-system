@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import { A6, FINE, TEXT, cardLink, fontFamily, keepStyle, layout, quiet, runs, savedStyle, siteAddress, type CardData, type CardStyle } from './card';
+import { A6, FINE, TEXT, cardLink, fontFamily, keepStyle, labelFor, layout, quiet, runs, savedStyle, siteAddress, type CardData, type CardStyle } from './card';
 import { Field } from './kit';
 
 /** The card as a drawing. With `print` it takes its true size on paper. */
@@ -34,17 +34,18 @@ export function useCardStyle(): [CardStyle, (next: Partial<CardStyle>) => void] 
 export function CardControls({ style, onChange, card }: { style: CardStyle; onChange: (next: Partial<CardStyle>) => void; card?: CardData }) {
   const [site, setSite] = useState(style.site);
   const address = siteAddress(site);
-  const thin = card && style.kind === 'barcode' && layout(card, style, A6).bar < FINE;
+  const thin = card && style.kind === 'barcode' && layout(card, style, labelFor(style.kind)).bar < FINE;
   return (
     <div className="space-y-4">
       <div role="group" aria-label="Code type" className="grid grid-cols-2 gap-1 rounded-lg border border-border p-1">{([['barcode', 'Barcode'], ['qr', 'QR code']] as const).map(([id, label]) => (
         <button key={id} type="button" aria-pressed={style.kind === id} onClick={() => onChange({ kind: id })} className={cn('h-9 rounded-md text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring', style.kind === id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>{label}</button>))}</div>
-      <p className="text-xs text-muted-foreground">{style.kind === 'qr' ? 'Opens with any phone camera.' : 'For barcode scanners and the camera in ITOS. Phone cameras need the QR code.'}</p>
+      <p className="text-xs text-muted-foreground">{style.kind === 'qr' ? 'Scan with a phone camera to open the full asset or PC details.' : 'Encodes the short asset number for reliable scanning in ITOS or with a handheld scanner. Use QR codes for direct website links.'}</p>
       <Field label="Name size">{(id) => <div className="flex items-center gap-3"><input id={id} type="range" min={TEXT.min} max={TEXT.max} step={1} value={style.text} onChange={(e) => onChange({ text: Number(e.target.value) })} className="h-6 min-w-0 flex-1 cursor-pointer accent-[hsl(var(--highlight))]" /><output htmlFor={id} className="w-12 text-right text-sm tabular-nums text-muted-foreground">{style.text} pt</output></div>}</Field>
       <label className="flex cursor-pointer items-center justify-between gap-3 text-sm font-medium text-foreground">Show details<input type="checkbox" checked={style.details} onChange={(e) => onChange({ details: e.target.checked })} className="h-4 w-4 accent-[hsl(var(--highlight))]" /></label>
-      <Field label="Website address" hint="opens when scanned">{(id) => <><Input id={id} inputMode="url" spellCheck={false} autoComplete="off" value={site} aria-invalid={!address} onChange={(e) => { setSite(e.target.value); const next = siteAddress(e.target.value); if (next) onChange({ site: next }); }} onBlur={() => setSite(style.site)} />
-        <p className={cn('mt-1.5 break-all text-xs', address ? 'text-muted-foreground' : 'text-destructive')}>{address ? cardLink(card?.code ?? '10000001', style.site) : 'Enter an address like https://itos.example.com'}</p></>}</Field>
-      {thin && <p className="text-xs text-muted-foreground">This link is long, so the bars are thin. The QR code scans more easily.</p>}
+      {style.kind === 'qr' && <Field label="Website address" hint="opens when scanned">{(id) => <><div className="flex items-center gap-2"><Input id={id} inputMode="url" spellCheck={false} autoComplete="off" value={site} aria-invalid={!address} onChange={(e) => { setSite(e.target.value); const next = siteAddress(e.target.value); if (next) onChange({ site: next }); }} onBlur={() => setSite(style.site)} /><button type="button" className="shrink-0 text-xs font-medium text-muted-foreground underline underline-offset-4 hover:text-foreground" onClick={() => { setSite(location.origin); onChange({ site: location.origin }); }}>Use current site</button></div>
+        <p className={cn('mt-1.5 break-all text-xs', address ? 'text-muted-foreground' : 'text-destructive')}>{address ? cardLink(card?.code ?? '10000001', style.site) : 'Enter an address like https://itos.example.com'}</p>
+        {address && /^https?:\/\/(?:localhost|127\.|\[::1\])/i.test(address) && <p className="mt-1 text-xs text-muted-foreground">Local test labels only work on the computer running ITOS. Use the live website address for labels scanned from another device.</p>}</>}</Field>}
+      {thin && <p className="text-xs text-muted-foreground">This asset code is long, so the bars may be too thin on a small label. Use the QR code for this item.</p>}
     </div>
   );
 }

@@ -52,7 +52,7 @@ export default function AddItem() {
     } });
   }
   const head = <Head title="Add equipment" description="Record a new item and how it was received." back={{ to: '/inventory', label: 'Inventory' }} actions={!save.data && <Button variant="ghost" disabled={save.isPending || Boolean(made.current)} onClick={openFullRecord}>Create full asset record</Button>} />;
-  if (save.data) return <Page>{head}<Done title="Equipment added" actions={<><LinkButton variant="default" to={`/items/${save.data.id}`}>View item</LinkButton><LinkButton to={`/cards/${save.data.id}`}>Item card and barcode</LinkButton><Button variant="outline" onClick={() => { made.current = null; save.reset(); setName(''); setN(1); setX({ price: '', warranty: '', serials: '', place: x.place, company: x.company }); setR(newReceiving(r.by)); }}>Add another</Button></>}>{save.data.name}, {count(save.data.n, 'unit')}, is now in stock.{!r.bill && ' The bill is marked as pending.'}</Done></Page>;
+  if (save.data) return <Page>{head}<Done title="Equipment added" actions={<><LinkButton variant="default" to={`/items/${save.data.id}`}>View item</LinkButton><LinkButton to={`/cards/${save.data.id}/print`}>Item card and barcode</LinkButton><Button variant="outline" onClick={() => { made.current = null; save.reset(); setName(''); setN(1); setX({ price: '', warranty: '', serials: '', place: x.place, company: x.company }); setR(newReceiving(r.by)); }}>Add another</Button></>}>{save.data.name}, {count(save.data.n, 'unit')}, is now in stock.{!r.bill && ' The bill is marked as pending.'}</Done></Page>;
   const set = (k: keyof typeof x) => (v: string) => setX((o) => ({ ...o, [k]: v }));
   return (
     <Page>
