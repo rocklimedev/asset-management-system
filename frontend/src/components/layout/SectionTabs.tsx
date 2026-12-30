@@ -4,7 +4,12 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronDown } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { sectionOf } from './nav-config';
 
 /** Tabs for the current section. Hidden on detail and action pages, which have a back link. */
@@ -30,32 +35,36 @@ export function SectionTabs() {
       className="shrink-0 overflow-x-auto border-b border-border bg-background px-4 [scrollbar-width:none] sm:px-6 lg:px-8 print:hidden [&::-webkit-scrollbar]:hidden"
     >
       <div className="mx-auto flex max-w-[1536px] gap-6">
-        {section.tabs.filter((tab) => !tab.more).map((tab) => {
-          const on = tab.to === pathname;
-          return (
-            <Link
-              key={tab.to}
-              ref={on ? active : undefined}
-              to={tab.to}
-              aria-current={on ? 'page' : undefined}
-              className={cn(
-                '-mb-px whitespace-nowrap border-b-2 py-3 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-                on
-                  ? 'border-highlight text-foreground'
-                  : 'border-transparent text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {tab.label}
-            </Link>
-          );
-        })}
+        {section.tabs
+          .filter((tab) => !tab.more)
+          .map((tab) => {
+            const on = tab.to === pathname;
+            return (
+              <Link
+                key={tab.to}
+                ref={on ? active : undefined}
+                to={tab.to}
+                aria-current={on ? 'page' : undefined}
+                className={cn(
+                  '-mb-px whitespace-nowrap border-b-2 py-3 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                  on
+                    ? 'border-highlight text-foreground'
+                    : 'border-transparent text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {tab.label}
+              </Link>
+            );
+          })}
         {more.length > 0 && (
           <DropdownMenu>
             <DropdownMenuTrigger
               aria-current={open ? 'page' : undefined}
               className={cn(
                 '-mb-px flex items-center gap-1 whitespace-nowrap border-b-2 py-3 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-                open ? 'border-highlight text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
+                open
+                  ? 'border-highlight text-foreground'
+                  : 'border-transparent text-muted-foreground hover:text-foreground',
               )}
             >
               {open?.label ?? 'More'}

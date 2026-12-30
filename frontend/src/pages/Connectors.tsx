@@ -150,9 +150,16 @@ export default function Connectors() {
                   ['Account', status.data.accountEmail || 'Not available'],
                   [
                     'Organisation',
-                    status.data.organizationName || status.data.organizationId || 'Not available',
+                    status.data.organizationName ||
+                      status.data.organizationId ||
+                      status.data.configuredOrganizationId ||
+                      'Not available',
                   ],
-                  ['Data centre', status.data.dataCenter?.toUpperCase() || 'Not available'],
+                  [
+                    'Data centre',
+                    (status.data.dataCenter || status.data.configuredDataCenter)?.toUpperCase() ||
+                      'Not available',
+                  ],
                 ].map(([label, value]) => (
                   <div key={label}>
                     <dt className="text-muted-foreground">{label}</dt>
@@ -165,8 +172,28 @@ export default function Connectors() {
                   Additional permissions are required. Reconnect Zoho to grant access.
                 </p>
               )}
+              {!!status.data.configurationIssues?.length && (
+                <div
+                  role="alert"
+                  className="space-y-1 rounded-lg border border-destructive/50 p-3 text-sm text-destructive"
+                >
+                  <p className="font-medium">Organization authorization needs configuration</p>
+                  <ul className="list-disc space-y-1 pl-5">
+                    {status.data.configurationIssues.map((issue) => (
+                      <li key={issue}>{issue}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               <div className="flex flex-wrap gap-2">
-                <Button onClick={connect} disabled={busy}>
+                <Button
+                  onClick={connect}
+                  disabled={
+                    busy ||
+                    !!status.data.configurationIssues?.length ||
+                    !access.can('integrations:manage')
+                  }
+                >
                   <ExternalLink aria-hidden="true" />
                   {connected || status.data.status === 'RECONNECT_REQUIRED'
                     ? 'Reconnect Zoho'
@@ -199,6 +226,57 @@ export default function Connectors() {
               <p className="text-xs text-muted-foreground">
                 Connection management requires integration administrator permissions.
               </p>
+              <div className="space-y-4 border-t pt-4">
+                <h3 className="text-sm font-semibold">OAuth scopes</h3>
+                <div className="space-y-2">
+                  <p className="text-sm font-medium">Organization (Mail and Cliq)</p>
+                  <p className="text-xs text-muted-foreground">
+                    Add comma-separated permissions in the backend{' '}
+                    <code>ZOHO_ADDITIONAL_SCOPES</code> setting, restart the backend, then reconnect
+                    Zoho.
+                  </p>
+                  <ul className="divide-y rounded-lg border text-xs">
+                    {(status.data.requiredScopes || []).map((scope) => (
+                      <li
+                        key={scope}
+                        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
+                      >
+                        <code className="break-all">{scope}</code>
+                        <span
+                          className={
+                            status.data?.scopes?.includes(scope)
+                              ? 'text-muted-foreground'
+                              : 'font-medium text-destructive'
+                          }
+                        >
+                          {status.data?.scopes?.includes(scope) ? 'Granted' : 'Not granted'}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="space-y-2">
+                  <p className="text-sm font-medium">Cliq Mini (personal authorization)</p>
+                  <p className="text-xs text-muted-foreground">
+                    Configure additional scopes separately in <code>ZOHO_CLIQ_MINI_SCOPES</code>.
+                    Each user must reconnect Cliq Mini to grant them.
+                  </p>
+                  <ul className="flex flex-wrap gap-2 text-xs">
+                    {(status.data.miniScopes || []).map((scope) => (
+                      <li key={scope} className="break-all rounded-md border bg-muted/40 px-2 py-1">
+                        <code>{scope}</code>
+                      </li>
+                    ))}
+                  </ul>
+                  {!!status.data.miniConfigurationIssues?.length && (
+                    <ul role="alert" className="list-disc space-y-1 pl-5 text-xs text-destructive">
+                      {status.data.miniConfigurationIssues.map((issue) => (
+                        <li key={issue}>{issue}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
             </CardContent>
           </Card>
         )

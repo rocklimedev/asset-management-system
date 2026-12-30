@@ -52,6 +52,10 @@ export class System extends Model<System> {
   @Column({ type: DataType.STRING(255), allowNull: true })
   serialNumber!: string | null;
 
+  /** Set only for a PC: the inventory unit that carries its barcode and image. */
+  @Column({ type: DataType.CHAR(36), allowNull: true, field: 'pc_unit_id' })
+  pcUnitId!: string | null;
+
   @Column({ type: DataType.JSON, allowNull: true })
   attachments!: import('../record-attachments.service').RecordAttachment[] | null;
   @Column({ type: DataType.TEXT, allowNull: true })

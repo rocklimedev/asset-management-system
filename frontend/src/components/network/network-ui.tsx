@@ -170,9 +170,7 @@ export function Section({
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-xs font-semibold tracking-wide text-muted-foreground">
-          {title}
-        </h3>
+        <h3 className="text-xs font-semibold tracking-wide text-muted-foreground">{title}</h3>
         {action}
       </div>
       {children}

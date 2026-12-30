@@ -544,8 +544,8 @@ export function EmployeeWorkspace({
                 <CardHeader className="flex-col">
                   <CardTitle>Confirm employee activation</CardTitle>
                   <CardDescription>
-                    Complete your organisation’s secure first-login or password-reset process in
-                    the Zoho admin console, then attest that activation is complete. Do not enter
+                    Complete your organisation’s secure first-login or password-reset process in the
+                    Zoho admin console, then attest that activation is complete. Do not enter
                     passwords or tokens here.
                   </CardDescription>
                 </CardHeader>

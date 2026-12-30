@@ -153,7 +153,10 @@ export function AssetPool({ open, employee, system, onClose }: AssetPoolProps) {
       }
       toast.add({
         title: created ? 'Saved in Inventory, but assignment failed' : "Couldn't give this item",
-        description: getErrorMessage(error, created ? 'Retry assignment below.' : 'Nothing was changed. Please try again.'),
+        description: getErrorMessage(
+          error,
+          created ? 'Retry assignment below.' : 'Nothing was changed. Please try again.',
+        ),
         type: 'error',
       });
     }
@@ -316,24 +319,34 @@ export function AssetPool({ open, employee, system, onClose }: AssetPoolProps) {
                 !isFetching &&
                 !checkingCatalogue &&
                 !catalogueError &&
-                catalogue?.total === 0 && search.trim() && (system || employee) && !picked && (
+                catalogue?.total === 0 &&
+                search.trim() &&
+                (system || employee) &&
+                !picked && (
                   <div className="mt-3 space-y-3 text-center">
                     <p className="break-words text-sm">
-                      Add “{search.trim()}” to Inventory and assign one unit to <strong>{recipient}</strong>?
+                      Add “{search.trim()}” to Inventory and assign one unit to{' '}
+                      <strong>{recipient}</strong>?
                     </p>
                     <div className="flex justify-center gap-2">
                       <Button type="button" variant="outline" onClick={() => setSearch('')}>
                         No, clear search
                       </Button>
-                      <Button type="button" onClick={() => setCreation({
-                        name: search.trim(),
-                        kind: kind || selectedCategory?.type || 'HARDWARE',
-                        categoryId,
-                        organisationId: system?.organisationId || employee?.organisationId || undefined,
-                        locationId: employee?.locationId || undefined,
-                        recipient,
-                        onCreated: asset => handleAssign(asset, true),
-                      })}>
+                      <Button
+                        type="button"
+                        onClick={() =>
+                          setCreation({
+                            name: search.trim(),
+                            kind: kind || selectedCategory?.type || 'HARDWARE',
+                            categoryId,
+                            organisationId:
+                              system?.organisationId || employee?.organisationId || undefined,
+                            locationId: employee?.locationId || undefined,
+                            recipient,
+                            onCreated: (asset) => handleAssign(asset, true),
+                          })
+                        }
+                      >
                         Yes, enter details
                       </Button>
                     </div>

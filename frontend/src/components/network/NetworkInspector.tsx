@@ -554,9 +554,7 @@ export function NetworkInspector({
             </span>
           )}
           <div className="min-w-0">
-            <p className="text-xs font-medium tracking-wide text-muted-foreground">
-              {eyebrow}
-            </p>
+            <p className="text-xs font-medium tracking-wide text-muted-foreground">{eyebrow}</p>
             <h2 className="truncate text-base font-semibold text-foreground">{title}</h2>
           </div>
         </div>
@@ -643,9 +641,7 @@ function Overview({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="border-b border-border p-4">
-        <p className="text-xs font-medium tracking-wide text-muted-foreground">
-          Overview
-        </p>
+        <p className="text-xs font-medium tracking-wide text-muted-foreground">Overview</p>
         <h2 className="text-base font-semibold text-foreground">Network health</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           {issues

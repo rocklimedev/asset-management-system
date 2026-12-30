@@ -8,9 +8,11 @@ import { AuditService } from '../audit/audit.service';
 import { AssetsService } from '../assets/assets.service';
 import { AssetUnitsService } from '../assets/asset-units.service';
 import { SoftwareService } from '../assets/software.service';
+import { SystemsService } from '../assets/systems.service';
+import { companyPrefix, nextCode } from '../serial-codes';
 import { CdnService, CdnUploadFile } from '../cdn/cdn.service';
 import {
-  CreateAppDto, CreateItemDto, GiveDto, ReceiptDto, UnitStatusDto, UpdateItemDto,
+  BuildPcDto, BuildWorkstationDto, ComputerPartsDto, PcDetailsDto, CreateAppDto, CreateItemDto, GiveDto, ReceiptDto, UnitStatusDto, UpdateItemDto,
 } from './simple.dto';
 
 type Row = Record<string, any>;
@@ -50,6 +52,7 @@ export class SimpleService {
     private readonly software: SoftwareService,
     private readonly cdn: CdnService,
     private readonly audit: AuditService,
+    private readonly systems: SystemsService,
   ) {}
 
   private rows(sql: string, replacements: Row = {}): Promise<Row[]> {
@@ -109,9 +112,12 @@ export class SimpleService {
   /** Every physical piece, for scanning a sticker and reporting a repair. */
   pieces() {
     return this.rows(
-      `SELECT u.id, u.unit_code AS code, u.serial_number AS serial, u.status, a.id AS assetId, a.name, a.image_url AS imageUrl, c.name AS type, e.name AS holder
+      `SELECT u.id, u.barcode, u.unit_code AS code, u.serial_number AS serial, u.status, a.id AS assetId, a.name, a.image_url AS imageUrl, c.name AS type, e.name AS holder, s.name AS inside, ow.name AS insideHolder,
+         o.name AS company, a.purchaseDate AS boughtOn, a.warrantyExpiry
        FROM asset_units u JOIN assets a ON a.id=u.asset_id AND a.kind='HARDWARE' JOIN asset_categories c ON c.id=a.category_id
+       LEFT JOIN organisations o ON o.id=a.organisation_id
        LEFT JOIN asset_assignments x ON x.asset_unit_id=u.id AND x.status='ACTIVE' LEFT JOIN employees e ON e.id=x.employee_id
+       LEFT JOIN systems s ON s.id=x.system_id LEFT JOIN employees ow ON ow.id=s.employee_id
        WHERE u.status NOT IN ('DISPOSED','RETIRED') ORDER BY a.name, e.name IS NULL, e.name, u.unit_code`);
   }
 
@@ -151,10 +157,11 @@ export class SimpleService {
        LEFT JOIN organisations o ON o.id=a.organisation_id WHERE a.id=:id AND a.kind='HARDWARE'`, { id }, 'Item not found.');
     const [units, history, receipts] = await Promise.all([
       this.rows(
-        `SELECT u.id, u.unit_code AS code, u.serial_number AS serial, u.status, u.notes, u.photos, l.name AS place,
+        `SELECT u.id, u.barcode, u.unit_code AS code, u.serial_number AS serial, u.status, u.notes, u.photos, l.name AS place,
            x.assignedAt AS since, e.id AS holderId, e.name AS holderName, o.name AS holderCompany,
            s.id AS workstationId, s.name AS workstationName, s.systemTag, sc.name AS workstationType,
-           se.id AS workstationEmployeeId, se.name AS workstationEmployeeName,
+           s.pc_unit_id IS NOT NULL AS inPc, COALESCE(se.id, de.id) AS workstationEmployeeId, COALESCE(se.name, de.name) AS workstationEmployeeName,
+           (SELECT p.id FROM systems p WHERE p.pc_unit_id=u.id) AS pcId,
            sp.processor, sp.ram
          FROM asset_units u LEFT JOIN locations l ON l.id=u.location_id
          LEFT JOIN asset_assignments x ON x.asset_unit_id=u.id AND x.status='ACTIVE'
@@ -162,6 +169,8 @@ export class SimpleService {
          LEFT JOIN systems s ON s.id=x.system_id
          LEFT JOIN asset_categories sc ON sc.id=s.category_id
          LEFT JOIN employees se ON se.id=s.employee_id AND se.deletedAt IS NULL
+         LEFT JOIN asset_assignments dx ON dx.asset_unit_id=s.pc_unit_id AND dx.status='ACTIVE' LEFT JOIN systems d ON d.id=dx.system_id
+         LEFT JOIN employees de ON de.id=COALESCE(d.employee_id, dx.employee_id) AND de.deletedAt IS NULL
          LEFT JOIN system_specs sp ON sp.system_id=s.id AND s.category_id=:cat
          WHERE u.asset_id=:id AND u.status NOT IN ('DISPOSED')
          ORDER BY FIELD(u.status,'ASSIGNED','AVAILABLE','REPAIR','DAMAGED','LOST','RETIRED'), e.name, u.unit_code`, { id, cat: a.category_id }),
@@ -178,14 +187,14 @@ export class SimpleService {
       boughtOn: a.purchaseDate, vendor: a.vendor, warrantyExpiry: a.warrantyExpiry, place: a.place, company: a.company,
       reorderLevel: a.reorder_level, photos, receipts, history,
       units: units.map((u) => ({
-        id: u.id, code: u.code, serial: u.serial, status: u.status, notes: u.notes, place: u.place, photos: json<Row[]>(u.photos, []),
+        id: u.id, barcode: u.barcode, code: u.code, serial: u.serial, status: u.status, notes: u.notes, place: u.place, photos: json<Row[]>(u.photos, []),
         holder: u.holderId ? { id: u.holderId, name: u.holderName, company: u.holderCompany, since: u.since } : null,
         workstation: u.workstationId ? {
-          id: u.workstationId, name: u.workstationName, systemTag: u.systemTag, type: u.workstationType,
+          id: u.workstationId, name: u.workstationName, systemTag: u.systemTag, type: u.workstationType, pc: Boolean(Number(u.inPc)),
           since: u.since,
           employee: u.workstationEmployeeId ? { id: u.workstationEmployeeId, name: u.workstationEmployeeName } : null,
         } : null,
-        processor: u.processor, ram: u.ram,
+        processor: u.processor, ram: u.ram, pcId: u.pcId,
       })),
     };
   }
@@ -290,6 +299,207 @@ export class SimpleService {
     for (const id of picked) await this.units.assign(id, { employeeId: person.id }, actor);
     const formId = await this.makeForm('HANDOVER', person.id, picked, actor);
     return { person: { id: person.id, name: person.name }, unitIds: picked, count: picked.length, formId };
+  }
+
+  // ---------------------------------------------------------------- computers
+
+  /** Every chosen part must still be in stock, so nothing moves when one is gone. */
+  private async freeParts(ids: string[]) {
+    if (!ids.length) return;
+    const units = await this.rows(
+      `SELECT u.id, u.status, a.name FROM asset_units u JOIN assets a ON a.id=u.asset_id AND a.kind='HARDWARE' WHERE u.id IN (:ids)`, { ids });
+    if (units.length !== ids.length) throw new BadRequestException('Some parts were not found. Refresh and try again.');
+    const taken = units.find((u) => u.status !== 'AVAILABLE');
+    if (taken) throw new BadRequestException(`${taken.name} is no longer in stock. Choose another one.`);
+  }
+
+  /** Every PC with the parts inside it, and where it is now. */
+  async pcs() {
+    const [pcs, parts] = await Promise.all([
+      this.rows(
+        `SELECT s.id, s.name, s.systemTag AS tag, s.notes, s.createdAt, s.organisation_id AS organisationId, o.name AS company, sp.operating_system AS operatingSystem, sp.os_version AS osVersion,
+           sp.processor, sp.ram, sp.local_storage AS localStorage, sp.graphics_card AS graphicsCard, sp.motherboard, sp.power_supply AS powerSupply,
+           u.id AS unitId, u.serial_number AS serial, u.device_id AS deviceId, u.status, u.barcode, u.unit_code AS code, a.id AS assetId, a.image_url AS imageUrl,
+           w.id AS workstationId, w.name AS workstationName, COALESCE(we.id, e.id) AS holderId, COALESCE(we.name, e.name) AS holderName
+         FROM systems s JOIN asset_units u ON u.id=s.pc_unit_id JOIN assets a ON a.id=u.asset_id
+         LEFT JOIN organisations o ON o.id=s.organisation_id LEFT JOIN system_specs sp ON sp.system_id=s.id
+         LEFT JOIN asset_assignments x ON x.asset_unit_id=u.id AND x.status='ACTIVE'
+         LEFT JOIN systems w ON w.id=x.system_id LEFT JOIN employees we ON we.id=w.employee_id AND we.deletedAt IS NULL
+         LEFT JOIN employees e ON e.id=x.employee_id
+         ORDER BY s.name, s.systemTag`),
+      this.rows(
+        `SELECT s.id AS pcId, u.id AS unitId, u.unit_code AS code, u.serial_number AS serial, a.id AS assetId, a.name, a.image_url AS imageUrl, c.name AS type
+         FROM systems s JOIN asset_assignments x ON x.system_id=s.id AND x.status='ACTIVE' JOIN asset_units u ON u.id=x.asset_unit_id
+         JOIN assets a ON a.id=x.asset_id JOIN asset_categories c ON c.id=a.category_id
+         WHERE s.pc_unit_id IS NOT NULL ORDER BY a.name, u.unit_code`),
+    ]);
+    const inside = new Map<string, Row[]>();
+    for (const { pcId, ...part } of parts) inside.set(pcId, [...(inside.get(pcId) ?? []), part]);
+    return pcs.map(({ workstationId, workstationName, holderId, holderName, ...pc }): Row => ({
+      ...pc,
+      workstation: workstationId ? { id: workstationId, name: workstationName } : null,
+      holder: holderId ? { id: holderId, name: holderName } : null,
+      parts: inside.get(pc.id) ?? [],
+    }));
+  }
+
+  private pcRow(id: string) {
+    return this.one(`SELECT s.id, s.name, s.systemTag, s.pc_unit_id AS unitId, u.asset_id AS assetId, u.status, u.serial_number AS serial
+                     FROM systems s JOIN asset_units u ON u.id=s.pc_unit_id WHERE s.id=:id`, { id }, 'PC not found.');
+  }
+
+  private async computerCategory(kind: 'desktop pc' | 'laptop', organisationId: string | null) {
+    const [category] = await this.rows(
+      `SELECT id FROM asset_categories WHERE LOWER(TRIM(name))=:kind AND type='HARDWARE' AND isActive=1 AND (organisation_id IS NULL OR organisation_id=:org) ORDER BY organisation_id IS NULL LIMIT 1`,
+      { org: organisationId, kind });
+    if (!category) throw new BadRequestException(`Add a category named ${kind === 'laptop' ? 'Laptop' : 'Desktop PC'} first.`);
+    return category.id as string;
+  }
+
+  /** PCs and workstations share one list of tags, and a PC's tag is also its barcode. */
+  private async systemTag(kind: 'PC' | 'WS', organisationId: string | null) {
+    const [org] = organisationId ? await this.rows(`SELECT code, name FROM organisations WHERE id=:id`, { id: organisationId }) : [];
+    const used = await this.rows(`SELECT systemTag AS t FROM systems UNION SELECT unit_code FROM asset_units WHERE unit_code IS NOT NULL`);
+    return nextCode(org ? `${companyPrefix(org as { code: string | null; name: string })}-${kind}` : `${kind}-`, used.map((r) => r.t), org ? 2 : 3);
+  }
+
+  async buildPc(dto: BuildPcDto, actor: AuthUser) {
+    const ids = [...new Set(dto.unitIds)], name = dto.name.trim(), org = dto.organisationId ?? null, serial = dto.serialNumber?.trim() || null;
+    if (!name) throw new BadRequestException('Give the PC a name.');
+    await this.freeParts(ids);
+    const [whole] = await this.rows(`SELECT a.name FROM asset_units u JOIN assets a ON a.id=u.asset_id JOIN asset_categories c ON c.id=a.category_id
+                                     WHERE u.id IN (:ids) AND LOWER(TRIM(c.name)) IN ('desktop pc','laptop') LIMIT 1`, { ids });
+    if (whole) throw new BadRequestException(`${whole.name} is a complete computer. Add it to a workstation instead.`);
+    if (serial) await this.checkSerials([serial]);
+    const categoryId = await this.computerCategory('desktop pc', org);
+    const tag = dto.tag?.trim() || (await this.systemTag('PC', org));
+    const [taken] = await this.rows(`SELECT 1 AS x FROM asset_units WHERE unit_code=:tag UNION SELECT 1 FROM systems WHERE systemTag=:tag LIMIT 1`, { tag });
+    if (taken) throw new BadRequestException(`The tag ${tag} is already used.`);
+    const notes = dto.notes?.trim() || null;
+    const system = await this.systems.create({ name, systemTag: tag, categoryId, serialNumber: serial, notes, organisationId: org }, actor);
+    const id = system!.id as string, linked: string[] = [];
+    let assetId: string | null = null, barcode: number | null = null;
+    try {
+      const asset: any = await this.assets.create({ name, kind: 'HARDWARE', categoryId, assetTag: await this.newTag(categoryId), quantity: 1, organisationId: org ?? undefined, notes: notes ?? undefined, initialUnits: [{ unitCode: tag, serialNumber: serial ?? undefined }] } as any, actor);
+      assetId = asset.id as string;
+      const [unit] = await this.rows(`SELECT id, barcode FROM asset_units WHERE asset_id=:assetId`, { assetId });
+      barcode = unit.barcode;
+      await this.db.query(`UPDATE systems SET pc_unit_id=:unit WHERE id=:id`, { replacements: { unit: unit.id, id } });
+      for (const unitId of ids) { await this.units.assign(unitId, { systemId: id }, actor); linked.push(unitId); }
+      await this.systems.upsertSpecs(id, { ...dto.specs, operatingSystem: dto.operatingSystem?.trim() || null } as any, actor);
+    } catch (error) {
+      // Put everything back, so a half-built PC is never left behind.
+      for (const unitId of linked) await this.units.returnUnit(unitId, actor, 'PC could not be built').catch(() => undefined);
+      await this.systems.delete(id, actor).catch(() => this.logger.error(`Could not remove unfinished PC ${id}`));
+      if (assetId) await this.db.query(`DELETE FROM assets WHERE id=:assetId`, { replacements: { assetId } }).catch(() => this.logger.error(`Could not remove unfinished item ${assetId}`));
+      throw error;
+    }
+    return { id, assetId, tag, barcode, name, parts: ids.length };
+  }
+
+  async updatePc(id: string, dto: PcDetailsDto, actor: AuthUser) {
+    const pc = await this.pcRow(id), name = dto.name.trim(), serial = dto.serialNumber?.trim() || null, org = dto.organisationId ?? null, notes = dto.notes?.trim() || null;
+    if (!name) throw new BadRequestException('Give the PC a name.');
+    if (serial && serial !== pc.serial) await this.checkSerials([serial]);
+    await this.systems.update(id, { name, serialNumber: serial, notes, organisationId: org }, actor);
+    await this.db.query(`UPDATE assets SET name=:name, notes=:notes, organisation_id=:org, updatedAt=NOW() WHERE id=:asset`, { replacements: { name, notes, org, asset: pc.assetId } });
+    await this.db.query(`UPDATE asset_units SET serial_number=:serial, updatedAt=NOW() WHERE id=:unit`, { replacements: { serial, unit: pc.unitId } });
+    await this.systems.upsertSpecs(id, { operatingSystem: dto.operatingSystem?.trim() || null } as any, actor);
+    await this.copySpecs(id, actor);
+    return { id };
+  }
+
+  async changePcParts(id: string, dto: ComputerPartsDto, actor: AuthUser) {
+    await this.pcRow(id);
+    const done = await this.changeParts(id, dto, actor);
+    await this.copySpecs(id, actor);
+    return done;
+  }
+
+  /** Every part goes back to stock and the PC leaves the list. */
+  async takeApart(id: string, actor: AuthUser) {
+    const pc = await this.pcRow(id);
+    if (pc.status !== 'AVAILABLE') throw new BadRequestException('This PC is in use. Take it out of the workstation first.');
+    const parts = await this.partIds(id);
+    for (const unitId of parts) await this.units.returnUnit(unitId, actor, `${pc.name} was taken apart`);
+    await this.systems.delete(id, actor);
+    await this.units.changeStatus(pc.unitId, 'DISPOSED' as any, actor, 'Taken apart. Its parts are back in stock.');
+    return { parts: parts.length };
+  }
+
+  /** The workstation's specification sheet follows the PC on that desk. */
+  private async copySpecs(pcId: string, actor: AuthUser) {
+    const [desk] = await this.rows(`SELECT x.system_id AS id FROM systems s JOIN asset_assignments x ON x.asset_unit_id=s.pc_unit_id AND x.status='ACTIVE' WHERE s.id=:pcId AND x.system_id IS NOT NULL`, { pcId });
+    if (!desk) return;
+    const specs: Row = (await this.systems.getSpecs(pcId))?.get({ plain: true }) ?? {};
+    await this.systems.upsertSpecs(desk.id, Object.fromEntries(['processor', 'ram', 'localStorage', 'graphicsCard', 'motherboard', 'powerSupply', 'operatingSystem'].map((k) => [k, specs[k] ?? null])) as any, actor);
+  }
+
+  /** The PC or laptop among these units. A desk has one or the other. */
+  private async computerAmong(ids: string[]) {
+    if (!ids.length) return null;
+    const found = await this.rows(`SELECT u.id, u.notes, LOWER(TRIM(c.name)) AS kind, s.id AS pcId FROM asset_units u JOIN assets a ON a.id=u.asset_id JOIN asset_categories c ON c.id=a.category_id
+                                   LEFT JOIN systems s ON s.pc_unit_id=u.id WHERE u.id IN (:ids) AND LOWER(TRIM(c.name)) IN ('desktop pc','laptop')`, { ids });
+    if (found.length > 1) throw new BadRequestException('A workstation has one computer. Choose a PC or a laptop.');
+    return (found[0] as { id: string; notes: string | null; kind: 'desktop pc' | 'laptop'; pcId: string | null } | undefined) ?? null;
+  }
+
+  async buildWorkstation(dto: BuildWorkstationDto, actor: AuthUser) {
+    const ids = [...new Set(dto.unitIds)], name = dto.name.trim();
+    if (!name) throw new BadRequestException('Give the workstation a name.');
+    const [person] = await this.rows(`SELECT id, name, status, organisation_id AS org FROM employees WHERE id=:id AND deletedAt IS NULL`, { id: dto.employeeId });
+    if (!person) throw new NotFoundException('Person not found.');
+    if (!HOLDER_STATUSES.includes(person.status)) throw new BadRequestException(`${person.name} is not active.`);
+    await this.freeParts(ids);
+    const computer = await this.computerAmong(ids);
+    const system = await this.systems.create({ name, systemTag: await this.systemTag('WS', person.org), categoryId: await this.computerCategory(computer?.kind ?? 'desktop pc', person.org), notes: dto.notes?.trim() || null, organisationId: person.org }, actor);
+    const id = system!.id as string, linked: string[] = [];
+    try {
+      for (const unitId of ids) { await this.units.assign(unitId, { systemId: id }, actor); linked.push(unitId); }
+      if (dto.specs) await this.systems.upsertSpecs(id, dto.specs, actor);
+      if (computer?.pcId) await this.copySpecs(computer.pcId, actor);
+      await this.systems.setEmployee(id, person.id, actor);
+    } catch (error) {
+      for (const unitId of linked) await this.units.returnUnit(unitId, actor, 'Workstation could not be set up').catch(() => undefined);
+      await this.systems.delete(id, actor).catch(() => this.logger.error(`Could not remove unfinished workstation ${id}`));
+      throw error;
+    }
+    return { id, tag: system!.systemTag, name };
+  }
+
+  async changeWorkstationParts(id: string, dto: ComputerPartsDto, actor: AuthUser) {
+    const before = await this.computerAmong(await this.partIds(id)), now = await this.computerAmong([...new Set(dto.unitIds)]);
+    const done = await this.changeParts(id, dto, actor);
+    if (now && now.id !== before?.id) {
+      const desk = await this.one(`SELECT s.organisation_id AS org, LOWER(TRIM(c.name)) AS kind FROM systems s LEFT JOIN asset_categories c ON c.id=s.category_id WHERE s.id=:id`, { id }, 'Workstation not found.');
+      if (desk.kind !== now.kind) await this.systems.update(id, { categoryId: await this.computerCategory(now.kind, desk.org) }, actor);
+      if (now.pcId) return this.copySpecs(now.pcId, actor).then(() => done);
+    }
+    // The typed details described the computer that has left. They go with it, unless a built PC already has its own copy.
+    if (before && before.id !== now?.id) {
+      const specs: Row = (await this.systems.getSpecs(id))?.get({ plain: true }) ?? {}, fields = ['processor', 'ram', 'localStorage', 'graphicsCard', 'motherboard', 'powerSupply', 'operatingSystem'];
+      const text = fields.map((k) => specs[k]).filter(Boolean).join(', ');
+      if (text && !before.pcId && !before.notes?.includes(text))
+        await this.db.query(`UPDATE asset_units SET notes=:notes, updatedAt=NOW() WHERE id=:unit`, { replacements: { unit: before.id, notes: [before.notes, `Details: ${text}`].filter(Boolean).join('\n') } });
+      await this.systems.upsertSpecs(id, Object.fromEntries(fields.map((k) => [k, null])) as any, actor);
+    }
+    return done;
+  }
+
+  private async partIds(systemId: string) {
+    const now = await this.rows(`SELECT asset_unit_id AS id FROM asset_assignments WHERE system_id=:systemId AND status='ACTIVE' AND asset_unit_id IS NOT NULL`, { systemId });
+    return now.map((n) => n.id as string);
+  }
+
+  private async changeParts(id: string, dto: ComputerPartsDto, actor: AuthUser) {
+    const system = await this.systems.get(id);
+    const had = new Set(await this.partIds(id)), want = new Set(dto.unitIds);
+    const add = [...want].filter((x) => !had.has(x)), drop = [...had].filter((x) => !want.has(x));
+    await this.freeParts(add);
+    for (const unitId of drop) await this.units.returnUnit(unitId, actor, `Removed from ${system.name}`);
+    for (const unitId of add) await this.units.assign(unitId, { systemId: id }, actor);
+    if (dto.specs) await this.systems.upsertSpecs(id, dto.specs, actor);
+    return { id, added: add.length, removed: drop.length };
   }
 
   async takeBack(unitIds: string[], actor: AuthUser) {

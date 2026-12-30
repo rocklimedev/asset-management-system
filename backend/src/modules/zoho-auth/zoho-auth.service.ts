@@ -2,7 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import { IntegrationStore } from '../connectors/integration.store';
 import { ZohoTokenService } from './zoho-token.service';
-import { requireOAuthConfig, zohoConfig } from './zoho-oauth.config';
+import { oauthConfigurationIssues, requireOAuthConfig, zohoConfig } from './zoho-oauth.config';
 
 export function jsonValue<T>(value: T | string): T {
   return typeof value === 'string' ? JSON.parse(value) : value;
@@ -115,12 +115,21 @@ export class ZohoAuthService {
       .one(`SELECT organizationId,organizationName,accountEmail,dataCenter,status,tokenHealth,
       tokenExpiresAt,lastAuthenticatedAt,lastHealthCheckAt,lastSyncAt,scopes FROM zoho_connections WHERE id='zoho'`);
     const scopes = row ? jsonValue<string[]>(row.scopes || []) : [];
+    const config = zohoConfig();
+    const encryptionIssues = /^[a-fA-F0-9]{64}$/.test(process.env.ZOHO_TOKEN_ENCRYPTION_KEY || '')
+      ? []
+      : ['ZOHO_TOKEN_ENCRYPTION_KEY must be 64 hex characters.'];
     return {
       ...row,
       status: row?.status || 'DISCONNECTED',
       scopes,
-      requiredScopes: zohoConfig().scopes,
-      missingScopes: zohoConfig().scopes.filter((s) => !scopes.includes(s)),
+      requiredScopes: config.scopes,
+      missingScopes: config.scopes.filter((s) => !scopes.includes(s)),
+      miniScopes: config.miniScopes,
+      configurationIssues: [...oauthConfigurationIssues(config, true), ...encryptionIssues],
+      miniConfigurationIssues: [...oauthConfigurationIssues(config), ...encryptionIssues],
+      configuredDataCenter: config.dc,
+      configuredOrganizationId: /^\d+$/.test(config.organizationId) ? config.organizationId : undefined,
     };
   }
   async disconnect(actorId: string) {

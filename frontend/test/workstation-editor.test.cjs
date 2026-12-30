@@ -83,7 +83,7 @@ test('new workstation is a standalone page with one form, generated tag, all sec
   assert.match(html, /<h1>Create workstation<\/h1>/);
   assert.doesNotMatch(html, /role="dialog"/);
   assert.match(html, /value="COMP-[A-Z0-9]+"/);
-  for (const label of ['Workstation details', 'Hardware specifications', 'Operating system &amp; network', 'Cloud storage', 'Specification notes', 'Computer parts', 'Accessories', 'Assignment', 'Attachments', 'Employee One', 'Company', 'Linked laptop picker (create)']) assert.ok(html.includes(label), label);
+  for (const label of ['Workstation details', 'Hardware specifications', 'Operating system &amp; network', 'Cloud storage', 'Specification notes', 'Computer parts', 'Accessories', 'Assignment', 'Invoices', 'Employee One', 'Company', 'Linked laptop picker (create)']) assert.ok(html.includes(label), label);
   assert.equal(html.match(/Attachment upload/g).length, 1);
   assert.equal(html.match(/type="submit"/g).length, 1);
 });

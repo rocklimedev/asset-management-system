@@ -90,48 +90,51 @@ export function Header({ onMobileMenu }: { onMobileMenu: () => void }) {
             ITOS
           </Link>
 
-          {!employee && crumbs.map((crumb, index) => (
-            <span key={crumb.label} className="flex min-w-0 items-center gap-1.5">
-              <ChevronRight
-                className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
-                aria-hidden="true"
-              />
+          {!employee &&
+            crumbs.map((crumb, index) => (
+              <span key={crumb.label} className="flex min-w-0 items-center gap-1.5">
+                <ChevronRight
+                  className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
 
-              {crumb.to && index < crumbs.length - 1 ? (
-                <Link
-                  to={crumb.to}
-                  className="truncate rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {crumb.label}
-                </Link>
-              ) : (
-                <span className="truncate font-medium text-foreground">{crumb.label}</span>
-              )}
-            </span>
-          ))}
+                {crumb.to && index < crumbs.length - 1 ? (
+                  <Link
+                    to={crumb.to}
+                    className="truncate rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {crumb.label}
+                  </Link>
+                ) : (
+                  <span className="truncate font-medium text-foreground">{crumb.label}</span>
+                )}
+              </span>
+            ))}
         </nav>
 
         {/* SEARCH — centred, opens the command palette */}
 
         <div className="flex min-w-0 flex-1 justify-center">
-          {!employee && <button
-            type="button"
-            onClick={() => setPaletteOpen(true)}
-            aria-label="Search (press Control or Command K)"
-            className={cn(
-              'flex h-9 w-full max-w-md items-center gap-2 rounded-full border border-border bg-card px-3.5',
-              'text-sm text-muted-foreground transition-colors hover:border-primary-border hover:text-foreground',
-              'outline-none focus-visible:ring-2 focus-visible:ring-ring',
-            )}
-          >
-            <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {!employee && (
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              aria-label="Search (press Control or Command K)"
+              className={cn(
+                'flex h-9 w-full max-w-md items-center gap-2 rounded-full border border-border bg-card px-3.5',
+                'text-sm text-muted-foreground transition-colors hover:border-primary-border hover:text-foreground',
+                'outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              )}
+            >
+              <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
 
-            <span className="flex-1 truncate text-left">Search items, people or pages</span>
+              <span className="flex-1 truncate text-left">Search items, people or pages</span>
 
-            <kbd className="hidden shrink-0 rounded border border-border bg-muted px-1.5 py-0.5 text-2xs font-medium text-muted-foreground sm:inline">
-              {IS_MAC ? '⌘K' : 'Ctrl K'}
-            </kbd>
-          </button>}
+              <kbd className="hidden shrink-0 rounded border border-border bg-muted px-1.5 py-0.5 text-2xs font-medium text-muted-foreground sm:inline">
+                {IS_MAC ? '⌘K' : 'Ctrl K'}
+              </kbd>
+            </button>
+          )}
         </div>
 
         {user?.id && <CliqMini key={user.id} id={user.id} />}

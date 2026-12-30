@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "migrate:barcodes": "node scripts/migrate-barcodes.cjs",
+    "migrate:pcs": "node scripts/migrate-pcs.cjs",
+    "migrate:workstations-to-pcs": "node scripts/migrate-workstations-to-pcs.cjs",
     "migrate:cliq": "node scripts/migrate-cliq.cjs",
     "test:cliq": "npm run build && node --test test/cliq-notifications.test.cjs",
     "migrate:communication": "node scripts/migrate-communication.cjs",

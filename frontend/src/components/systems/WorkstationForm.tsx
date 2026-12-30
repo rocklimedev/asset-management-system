@@ -615,9 +615,9 @@ export function WorkstationForm({ system, organisations, initialSpecs, onClose, 
             </div>
             </section>
             <section className="space-y-4 rounded-xl border border-border bg-card p-4 shadow-card sm:p-5">
-              <h2 className="text-sm font-semibold">Attachments</h2>
-              {system?.id && <RecordAttachments resource="systems" id={system.id} readOnly />}
-              <AttachmentFields files={attachments.files} setFiles={attachments.setFiles} disabled={busy} />
+              <h2 className="text-sm font-semibold">Invoices</h2>
+              {system?.id && <RecordAttachments resource="systems" id={system.id} readOnly purpose="invoice" />}
+              <AttachmentFields files={attachments.files} setFiles={attachments.setFiles} disabled={busy} purpose="invoice" />
             </section>
           </aside>
         </fieldset>

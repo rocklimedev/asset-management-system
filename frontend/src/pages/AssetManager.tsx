@@ -14,7 +14,12 @@ import { Button } from '../components/ui/button';
 import { useConfirm } from '../components/ui/confirm-dialog';
 import { toast } from '../components/ui/toast';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { apiErrorMessage, compareWorkstationTags, workstationIdentitySearch, type SystemWithOrganisation } from '../types/systems';
+import {
+  apiErrorMessage,
+  compareWorkstationTags,
+  workstationIdentitySearch,
+  type SystemWithOrganisation,
+} from '../types/systems';
 
 export default function AssetManager() {
   const navigate = useNavigate();
@@ -268,7 +273,6 @@ export default function AssetManager() {
           });
         }}
       />
-
     </div>
   );
 }

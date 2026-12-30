@@ -61,3 +61,38 @@ export class RenewDto {
   @IsOptional() @IsNumber() @Min(0) cost?: number;
 }
 export class GiveAppDto { @IsUUID() employeeId!: string; }
+
+/** Texts for the PC's specification sheet, made from the chosen parts. */
+export class ComputerSpecsDto {
+  @IsOptional() @IsString() @MaxLength(255) processor?: string | null;
+  @IsOptional() @IsString() @MaxLength(100) ram?: string | null;
+  @IsOptional() @IsString() @MaxLength(255) localStorage?: string | null;
+  @IsOptional() @IsString() @MaxLength(255) graphicsCard?: string | null;
+  @IsOptional() @IsString() @MaxLength(255) motherboard?: string | null;
+  @IsOptional() @IsString() @MaxLength(255) powerSupply?: string | null;
+  @IsOptional() @IsString() @MaxLength(255) monitor?: string | null;
+  @IsOptional() @IsString() @MaxLength(255) operatingSystem?: string | null;
+}
+export class ComputerPartsDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(40) @IsUUID(undefined, { each: true }) unitIds!: string[];
+  @IsOptional() @ValidateNested() @Type(() => ComputerSpecsDto) specs?: ComputerSpecsDto;
+}
+/** A PC is the CPU unit only: cabinet, motherboard, processor and the rest of the inside. */
+export class PcDetailsDto {
+  @IsString() @MinLength(1) @MaxLength(255) name!: string;
+  @IsOptional() @IsString() @MaxLength(255) serialNumber?: string | null;
+  @IsOptional() @IsString() @MaxLength(5000) notes?: string | null;
+  @IsOptional() @IsString() @MaxLength(255) operatingSystem?: string | null;
+  @IsOptional() @IsUUID() organisationId?: string | null;
+}
+export class BuildPcDto extends PcDetailsDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(40) @IsUUID(undefined, { each: true }) unitIds!: string[];
+  @IsOptional() @IsString() @MaxLength(100) tag?: string;
+  @IsOptional() @ValidateNested() @Type(() => ComputerSpecsDto) specs?: ComputerSpecsDto;
+}
+/** One employee's desk: a PC with its monitor, keyboard, mouse and the rest. */
+export class BuildWorkstationDto extends ComputerPartsDto {
+  @IsUUID() employeeId!: string;
+  @IsString() @MinLength(1) @MaxLength(255) name!: string;
+  @IsOptional() @IsString() @MaxLength(5000) notes?: string;
+}

@@ -64,8 +64,10 @@ export class NetworkAutosave {
     this.flight = this.commit(snapshot).finally(() => {
       this.flight = undefined;
       if (!this.stopped && !this.blocked && this.latest !== this.baseline) {
-        this.timer = setTimeout(() => void this.flush(), this.retries
-          ? Math.min(30000, 1000 * 2 ** Math.min(this.retries, 5)) : this.delay);
+        this.timer = setTimeout(
+          () => void this.flush(),
+          this.retries ? Math.min(30000, 1000 * 2 ** Math.min(this.retries, 5)) : this.delay,
+        );
       }
     });
     return this.flight;
@@ -88,12 +90,21 @@ export class NetworkAutosave {
         }
         if (server.revision !== this.revision) {
           this.blocked = true;
-          this.notify('conflict', undefined, 'Another editor changed the network. Your edits are kept here. Export them before reloading.');
+          this.notify(
+            'conflict',
+            undefined,
+            'Another editor changed the network. Your edits are kept here. Export them before reloading.',
+          );
           return;
         }
-      } catch { /* Keep the draft and retry transient failures. */ }
+      } catch {
+        /* Keep the draft and retry transient failures. */
+      }
       if (this.stopped) return;
-      if (status === 409 || (status && status >= 400 && status < 500 && status !== 408 && status !== 429)) {
+      if (
+        status === 409 ||
+        (status && status >= 400 && status < 500 && status !== 408 && status !== 429)
+      ) {
         const invalid = status === 400 || status === 422;
         this.blocked = !invalid || this.latest === snapshot;
         if (invalid) this.rejected = snapshot;
@@ -101,11 +112,20 @@ export class NetworkAutosave {
           this.notify('pending');
           return;
         }
-        this.notify(status === 409 ? 'conflict' : 'error', undefined,
-          error instanceof Error ? error.message : 'Automatic saving stopped. Export your edits before reloading.');
+        this.notify(
+          status === 409 ? 'conflict' : 'error',
+          undefined,
+          error instanceof Error
+            ? error.message
+            : 'Automatic saving stopped. Export your edits before reloading.',
+        );
       } else {
         this.retries++;
-        this.notify('retrying', undefined, 'Unable to save. Retrying automatically; your edits remain here.');
+        this.notify(
+          'retrying',
+          undefined,
+          'Unable to save. Retrying automatically; your edits remain here.',
+        );
       }
     }
   }
@@ -115,7 +135,10 @@ export class NetworkAutosave {
     this.revision = version.revision;
     this.baseline = snapshot;
     this.retries = 0;
-    this.notify(this.latest === snapshot ? 'saved' : 'pending', { revision: this.revision, snapshot });
+    this.notify(this.latest === snapshot ? 'saved' : 'pending', {
+      revision: this.revision,
+      snapshot,
+    });
   }
 
   /** Stop scheduling and wait for any already dispatched write before reloading. */

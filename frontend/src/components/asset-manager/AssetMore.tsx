@@ -1,6 +1,18 @@
 import { useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Boxes, CircleDot, FileText, Gift, GitMerge, History, Monitor, MoreHorizontal, PackagePlus, SquarePen, Trash2 } from 'lucide-react';
+import {
+  Boxes,
+  CircleDot,
+  FileText,
+  Gift,
+  GitMerge,
+  History,
+  Monitor,
+  MoreHorizontal,
+  PackagePlus,
+  SquarePen,
+  Trash2,
+} from 'lucide-react';
 
 import {
   useAssignAssetMutation,
@@ -14,7 +26,13 @@ import {
 } from '@/services/api/asset.api';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm-dialog';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -73,7 +91,10 @@ export function AssetMore({ assetId, back }: { assetId: string; back: string }) 
     setOpen(null);
     refresh.mutate(undefined);
   };
-  const editAsset = () => navigate(`/inventory/${assetId}/edit`, { state: { returnTo: location.pathname + location.search } });
+  const editAsset = () =>
+    navigate(`/inventory/${assetId}/edit`, {
+      state: { returnTo: location.pathname + location.search },
+    });
 
   const [disposition, setDisposition] = useState<{
     asset: Asset;
@@ -112,7 +133,11 @@ export function AssetMore({ assetId, back }: { assetId: string; back: string }) 
     try {
       await deleteAsset(target.id).unwrap();
       refresh.mutate(undefined);
-      toast.add({ type: 'success', title: 'Item deleted', description: `${target.name} was deleted.` });
+      toast.add({
+        type: 'success',
+        title: 'Item deleted',
+        description: `${target.name} was deleted.`,
+      });
       navigate(back, { replace: true });
     } catch (error) {
       toast.add({ type: 'error', title: 'Could not delete this item', description: reason(error) });
@@ -148,19 +173,106 @@ export function AssetMore({ assetId, back }: { assetId: string; back: string }) 
             chosen.current = null;
           }}
         >
-          <DropdownMenuItem onSelect={() => { chosen.current = () => setOpen('record'); }}><FileText aria-hidden="true" />Full record</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => { chosen.current = editAsset; }}><SquarePen aria-hidden="true" />Edit all details</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => { chosen.current = () => { setStatus(asset.status); setOpen('status'); }; }}><CircleDot aria-hidden="true" />Change status</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => { chosen.current = () => setOpen('history'); }}><History aria-hidden="true" />Full history</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => { chosen.current = () => navigate(`/inventory/${asset.id}/merge`, { state: { returnTo: location.pathname + location.search } }); }}><GitMerge aria-hidden="true" />Merge assets</DropdownMenuItem>
+          <DropdownMenuItem
+            onSelect={() => {
+              chosen.current = () => setOpen('record');
+            }}
+          >
+            <FileText aria-hidden="true" />
+            Full record
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onSelect={() => {
+              chosen.current = editAsset;
+            }}
+          >
+            <SquarePen aria-hidden="true" />
+            Edit all details
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onSelect={() => {
+              chosen.current = () => {
+                setStatus(asset.status);
+                setOpen('status');
+              };
+            }}
+          >
+            <CircleDot aria-hidden="true" />
+            Change status
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onSelect={() => {
+              chosen.current = () => setOpen('history');
+            }}
+          >
+            <History aria-hidden="true" />
+            Full history
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onSelect={() => {
+              chosen.current = () =>
+                navigate(`/inventory/${asset.id}/merge`, {
+                  state: { returnTo: location.pathname + location.search },
+                });
+            }}
+          >
+            <GitMerge aria-hidden="true" />
+            Merge assets
+          </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => { chosen.current = () => setOpen('stock'); }}><PackagePlus aria-hidden="true" />Adjust stock</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => { chosen.current = () => setOpen('stockHistory'); }}><Boxes aria-hidden="true" />Stock history</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => { chosen.current = () => { setSystemId(''); setOpen('computer'); }; }}><Monitor aria-hidden="true" />Add to a computer</DropdownMenuItem>
+          <DropdownMenuItem
+            onSelect={() => {
+              chosen.current = () => setOpen('stock');
+            }}
+          >
+            <PackagePlus aria-hidden="true" />
+            Adjust stock
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onSelect={() => {
+              chosen.current = () => setOpen('stockHistory');
+            }}
+          >
+            <Boxes aria-hidden="true" />
+            Stock history
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onSelect={() => {
+              chosen.current = () => {
+                setSystemId('');
+                setOpen('computer');
+              };
+            }}
+          >
+            <Monitor aria-hidden="true" />
+            Add to a computer
+          </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => { chosen.current = () => openDisposition(asset, 'GIVE_AWAY'); }}><Gift aria-hidden="true" />Give away</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => { chosen.current = () => openDisposition(asset, 'DISCARD'); }}><Trash2 aria-hidden="true" />Discard</DropdownMenuItem>
-          <DropdownMenuItem variant="destructive" onSelect={() => { chosen.current = () => void remove(asset); }}><Trash2 aria-hidden="true" />Delete</DropdownMenuItem>
+          <DropdownMenuItem
+            onSelect={() => {
+              chosen.current = () => openDisposition(asset, 'GIVE_AWAY');
+            }}
+          >
+            <Gift aria-hidden="true" />
+            Give away
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onSelect={() => {
+              chosen.current = () => openDisposition(asset, 'DISCARD');
+            }}
+          >
+            <Trash2 aria-hidden="true" />
+            Discard
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            variant="destructive"
+            onSelect={() => {
+              chosen.current = () => void remove(asset);
+            }}
+          >
+            <Trash2 aria-hidden="true" />
+            Delete
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
 
@@ -279,12 +391,21 @@ export function AssetMore({ assetId, back }: { assetId: string; back: string }) 
             busy={updating.isLoading}
             disabled={status === asset.status}
             onClose={close}
-            onYes={() => void run(updateAsset({ id: asset.id, body: { status: status as AssetStatus } }).unwrap(), 'Status updated')}
+            onYes={() =>
+              void run(
+                updateAsset({ id: asset.id, body: { status: status as AssetStatus } }).unwrap(),
+                'Status updated',
+              )
+            }
           />
         </Box>
       )}
       {open === 'computer' && (
-        <Box title="Add to a computer" description={`One ${asset.name} from stock will be linked to the computer you select.`} onClose={close}>
+        <Box
+          title="Add to a computer"
+          description={`One ${asset.name} from stock will be linked to the computer you select.`}
+          onClose={close}
+        >
           <Pick
             label="Computer"
             value={systemId}
@@ -292,7 +413,14 @@ export function AssetMore({ assetId, back }: { assetId: string; back: string }) 
             empty="Select a computer"
             options={systems.map((system) => ({
               id: system.id,
-              name: [system.systemTag, system.name, sentence(system.category?.name), system.employee?.name].filter(Boolean).join(' · '),
+              name: [
+                system.systemTag,
+                system.name,
+                sentence(system.category?.name),
+                system.employee?.name,
+              ]
+                .filter(Boolean)
+                .join(' · '),
             }))}
           />
           <Foot
@@ -300,7 +428,9 @@ export function AssetMore({ assetId, back }: { assetId: string; back: string }) 
             busy={assigning.isLoading}
             disabled={!systemId}
             onClose={close}
-            onYes={() => void run(assignAsset({ id: asset.id, systemId }).unwrap(), 'Added to the computer')}
+            onYes={() =>
+              void run(assignAsset({ id: asset.id, systemId }).unwrap(), 'Added to the computer')
+            }
           />
         </Box>
       )}

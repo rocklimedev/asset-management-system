@@ -402,6 +402,7 @@ export class ReportsService {
 
   async systemsReport(filters: ReportFilters): Promise<SystemsReport> {
     const systems = await System.findAll({
+      where: { pcUnitId: null },
       include: [
         { model: Organisation, required: false },
         {

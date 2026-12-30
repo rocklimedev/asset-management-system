@@ -1,0 +1,61 @@
+/* Motion for the PC illustration. Every part settles into place, and the
+   machine comes alive only when it is switched on. */
+.pc-scene .pc-part { transform-box: fill-box; transform-origin: center; animation: pc-drop 620ms cubic-bezier(0.2, 1.25, 0.35, 1) var(--delay, 0ms) both; }
+.pc-scene .pc-ring { transform-box: fill-box; transform-origin: center; animation: pc-ring 760ms ease-out calc(var(--delay, 0ms) + 330ms) both; }
+.pc-scene .pc-fan { transform-box: fill-box; transform-origin: center; }
+.pc-scene .pc-slot { cursor: pointer; }
+.pc-scene .pc-ghost { stroke: #d7d7d7; stroke-opacity: 0.3; fill: #d7d7d7; fill-opacity: 0.03; stroke-dasharray: 5 5; transition: stroke-opacity 200ms, fill-opacity 200ms; }
+.pc-scene .pc-slot:hover .pc-ghost { stroke-opacity: 0.75; fill-opacity: 0.09; }
+.pc-scene .is-active .pc-ghost { stroke: hsl(var(--highlight)); stroke-opacity: 1; fill: hsl(var(--highlight)); fill-opacity: 0.1; animation: pc-dash 900ms linear infinite; }
+.pc-scene .pc-light { opacity: 0.16; transition: opacity 500ms; }
+.pc-scene .pc-glow { opacity: 0; transition: opacity 900ms; }
+.pc-scene .pc-trace { stroke-dasharray: 5 60; stroke-dashoffset: 65; opacity: 0; }
+
+.pc-scene .pc-note { animation: pc-note 500ms ease-out var(--delay, 0ms) both; }
+@media (max-width: 639px) { .pc-scene .pc-notes { display: none; } }
+
+.pc-on .pc-fan { animation: pc-spin 900ms linear infinite; }
+.pc-on .pc-light { opacity: 1; }
+.pc-on .pc-glow { opacity: 1; animation: pc-breathe 4s ease-in-out 1s infinite; }
+.pc-on .pc-ram-light { animation: pc-ram 2.4s ease-in-out calc(var(--n) * 160ms) infinite; }
+.pc-on .pc-trace { opacity: 1; animation: pc-flow 1.8s linear infinite; }
+.pc-on .pc-boot { animation: pc-boot 1.5s ease-out both; }
+.pc-on .pc-bar { transform-box: fill-box; transform-origin: left; animation: pc-bar 1.2s cubic-bezier(0.6, 0, 0.2, 1) 200ms both; }
+.pc-on .pc-bar-box { animation: pc-hide 200ms linear 1.45s both; }
+.pc-on .pc-hello { animation: pc-hello 600ms ease-out 1.55s both; }
+.pc-still .pc-part, .pc-still .pc-ring, .pc-still .pc-fan, .pc-still .pc-glow, .pc-still .pc-trace, .pc-still .pc-ram-light, .pc-still .pc-boot, .pc-still .pc-bar, .pc-still .pc-hello { animation: none; }
+.pc-still .pc-bar-box, .pc-still .pc-ring { display: none; }
+
+/* The laptop opens its lid when it arrives, lights its keys one after another
+   when it is on, and closes when it is switched off. */
+.pc-scene .lap { transform-origin: 244px 522px; transition: transform 700ms cubic-bezier(0.2, 0.9, 0.3, 1); }
+.pc-scene .lap-alone { transform: translate(206px, 6px) scale(1.5); }
+.pc-scene .lap-lid { transform-box: fill-box; transform-origin: 50% 100%; transition: transform 620ms cubic-bezier(0.5, 0, 0.2, 1); animation: lap-open 900ms cubic-bezier(0.3, 0.8, 0.3, 1) calc(var(--delay, 0ms) + 420ms) backwards; }
+.pc-scene .lap-top { opacity: 0; transition: opacity 200ms; }
+.pc-scene .lap-shut .lap-lid { transform: scaleY(0.02); }
+.pc-scene .lap-shut .lap-top { opacity: 1; transition: opacity 260ms 420ms; }
+.pc-on .lap-key { animation: lap-key 3.4s ease-in-out calc(900ms + var(--n) * 90ms) infinite; }
+.pc-on .lap-wave { animation: lap-wave 7s linear infinite; }
+.pc-on .lap-slow { animation-duration: 11s; animation-direction: reverse; }
+.pc-still .lap-lid, .pc-still .lap-key, .pc-still .lap-wave { animation: none; }
+
+@keyframes lap-open { from { transform: scaleY(0.02); } 70% { transform: scaleY(1.03); } }
+@keyframes lap-key { 0%, 100% { opacity: 0.45; } 22% { opacity: 1; } 50% { opacity: 0.45; } }
+@keyframes lap-wave { to { transform: translateX(300px); } }
+@keyframes pc-drop { 0% { opacity: 0; transform: translate(var(--dx, 0px), var(--dy, -90px)) scale(1.12); } 45% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+@keyframes pc-ring { 0% { opacity: 0; transform: scale(0.92); } 25% { opacity: 0.95; } 100% { opacity: 0; transform: scale(1.16); } }
+@keyframes pc-note { from { opacity: 0; } }
+@keyframes pc-dash { to { stroke-dashoffset: -10; } }
+@keyframes pc-spin { to { transform: rotate(360deg); } }
+@keyframes pc-breathe { 50% { opacity: 0.6; } }
+@keyframes pc-ram { 50% { opacity: 0.35; } }
+@keyframes pc-flow { to { stroke-dashoffset: 0; } }
+@keyframes pc-boot { 0% { opacity: 0; } 20% { opacity: 1; } 26% { opacity: 0.4; } 34% { opacity: 1; } }
+@keyframes pc-bar { from { transform: scaleX(0); } }
+@keyframes pc-hide { to { opacity: 0; } }
+@keyframes pc-hello { from { opacity: 0; transform: translateY(8px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pc-scene *, .pc-scene { animation: none !important; transition: none !important; }
+  .pc-scene .pc-bar-box, .pc-scene .pc-ring { display: none; }
+}

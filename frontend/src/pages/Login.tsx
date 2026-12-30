@@ -1,5 +1,5 @@
 import { FormEvent, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { LockKeyhole, Mail } from 'lucide-react';
 
 import { Button } from '../components/ui/button';
@@ -9,6 +9,7 @@ import { useAuth } from '../services/context/AuthContext';
 export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const { state } = useLocation();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -36,7 +37,7 @@ export default function LoginPage() {
       // this on its own, but navigating explicitly here keeps
       // intent clear and leaves room for a "redirect to
       // originally requested page" feature later.)
-      navigate('/', { replace: true });
+      navigate(state?.next ?? '/', { replace: true });
     } catch (err: unknown) {
       const message =
         err instanceof Error && err.message ? err.message : 'Login failed. Please try again.';

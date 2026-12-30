@@ -59,7 +59,9 @@ export function NetworkCanvas({
 }) {
   const svg = canvasRef;
   const rackLines = useMemo(() => rackDeviceConnectionIds(d), [d]);
-  const visibleConnections = d.connections.filter((c) => showRackDeviceLines || !rackLines.has(c.id));
+  const visibleConnections = d.connections.filter(
+    (c) => showRackDeviceLines || !rackLines.has(c.id),
+  );
   const [view, setView] = useState({ x: 0, y: 0, k: 1 });
   const [size, setSize] = useState({ w: 900, h: 600 });
   const [showMap, setShowMap] = useState(true);
@@ -281,143 +283,184 @@ export function NetworkCanvas({
             <rect x={-10000} y={-10000} width={20000} height={20000} fill="url(#network-grid)" />
           )}
           <g data-network-content="true">
-          {showAreas &&
-            d.areas.map((a) => (
-              <g
-                key={a.id}
-                transform={`translate(${a.x},${a.y})`}
-                onPointerDown={(e) => start(e, 'areas', a.id)}
-                className="cursor-move"
-              >
-                <rect
-                  x={-105}
-                  y={-16}
-                  width={210}
-                  height={28}
-                  rx={6}
-                  fill="hsl(var(--card))"
-                  stroke={selection?.id === a.id ? 'hsl(var(--warning))' : 'hsl(var(--muted-foreground))'}
-                  strokeDasharray="4 3"
-                />
-                <text textAnchor="middle" y={2} fontSize={10} fill="currentColor">
-                  {a.name.slice(0, 34)}
-                </text>
-                <title>Area: {a.name} · drag to move its contents and condense devices</title>
-              </g>
-            ))}
+            {showAreas &&
+              d.areas.map((a) => (
+                <g
+                  key={a.id}
+                  transform={`translate(${a.x},${a.y})`}
+                  onPointerDown={(e) => start(e, 'areas', a.id)}
+                  className="cursor-move"
+                >
+                  <rect
+                    x={-105}
+                    y={-16}
+                    width={210}
+                    height={28}
+                    rx={6}
+                    fill="hsl(var(--card))"
+                    stroke={
+                      selection?.id === a.id
+                        ? 'hsl(var(--warning))'
+                        : 'hsl(var(--muted-foreground))'
+                    }
+                    strokeDasharray="4 3"
+                  />
+                  <text textAnchor="middle" y={2} fontSize={10} fill="currentColor">
+                    {a.name.slice(0, 34)}
+                  </text>
+                  <title>Area: {a.name} · drag to move its contents and condense devices</title>
+                </g>
+              ))}
 
-          {d.racks.map((r) => {
-            const children = d.devices.filter((v) => v.rackId === r.id);
-            const left = Math.min(r.x - 114, ...children.map((v) => v.x - 114));
-            const top = Math.min(r.y - 53, ...children.map((v) => v.y - 53));
-            const right = Math.max(r.x + 114, ...children.map((v) => v.x + 114));
-            const bottom = Math.max(r.y + 65, ...children.map((v) => v.y + height(v.id) - 40));
-            const isSelected = selection?.id === r.id;
-            return (
-              <g
-                key={r.id}
-                opacity={!withinArea(d, r.areaId, areaId) ? 0.2 : 1}
-                className="cursor-move"
-                onPointerDown={(e) => start(e, 'racks', r.id)}
-              >
-                <title>{r.name} · drag to move equipment and connected devices</title>
-                <rect
-                  x={left}
-                  y={top - 23}
-                  width={right - left}
-                  height={bottom - top + 33}
-                  rx={10}
-                  fill={isSelected ? 'hsl(var(--primary) / 0.04)' : 'none'}
-                  stroke={isSelected ? 'hsl(var(--warning))' : 'hsl(var(--muted-foreground))'}
-                  strokeDasharray="5 4"
-                />
-                <text
-                  x={left + 8}
-                  y={top - 8}
-                  fontSize={11}
-                  fill="currentColor"
+            {d.racks.map((r) => {
+              const children = d.devices.filter((v) => v.rackId === r.id);
+              const left = Math.min(r.x - 114, ...children.map((v) => v.x - 114));
+              const top = Math.min(r.y - 53, ...children.map((v) => v.y - 53));
+              const right = Math.max(r.x + 114, ...children.map((v) => v.x + 114));
+              const bottom = Math.max(r.y + 65, ...children.map((v) => v.y + height(v.id) - 40));
+              const isSelected = selection?.id === r.id;
+              return (
+                <g
+                  key={r.id}
+                  opacity={!withinArea(d, r.areaId, areaId) ? 0.2 : 1}
                   className="cursor-move"
                   onPointerDown={(e) => start(e, 'racks', r.id)}
                 >
-                  {r.name.slice(0, 30)}
-                </text>
-              </g>
-            );
-          })}
-
-          {visibleConnections.map((c) => {
-            const a = anchor(c.source),
-              b = anchor(c.target);
-            const active = selection?.id === c.id || trace.includes(c.id);
-            const color = active
-              ? 'hsl(var(--warning))'
-              : c.kind === 'uplink'
-                ? 'hsl(var(--foreground))'
-                : c.kind === 'crosslink'
-                  ? 'hsl(var(--foreground))'
-                  : 'hsl(var(--muted-foreground))';
-            const dimmed =
-              query || areaId
-                ? matches(c.source.deviceId) || matches(c.target.deviceId)
-                  ? 1
-                  : 0.1
-                : trace.length && !active
-                  ? 0.2
-                  : 1;
-            return (
-              <g
-                key={c.id}
-                opacity={dimmed}
-                onPointerDown={(e) => {
-                  e.stopPropagation();
-                  select({ collection: 'connections', id: c.id });
-                }}
-                className="cursor-pointer"
-              >
-                <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="transparent" strokeWidth={15} />
-                <line
-                  x1={a.x}
-                  y1={a.y}
-                  x2={b.x}
-                  y2={b.y}
-                  stroke={color}
-                  strokeWidth={active ? 4 : c.kind === 'uplink' ? 2.8 : 1.3}
-                  strokeDasharray={
-                    c.verification === 'assumed'
-                      ? '7 5'
-                      : c.status === 'planned'
-                        ? '2 4'
-                        : undefined
-                  }
-                />
-                {(showLabels || active) && (
+                  <title>{r.name} · drag to move equipment and connected devices</title>
+                  <rect
+                    x={left}
+                    y={top - 23}
+                    width={right - left}
+                    height={bottom - top + 33}
+                    rx={10}
+                    fill={isSelected ? 'hsl(var(--primary) / 0.04)' : 'none'}
+                    stroke={isSelected ? 'hsl(var(--warning))' : 'hsl(var(--muted-foreground))'}
+                    strokeDasharray="5 4"
+                  />
                   <text
-                    x={(a.x + b.x) / 2}
-                    y={(a.y + b.y) / 2 - 5}
-                    textAnchor="middle"
-                    fontSize={9}
-                    fill={color}
-                    stroke="hsl(var(--background))"
-                    strokeWidth={3}
-                    paintOrder="stroke"
+                    x={left + 8}
+                    y={top - 8}
+                    fontSize={11}
+                    fill="currentColor"
+                    className="cursor-move"
+                    onPointerDown={(e) => start(e, 'racks', r.id)}
                   >
-                    {c.cableCode || c.kind}
+                    {r.name.slice(0, 30)}
                   </text>
-                )}
-                <title>
-                  {c.cableCode} · {c.kind} · {c.verification}
-                </title>
-              </g>
-            );
-          })}
+                </g>
+              );
+            })}
 
-          {d.devices.map((v) => {
-            const ports = portsFor(v.id),
-              h = height(v.id),
-              isSelected = selection?.id === v.id,
-              color = kindColor(v.kind);
-            const cursor = linking ? 'cursor-crosshair' : 'cursor-move';
-            if (!ports.length && !v.rackId)
+            {visibleConnections.map((c) => {
+              const a = anchor(c.source),
+                b = anchor(c.target);
+              const active = selection?.id === c.id || trace.includes(c.id);
+              const color = active
+                ? 'hsl(var(--warning))'
+                : c.kind === 'uplink'
+                  ? 'hsl(var(--foreground))'
+                  : c.kind === 'crosslink'
+                    ? 'hsl(var(--foreground))'
+                    : 'hsl(var(--muted-foreground))';
+              const dimmed =
+                query || areaId
+                  ? matches(c.source.deviceId) || matches(c.target.deviceId)
+                    ? 1
+                    : 0.1
+                  : trace.length && !active
+                    ? 0.2
+                    : 1;
+              return (
+                <g
+                  key={c.id}
+                  opacity={dimmed}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    select({ collection: 'connections', id: c.id });
+                  }}
+                  className="cursor-pointer"
+                >
+                  <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="transparent" strokeWidth={15} />
+                  <line
+                    x1={a.x}
+                    y1={a.y}
+                    x2={b.x}
+                    y2={b.y}
+                    stroke={color}
+                    strokeWidth={active ? 4 : c.kind === 'uplink' ? 2.8 : 1.3}
+                    strokeDasharray={
+                      c.verification === 'assumed'
+                        ? '7 5'
+                        : c.status === 'planned'
+                          ? '2 4'
+                          : undefined
+                    }
+                  />
+                  {(showLabels || active) && (
+                    <text
+                      x={(a.x + b.x) / 2}
+                      y={(a.y + b.y) / 2 - 5}
+                      textAnchor="middle"
+                      fontSize={9}
+                      fill={color}
+                      stroke="hsl(var(--background))"
+                      strokeWidth={3}
+                      paintOrder="stroke"
+                    >
+                      {c.cableCode || c.kind}
+                    </text>
+                  )}
+                  <title>
+                    {c.cableCode} · {c.kind} · {c.verification}
+                  </title>
+                </g>
+              );
+            })}
+
+            {d.devices.map((v) => {
+              const ports = portsFor(v.id),
+                h = height(v.id),
+                isSelected = selection?.id === v.id,
+                color = kindColor(v.kind);
+              const cursor = linking ? 'cursor-crosshair' : 'cursor-move';
+              if (!ports.length && !v.rackId)
+                return (
+                  <g
+                    key={v.id}
+                    transform={`translate(${v.x},${v.y})`}
+                    opacity={matches(v.id) ? 1 : 0.12}
+                    onPointerDown={(e) => start(e, 'devices', v.id)}
+                    className={cursor}
+                  >
+                    <rect
+                      x={-10}
+                      y={-9}
+                      width={20}
+                      height={18}
+                      rx={4}
+                      fill={color}
+                      stroke={isSelected ? 'hsl(var(--warning))' : color}
+                      strokeWidth={isSelected ? 4 : 1}
+                    />
+                    <text
+                      x={16}
+                      y={-2}
+                      fontSize={10}
+                      fill="currentColor"
+                      stroke="hsl(var(--background))"
+                      strokeWidth={3}
+                      paintOrder="stroke"
+                    >
+                      {v.name.slice(0, 40)}
+                    </text>
+                    <text x={16} y={11} fontSize={8} fill="currentColor" opacity={0.65}>
+                      {v.code} · {v.kind}
+                    </text>
+                    <title>
+                      {v.name} · {d.areas.find((a) => a.id === v.areaId)?.name}
+                    </title>
+                  </g>
+                );
               return (
                 <g
                   key={v.id}
@@ -427,129 +470,102 @@ export function NetworkCanvas({
                   className={cursor}
                 >
                   <rect
-                    x={-10}
-                    y={-9}
-                    width={20}
-                    height={18}
-                    rx={4}
-                    fill={color}
+                    x={-100}
+                    y={-35}
+                    width={200}
+                    height={h}
+                    rx={8}
+                    fill="hsl(var(--card))"
                     stroke={isSelected ? 'hsl(var(--warning))' : color}
-                    strokeWidth={isSelected ? 4 : 1}
+                    strokeWidth={isSelected ? 3 : 1.5}
                   />
-                  <text
-                    x={16}
-                    y={-2}
-                    fontSize={10}
-                    fill="currentColor"
-                    stroke="hsl(var(--background))"
-                    strokeWidth={3}
-                    paintOrder="stroke"
-                  >
-                    {v.name.slice(0, 40)}
+                  <rect x={-100} y={-35} width={200} height={6} rx={3} fill={color} />
+                  <text x={-90} y={-13} fontSize={11} fontWeight={600} fill="currentColor">
+                    {v.name.slice(0, 31)}
                   </text>
-                  <text x={16} y={11} fontSize={8} fill="currentColor" opacity={0.65}>
+                  <text x={-90} y={2} fontSize={9} fill="currentColor" opacity={0.65}>
                     {v.code} · {v.kind}
+                    {v.ip ? ' · ' + v.ip : ''}
                   </text>
+                  {ports.map((p, i) => {
+                    const used = occupied.has(p.id),
+                      selectedPort = selection?.id === p.id;
+                    return (
+                      <g
+                        key={p.id}
+                        transform={`translate(${-96 + (i % 5) * 40},${10 + Math.floor(i / 5) * 20})`}
+                        onPointerDown={(e) => {
+                          e.stopPropagation();
+                          if (linking) onPort({ deviceId: v.id, portId: p.id });
+                          else select({ collection: 'ports', id: p.id });
+                        }}
+                        className="cursor-pointer"
+                      >
+                        <rect
+                          width={34}
+                          height={16}
+                          rx={3}
+                          fill={used ? color : 'hsl(var(--muted))'}
+                          stroke={
+                            selectedPort ? 'hsl(var(--warning))' : 'hsl(var(--muted-foreground))'
+                          }
+                          strokeWidth={selectedPort ? 3 : 1}
+                        />
+                        <text
+                          x={17}
+                          y={11}
+                          textAnchor="middle"
+                          fontSize={9}
+                          fill={used ? 'hsl(var(--background))' : 'currentColor'}
+                        >
+                          {p.label.slice(0, 5)}
+                        </text>
+                        <title>
+                          {p.label} · {used ? 'Connected' : 'Available'}
+                          {p.poe ? ' · PoE' : ''}
+                        </title>
+                      </g>
+                    );
+                  })}
                   <title>
                     {v.name} · {d.areas.find((a) => a.id === v.areaId)?.name}
                   </title>
                 </g>
               );
-            return (
-              <g
-                key={v.id}
-                transform={`translate(${v.x},${v.y})`}
-                opacity={matches(v.id) ? 1 : 0.12}
-                onPointerDown={(e) => start(e, 'devices', v.id)}
-                className={cursor}
-              >
-                <rect
-                  x={-100}
-                  y={-35}
-                  width={200}
-                  height={h}
-                  rx={8}
-                  fill="hsl(var(--card))"
-                  stroke={isSelected ? 'hsl(var(--warning))' : color}
-                  strokeWidth={isSelected ? 3 : 1.5}
-                />
-                <rect x={-100} y={-35} width={200} height={6} rx={3} fill={color} />
-                <text x={-90} y={-13} fontSize={11} fontWeight={600} fill="currentColor">
-                  {v.name.slice(0, 31)}
-                </text>
-                <text x={-90} y={2} fontSize={9} fill="currentColor" opacity={0.65}>
-                  {v.code} · {v.kind}
-                  {v.ip ? ' · ' + v.ip : ''}
-                </text>
-                {ports.map((p, i) => {
-                  const used = occupied.has(p.id),
-                    selectedPort = selection?.id === p.id;
-                  return (
-                    <g
-                      key={p.id}
-                      transform={`translate(${-96 + (i % 5) * 40},${10 + Math.floor(i / 5) * 20})`}
-                      onPointerDown={(e) => {
-                        e.stopPropagation();
-                        if (linking) onPort({ deviceId: v.id, portId: p.id });
-                        else select({ collection: 'ports', id: p.id });
-                      }}
-                      className="cursor-pointer"
-                    >
-                      <rect
-                        width={34}
-                        height={16}
-                        rx={3}
-                        fill={used ? color : 'hsl(var(--muted))'}
-                        stroke={selectedPort ? 'hsl(var(--warning))' : 'hsl(var(--muted-foreground))'}
-                        strokeWidth={selectedPort ? 3 : 1}
-                      />
-                      <text
-                        x={17}
-                        y={11}
-                        textAnchor="middle"
-                        fontSize={9}
-                        fill={used ? 'hsl(var(--background))' : 'currentColor'}
-                      >
-                        {p.label.slice(0, 5)}
-                      </text>
-                      <title>
-                        {p.label} · {used ? 'Connected' : 'Available'}
-                        {p.poe ? ' · PoE' : ''}
-                      </title>
-                    </g>
-                  );
-                })}
-                <title>
-                  {v.name} · {d.areas.find((a) => a.id === v.areaId)?.name}
-                </title>
-              </g>
-            );
-          })}
+            })}
 
-          {d.dims.map((dim) => (
-            <g key={dim.uid}>
-              <line
-                x1={dim.a[0]}
-                y1={dim.a[1]}
-                x2={dim.b[0]}
-                y2={dim.b[1]}
-                stroke="hsl(var(--foreground))"
-                strokeDasharray="4 3"
-              />
-              <text
-                x={(dim.a[0] + dim.b[0]) / 2}
-                y={(dim.a[1] + dim.b[1]) / 2 - 5}
-                fontSize={12}
+            {d.dims.map((dim) => (
+              <g key={dim.uid}>
+                <line
+                  x1={dim.a[0]}
+                  y1={dim.a[1]}
+                  x2={dim.b[0]}
+                  y2={dim.b[1]}
+                  stroke="hsl(var(--foreground))"
+                  strokeDasharray="4 3"
+                />
+                <text
+                  x={(dim.a[0] + dim.b[0]) / 2}
+                  y={(dim.a[1] + dim.b[1]) / 2 - 5}
+                  fontSize={12}
+                  fill="hsl(var(--foreground))"
+                >
+                  {(
+                    Math.hypot(dim.b[0] - dim.a[0], dim.b[1] - dim.a[1]) / d.settings.unitsPerMeter
+                  ).toFixed(2)}{' '}
+                  m
+                </text>
+              </g>
+            ))}
+            {dimStart && (
+              <circle
+                data-export-ignore="true"
+                cx={dimStart[0]}
+                cy={dimStart[1]}
+                r={5}
                 fill="hsl(var(--foreground))"
-              >
-                {(
-                  Math.hypot(dim.b[0] - dim.a[0], dim.b[1] - dim.a[1]) / d.settings.unitsPerMeter
-                ).toFixed(2)}{' '}
-                m
-              </text>
-            </g>
-          ))}
-          {dimStart && <circle data-export-ignore="true" cx={dimStart[0]} cy={dimStart[1]} r={5} fill="hsl(var(--foreground))" />}
+              />
+            )}
           </g>
         </g>
       </svg>
@@ -573,8 +589,18 @@ export function NetworkCanvas({
           <div className="mt-3 space-y-1.5 border-t border-border pt-2 text-muted-foreground">
             <LineSample color="hsl(var(--foreground))" width={2.8} label="Uplink" />
             <LineSample color="hsl(var(--muted-foreground))" width={1.3} label="Access cable" />
-            <LineSample color="hsl(var(--muted-foreground))" width={1.3} dash="7 5" label="Assumed, unverified" />
-            <LineSample color="hsl(var(--muted-foreground))" width={1.3} dash="2 4" label="Planned" />
+            <LineSample
+              color="hsl(var(--muted-foreground))"
+              width={1.3}
+              dash="7 5"
+              label="Assumed, unverified"
+            />
+            <LineSample
+              color="hsl(var(--muted-foreground))"
+              width={1.3}
+              dash="2 4"
+              label="Planned"
+            />
           </div>
           <p className="mt-3 border-t border-border pt-2 text-muted-foreground">
             Drag a device or rack to move it. Drag empty space to pan. Scroll to zoom.

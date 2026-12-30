@@ -98,13 +98,21 @@ Scopes (no `.ALL` grants requested):
 | `ZohoMail.organization.accounts.READ` | Availability checks, account verification and organization access test |
 | `ZohoMail.organization.accounts.CREATE` | Create a company Mail account |
 | `ZohoMail.accounts.READ` | Read the connected administrator's own Mail identity for status |
+| `ZohoMail.messages.CREATE` | Send welcome emails from the connected mailbox |
 | `ZohoCliq.Users.READ` | Resolve an employee's separate Cliq identity and activation status |
 | `ZohoCliq.Users.CREATE` | Optional Cliq invitation / provisioning |
 | `ZohoCliq.Channels.READ` | Channel directory and membership verification |
 | `ZohoCliq.Channels.UPDATE` | Add or explicitly remove channel members |
 | `ZohoCliq.Bots.READ` | List and inspect Cliq bots (v3 `GET /api/v3/bots`) |
+| `ZohoCliq.Webhooks.CREATE` | Send configured Cliq notifications |
 
 `ZOHO_ADDITIONAL_SCOPES` appends future comma-separated scopes. Reconnect after adding scopes.
+Personal Cliq Mini uses a separate scope list: `ZOHO_CLIQ_MINI_SCOPES` (comma-separated,
+always retaining its required chat, message, attachment and basic profile permissions). It does not request the organization administrator
+scopes or require a Mail organization ID. Each user must disconnect and reconnect Cliq Mini
+after changing these scopes. Restart the backend after updating environment variables.
+Settings → Connectors displays the configured scope lists, granted organization scopes and
+any missing OAuth configuration fields without displaying credentials.
 The status response reports required, granted and missing scopes. If an OAuth exchange
 omits its scope field, the exact consent request is retained. Scope possession alone
 does not prove organization privileges: connection tests and real operations enforce
@@ -155,9 +163,11 @@ The migration was supplied but has not been executed against your real database.
 | `ZOHO_CLIQ_BASE_URL` | Optional Cliq origin matching the selected DC |
 | `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET` | Server application credentials |
 | `ZOHO_REDIRECT_URI` | Exact registered backend callback URL |
-| `ZOHO_ORGANIZATION_ID` | Numeric Zoho Mail organization ID (`zoid`), not an internal organization UUID |
+| `ZOHO_ORGANIZATION_ID` | Numeric Zoho Mail organization ID (`zoid`), not an internal organization UUID; required for the organization connection only |
 | `ZOHO_TOKEN_ENCRYPTION_KEY` | 64 hex characters from 32 random bytes |
 | `ZOHO_ADDITIONAL_SCOPES` | Optional additional officially supported OAuth scopes |
+| `ZOHO_CLIQ_MINI_SCOPES` | Additional personal Cliq Mini scopes; required chat/message/attachment/profile scopes are always included |
+| `APP_PUBLIC_URL` | Frontend origin for Cliq Mini callback and notifications (e.g. `http://localhost:5173` locally or `https://itos.spsyndicate.net` in production) |
 | `ZOHO_CLIQ_ALLOW_CREATE` | Set `true` only when admin API invitations are approved; default false |
 | `COMMUNICATION_COMPANY_DOMAINS` | Comma-separated company domains, first is default |
 | `COMMUNICATION_EMAIL_PATTERN` | Default `{first}.{last}`; supports `{first}`, `{last}`, `{initial}` and literal valid local-part characters |
@@ -437,6 +447,10 @@ The migration is repeatable and adds nullable workstation identifiers, a notific
 
 Notifications are queued with the database transaction and delivered approximately every five seconds during normal operation. Repair, lost, damaged, retired and disposed status changes send one message per affected physical unit (or an asset-level message if no physical units exist). Re-saving the same status does not notify. New IT requests include their request number, title/details and link; closing replies to the opening message using its saved ID. If the opening was never queued (notifications disabled at creation), the closure posts a standalone message with the same request number. Queued messages retain their destination; replies use the original conversation. Disabling pauses queued deliveries and suppresses new events. No photos or stored credentials are copied to Cliq; request comments and details are visible to the destination's members.
 
-Cliq Mini is available in the app header and uses a separate, per-user online OAuth session to read conversation previews (not the administrator token). Set `APP_PUBLIC_URL` to the actual frontend origin, e.g. `http://localhost:5173` when local. The Zoho OAuth redirect URI remains the backend `/api/integrations/zoho/auth/callback`; the backend routes Mini callbacks to the frontend's static callback page. Users can open Cliq to reply; the mini widget is read-only.
+Cliq Mini is available in the app header and uses a separate, per-user online OAuth session (not the administrator token). Set `APP_PUBLIC_URL` to the actual frontend origin, e.g. `http://localhost:5173` when local. The Zoho OAuth redirect URI remains the backend `/api/integrations/zoho/auth/callback`; the backend routes Mini callbacks to the frontend's static callback page.
 
-API references: https://www.zoho.com/cliq/help/restapi/v2/messages/ and https://www.zoho.com/cliq/help/restapi/v3/chats/
+Users can open a direct/group chat or joined channel, read messages (50 at a time, with older pages), send text, reply to individual messages and share up to five files (10 MB each) per send, optionally with a caption. The active conversation refreshes every ten seconds while visible. Attachment downloads use the signed-in user's authorization and are streamed without storing the file in ITOS. Available rich messages that are not plain text or files may need to be opened in native Cliq. No automatic send retries are attempted; check the conversation before retrying an uncertain delivery.
+
+Required personal OAuth scopes: `ZohoCliq.Chats.READ`, `ZohoCliq.Channels.READ`, `ZohoCliq.Messages.READ`, `ZohoCliq.Webhooks.CREATE`, `ZohoCliq.Attachments.CREATE`, `ZohoCliq.Attachments.READ`, `AaaServer.profile.READ`. The profile grant identifies the consenting account for left/right message alignment. Users connected before this change need to reconnect once; old encrypted sessions are rejected. The organization-level credentials and scopes are unchanged.
+
+API references: https://www.zoho.com/cliq/help/restapi/v2/messages/, https://www.zoho.com/cliq/help/restapi/v3/messages/, https://www.zoho.com/cliq/help/restapi/v3/chats/, https://www.zoho.com/cliq/help/restapi/v3/channels/, https://www.zoho.com/cliq/help/restapi/v3/attachments/, https://www.zoho.com/cliq/help/restapi/v2/files/

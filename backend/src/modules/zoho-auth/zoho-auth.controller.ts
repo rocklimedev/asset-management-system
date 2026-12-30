@@ -34,7 +34,8 @@ export class ZohoAuthController {
   @Header('Referrer-Policy', 'no-referrer')
   callback(@Query() query: OAuthCallbackDto, @Res() response?: Response) {
     if (/^mini\.[\w-]{43}$/.test(query.state)) {
-      const url = new URL('/cliq-mini-callback.html', process.env.APP_PUBLIC_URL || 'https://itos.spsyndicate.net');
+      const localRedirect = /^https?:\/\/localhost(?:[:/]|$)/i.test(process.env.ZOHO_REDIRECT_URI?.trim() || '');
+      const url = new URL('/cliq-mini-callback.html', process.env.APP_PUBLIC_URL?.trim() || (localRedirect ? 'http://localhost:5173' : 'https://itos.spsyndicate.net'));
       if (url.protocol !== 'https:' && !(url.protocol === 'http:' && url.hostname === 'localhost'))
         throw new BadRequestException('Invalid app URL.');
       url.hash = new URLSearchParams({ state: query.state.slice(5), code: query.error ? '' : query.code || '' }).toString();
