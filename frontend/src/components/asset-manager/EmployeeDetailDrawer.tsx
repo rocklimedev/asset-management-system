@@ -3,7 +3,18 @@ import React from 'react';
 import EmployeeCredentials from './EmployeeCredentials';
 import dayjs from 'dayjs';
 
-import { Calendar, IdCard, Laptop, Link2, Mail, Pencil, Phone, ShieldCheck, User, Users } from 'lucide-react';
+import {
+  Calendar,
+  IdCard,
+  Laptop,
+  Link2,
+  Mail,
+  Pencil,
+  Phone,
+  ShieldCheck,
+  User,
+  Users,
+} from 'lucide-react';
 
 import type { Employee, EmployeeStatus } from '../../services/api/employees.api';
 import type { User as LoginUser } from '../../services/api/users.api';
@@ -146,7 +157,14 @@ const SummaryCard = ({
   );
 };
 
-const EmployeeDetailDrawer = ({ employee, open, onClose, onEdit, linkedLogin, onManageLogin }: EmployeeDetailDrawerProps) => {
+const EmployeeDetailDrawer = ({
+  employee,
+  open,
+  onClose,
+  onEdit,
+  linkedLogin,
+  onManageLogin,
+}: EmployeeDetailDrawerProps) => {
   if (!employee) {
     return null;
   }
@@ -241,15 +259,33 @@ const EmployeeDetailDrawer = ({ employee, open, onClose, onEdit, linkedLogin, on
               </DetailGrid>
             </DetailSection>
 
-            {linkedLogin !== undefined && <DetailSection title="Application login">
-              {linkedLogin ? <DetailGrid>
-                <DetailItem icon={Link2} label="Linked account" value={linkedLogin.name} />
-                <DetailItem icon={Mail} label="Login email" value={linkedLogin.email} />
-                <DetailItem icon={ShieldCheck} label="Role" value={sentence(linkedLogin.role?.name)} />
-                <DetailItem icon={User} label="Login status" value={sentence(linkedLogin.status)} />
-              </DetailGrid> : <p className="text-sm text-muted-foreground">No linked login account.</p>}
-              {onManageLogin && <Button variant="outline" size="sm" className="mt-3" onClick={onManageLogin}>{linkedLogin ? 'Manage login' : 'Grant login access'}</Button>}
-            </DetailSection>}
+            {linkedLogin !== undefined && (
+              <DetailSection title="Application login">
+                {linkedLogin ? (
+                  <DetailGrid>
+                    <DetailItem icon={Link2} label="Linked account" value={linkedLogin.name} />
+                    <DetailItem icon={Mail} label="Login email" value={linkedLogin.email} />
+                    <DetailItem
+                      icon={ShieldCheck}
+                      label="Role"
+                      value={sentence(linkedLogin.role?.name)}
+                    />
+                    <DetailItem
+                      icon={User}
+                      label="Login status"
+                      value={sentence(linkedLogin.status)}
+                    />
+                  </DetailGrid>
+                ) : (
+                  <p className="text-sm text-muted-foreground">No linked login account.</p>
+                )}
+                {onManageLogin && (
+                  <Button variant="outline" size="sm" className="mt-3" onClick={onManageLogin}>
+                    {linkedLogin ? 'Manage login' : 'Grant login access'}
+                  </Button>
+                )}
+              </DetailSection>
+            )}
 
             {reports.length > 0 && (
               <DetailSection title="Reporting team">

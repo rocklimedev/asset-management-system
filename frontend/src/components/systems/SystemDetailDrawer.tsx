@@ -17,7 +17,6 @@ import {
   X,
   AppWindow,
   Trash,
-  Image,
   FileText,
 } from 'lucide-react';
 
@@ -390,7 +389,6 @@ export function SystemDetailDrawer({
                 { value: 'software', label: 'Software', icon: AppWindow },
                 { value: 'computerParts', label: 'Computer parts', icon: Cpu },
                 { value: 'accessories', label: 'Accessories', icon: Package },
-                { value: 'images', label: 'Images', icon: Image },
                 { value: 'invoices', label: 'Invoices', icon: FileText },
               ].map(({ value, label, icon: Icon }) => (
                 <Tabs.Trigger
@@ -404,9 +402,6 @@ export function SystemDetailDrawer({
               ))}
             </Tabs.List>
 
-            <Tabs.Content value="images" forceMount className="p-5 data-[state=inactive]:hidden">
-              <RecordAttachments resource="systems" id={system.id} disabled={busy} purpose="image" />
-            </Tabs.Content>
             <Tabs.Content value="invoices" forceMount className="p-5 data-[state=inactive]:hidden">
               <RecordAttachments resource="systems" id={system.id} disabled={busy} purpose="invoice" />
             </Tabs.Content>

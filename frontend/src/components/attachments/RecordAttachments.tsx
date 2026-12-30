@@ -39,48 +39,56 @@ export function AttachmentFields({
   const [error, setError] = useState('');
   return (
     <section className="space-y-3 rounded-lg border p-4">
-      <h3 className="text-sm font-medium">{selectedPurpose === 'image' ? 'Images' : selectedPurpose === 'invoice' ? 'Invoices' : 'Images & invoices'}</h3>
+      <h3 className="text-sm font-medium">
+        {selectedPurpose === 'image'
+          ? 'Images'
+          : selectedPurpose === 'invoice'
+            ? 'Invoices'
+            : 'Images & invoices'}
+      </h3>
       <p className="text-xs text-muted-foreground">
         {selectedPurpose !== 'invoice' && 'Images: JPEG, PNG or WebP, up to 5 MB. '}
         {selectedPurpose !== 'image' && 'Invoices: PDF or image, up to 10 MB. '}
         Selected files upload when you save.
       </p>
-      {(['image', 'invoice'] as const).filter(purpose => !selectedPurpose || purpose === selectedPurpose).map((purpose) => (
-        <label key={purpose} className="block space-y-1 text-sm">
-          <span>{purpose === 'image' ? 'Upload images' : 'Upload invoices'}</span>
-          <Input
-            type="file"
-            multiple
-            disabled={disabled}
-            accept={
-              purpose === 'image'
-                ? 'image/jpeg,image/png,image/webp'
-                : 'application/pdf,image/jpeg,image/png,image/webp'
-            }
-            onChange={(event) => {
-              const chosen = Array.from(event.target.files || []);
-              event.target.value = '';
-              const allowed =
+      {(['image', 'invoice'] as const)
+        .filter((purpose) => !selectedPurpose || purpose === selectedPurpose)
+        .map((purpose) => (
+          <label key={purpose} className="block space-y-1 text-sm">
+            <span>{purpose === 'image' ? 'Upload images' : 'Upload invoices'}</span>
+            <Input
+              type="file"
+              multiple
+              disabled={disabled}
+              accept={
                 purpose === 'image'
-                  ? ['image/jpeg', 'image/png', 'image/webp']
-                  : ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
-              if (
-                chosen.some(
-                  (file) =>
-                    !allowed.includes(file.type) ||
-                    file.size === 0 ||
-                    file.size > (purpose === 'image' ? 5 : 10) * 1024 * 1024,
-                )
-              ) {
-                setError('Choose a supported file within the size limit.');
-                return;
+                  ? 'image/jpeg,image/png,image/webp'
+                  : 'application/pdf,image/jpeg,image/png,image/webp'
               }
-              setError('');
-              setFiles((current) => [...current, ...chosen.map((file) => ({ file, purpose }))]);
-            }}
-          />
-        </label>
-      ))}
+              onChange={(event) => {
+                const chosen = Array.from(event.target.files || []);
+                event.target.value = '';
+                const allowed =
+                  purpose === 'image'
+                    ? ['image/jpeg', 'image/png', 'image/webp']
+                    : ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
+                if (
+                  chosen.some(
+                    (file) =>
+                      !allowed.includes(file.type) ||
+                      file.size === 0 ||
+                      file.size > (purpose === 'image' ? 5 : 10) * 1024 * 1024,
+                  )
+                ) {
+                  setError('Choose a supported file within the size limit.');
+                  return;
+                }
+                setError('');
+                setFiles((current) => [...current, ...chosen.map((file) => ({ file, purpose }))]);
+              }}
+            />
+          </label>
+        ))}
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}
@@ -131,27 +139,29 @@ export function RecordAttachments({
         </p>
       )}
       <div className="flex flex-wrap gap-3">
-        {data.filter(file => !purpose || file.purpose === purpose).map((file) => (
-          <a
-            key={file.id}
-            href={file.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="max-w-48 rounded-md border p-2 text-sm underline"
-          >
-            {file.purpose === 'image' && (
-              <img
-                src={file.url}
-                alt={file.name}
-                className="mb-1 h-24 w-36 rounded object-contain"
-              />
-            )}
-            <span className="block truncate">
-              {file.purpose === 'invoice' ? 'Invoice: ' : ''}
-              {file.name}
-            </span>
-          </a>
-        ))}
+        {data
+          .filter((file) => !purpose || file.purpose === purpose)
+          .map((file) => (
+            <a
+              key={file.id}
+              href={file.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="max-w-48 rounded-md border p-2 text-sm underline"
+            >
+              {file.purpose === 'image' && (
+                <img
+                  src={file.url}
+                  alt={file.name}
+                  className="mb-1 h-24 w-36 rounded object-contain"
+                />
+              )}
+              <span className="block truncate">
+                {file.purpose === 'invoice' ? 'Invoice: ' : ''}
+                {file.name}
+              </span>
+            </a>
+          ))}
       </div>
       {!readOnly && (
         <AttachmentFields

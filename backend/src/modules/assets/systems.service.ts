@@ -92,6 +92,8 @@ export class SystemsService {
   list(search?: string, employeeId?: string, organisationId?: string) {
     return System.findAll({
       where: {
+        // PCs are listed on their own page.
+        pcUnitId: null,
         ...(employeeId ? { employeeId } : {}),
         ...(organisationId ? { organisationId } : {}),
 

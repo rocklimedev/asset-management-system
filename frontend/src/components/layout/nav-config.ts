@@ -1,4 +1,12 @@
-import { Archive, BarChart3, LayoutGrid, MessageSquareText, Network, Users, type LucideIcon } from 'lucide-react';
+import {
+  Archive,
+  BarChart3,
+  LayoutGrid,
+  MessageSquareText,
+  Network,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
 
 // ============================================================
 // NAVIGATION CONFIG
@@ -32,6 +40,8 @@ export const NAV_ITEMS: NavItem[] = [
     icon: Archive,
     tabs: [
       { to: '/inventory', label: 'All items' },
+      { to: '/pcs', label: 'PCs' },
+      { to: '/workstations', label: 'Workstations' },
       { to: '/software', label: 'Software' },
       { to: '/repair-maintenance', label: 'Repairs' },
       { to: '/barcodes', label: 'Barcodes' },
@@ -96,23 +106,35 @@ const PAGE_LABELS: Record<string, string> = {
   connectors: 'Connectors',
   communication: 'Communication',
 };
-const DETAIL_PARENT: Record<string, string> = { items: '/inventory', cards: '/inventory', scan: '/inventory', apps: '/software', people: '/employees' };
+const DETAIL_PARENT: Record<string, string> = {
+  items: '/inventory',
+  cards: '/inventory',
+  scan: '/inventory',
+  apps: '/software',
+  pcs: '/pcs',
+  workstations: '/workstations',
+  people: '/employees',
+};
 
 /** Breadcrumb for a route: section first, then the page inside it. */
 export function crumbsFor(pathname: string): { label: string; to?: string }[] {
   const section = sectionOf(pathname);
   const segments = pathname.split('/').filter(Boolean);
-  const crumbs: { label: string; to?: string }[] = section ? [{ label: section.label, to: section.to }] : [];
+  const crumbs: { label: string; to?: string }[] = section
+    ? [{ label: section.label, to: section.to }]
+    : [];
   if (segments[0] === 'asset-manager' && (segments[1] === 'new' || segments[2] === 'edit')) {
     crumbs.push({ label: 'Asset manager', to: '/asset-manager' });
     crumbs.push({ label: segments[1] === 'new' ? 'Create workstation' : 'Edit workstation' });
     return crumbs;
   }
   const isDetail = segments.length > 1 && segments[0] in DETAIL_PARENT;
-  const tab = section?.tabs?.find((t) => t.to === (isDetail ? DETAIL_PARENT[segments[0]] : pathname));
+  const tab = section?.tabs?.find(
+    (t) => t.to === (isDetail ? DETAIL_PARENT[segments[0]] : pathname),
+  );
 
   if (tab && tab.to !== section?.to) crumbs.push({ label: tab.label, to: tab.to });
-  if (isDetail) crumbs.push({ label: 'Details' });
+  if (isDetail) crumbs.push({ label: ['pcs', 'workstations'].includes(segments[0]) && segments.includes('build') ? 'Build' : 'Details' });
   else if (!tab) {
     for (const segment of segments) {
       if (PAGE_LABELS[segment]) crumbs.push({ label: PAGE_LABELS[segment] });

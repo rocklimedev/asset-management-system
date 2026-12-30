@@ -36,7 +36,12 @@ function Card({
   children: ReactNode;
 }) {
   return (
-    <section className={cn('flex min-w-0 flex-col rounded-2xl border border-border bg-card p-6', className)}>
+    <section
+      className={cn(
+        'flex min-w-0 flex-col rounded-2xl border border-border bg-card p-6',
+        className,
+      )}
+    >
       <div className="mb-5 flex items-center justify-between">
         <h2 className="text-sm font-semibold text-foreground">{title}</h2>
         {to && (
@@ -66,7 +71,9 @@ function Ring({ total, parts }: { total: number; parts: { value: number; classNa
   return (
     <div className="relative h-44 w-44 shrink-0">
       <svg viewBox="0 0 160 160" className="h-full w-full -rotate-90" aria-hidden="true">
-        {total === 0 && <circle cx="80" cy="80" r={radius} fill="none" strokeWidth="7" className="stroke-muted" />}
+        {total === 0 && (
+          <circle cx="80" cy="80" r={radius} fill="none" strokeWidth="7" className="stroke-muted" />
+        )}
         {shown.map((part) => {
           // A single lost item still gets a visible mark.
           const size = Math.max((part.value / total) * length - gap, 2);
@@ -89,7 +96,9 @@ function Ring({ total, parts }: { total: number; parts: { value: number; classNa
         })}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-4xl font-semibold tracking-tight tabular-nums text-foreground">{total}</span>
+        <span className="text-4xl font-semibold tracking-tight tabular-nums text-foreground">
+          {total}
+        </span>
         <span className="text-xs text-muted-foreground">{total === 1 ? 'item' : 'items'}</span>
       </div>
     </div>
@@ -124,7 +133,9 @@ function Equipment({ data }: { data: Overview }) {
               >
                 <span aria-hidden="true" className={cn('h-2.5 w-2.5 rounded-full', row.dot)} />
                 <span className="flex-1 text-muted-foreground">{row.label}</span>
-                <span className="text-lg font-semibold tabular-nums text-foreground">{row.value}</span>
+                <span className="text-lg font-semibold tabular-nums text-foreground">
+                  {row.value}
+                </span>
               </Link>
             </li>
           ))}
@@ -152,11 +163,19 @@ function Attention({ todo }: { todo: Todo[] }) {
               >
                 <span
                   aria-hidden="true"
-                  className={cn('h-2.5 w-2.5 shrink-0 rounded-full', item.tone === 'red' ? 'bg-destructive' : 'bg-warning')}
+                  className={cn(
+                    'h-2.5 w-2.5 shrink-0 rounded-full',
+                    item.tone === 'red' ? 'bg-destructive' : 'bg-warning',
+                  )}
                 />
                 <span className="min-w-0 flex-1 text-foreground">{item.text}</span>
-                <span className="hidden text-xs text-muted-foreground group-hover:text-foreground sm:inline">{item.action}</span>
-                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span className="hidden text-xs text-muted-foreground group-hover:text-foreground sm:inline">
+                  {item.action}
+                </span>
+                <ChevronRight
+                  className="h-4 w-4 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
               </Link>
             </li>
           ))}
@@ -204,7 +223,10 @@ function Available({ list }: { list: Overview['freeByType'] }) {
                     <span className="font-semibold tabular-nums text-foreground">{row.count}</span>
                   </div>
                   <div aria-hidden="true" className="h-1 rounded-full bg-muted">
-                    <div className="h-1 rounded-full bg-primary" style={{ width: `${(row.count / most) * 100}%` }} />
+                    <div
+                      className="h-1 rounded-full bg-primary"
+                      style={{ width: `${(row.count / most) * 100}%` }}
+                    />
                   </div>
                 </div>
               </li>
@@ -225,7 +247,19 @@ export default function Dashboard() {
   const { can } = useAccess();
   const requests = useAny<{ open: number }>(can('requests.manage') ? '/requests/open' : null);
   const open = requests.data?.open ?? 0;
-  const todo: Todo[] = [...(open ? [{ tone: 'yellow' as const, text: `${open} open ${open === 1 ? 'request' : 'requests'}`, action: 'Open', to: '/requests' }] : []), ...(data?.todo ?? [])];
+  const todo: Todo[] = [
+    ...(open
+      ? [
+          {
+            tone: 'yellow' as const,
+            text: `${open} open ${open === 1 ? 'request' : 'requests'}`,
+            action: 'Open',
+            to: '/requests',
+          },
+        ]
+      : []),
+    ...(data?.todo ?? []),
+  ];
   const waiting = todo.length;
 
   return (
@@ -237,11 +271,18 @@ export default function Dashboard() {
             {name && `, ${name}`}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {!data ? 'Your equipment at a glance.' : waiting ? `${waiting} ${waiting === 1 ? 'thing needs' : 'things need'} your attention.` : 'Everything is in order.'}
+            {!data
+              ? 'Your equipment at a glance.'
+              : waiting
+                ? `${waiting} ${waiting === 1 ? 'thing needs' : 'things need'} your attention.`
+                : 'Everything is in order.'}
           </p>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-          <Link to="/repair-maintenance?report=1" className={cn(buttonVariants({ variant: 'outline' }))}>
+          <Link
+            to="/repair-maintenance?report=1"
+            className={cn(buttonVariants({ variant: 'outline' }))}
+          >
             <Wrench aria-hidden="true" />
             Report a repair
           </Link>
@@ -270,7 +311,10 @@ export default function Dashboard() {
       ) : !data ? (
         <div role="status" aria-label="Loading" className="grid gap-6 lg:grid-cols-2">
           {[0, 1].map((key) => (
-            <div key={key} className="h-72 animate-pulse rounded-2xl border border-border bg-card" />
+            <div
+              key={key}
+              className="h-72 animate-pulse rounded-2xl border border-border bg-card"
+            />
           ))}
         </div>
       ) : (

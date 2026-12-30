@@ -1,6 +1,6 @@
 // @ts-check
 import { lazy, Suspense } from 'react';
-import { Route, Routes, Navigate, Outlet, useSearchParams } from 'react-router-dom';
+import { Route, Routes, Navigate, Outlet, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import ApplicationLayout from '../components/layout/ApplicationLayout';
 import AuthLayout from '../components/layout/AuthLayout';
 import LoginPage from '../pages/Login';
@@ -65,6 +65,12 @@ const TakeBack = lazy(() => import('../simple/Custody').then((m) => ({ default: 
 const Companies = lazy(() => import('../simple/More').then((m) => ({ default: m.Companies })));
 const CardPage = lazy(() => import('../simple/Cards').then((m) => ({ default: m.CardPage })));
 const Barcodes = lazy(() => import('../simple/Barcodes'));
+const PcBuild = lazy(() => import('../simple/PcBuild'));
+const Pcs = lazy(() => import('../simple/Pcs').then((m) => ({ default: m.Pcs })));
+const WorkstationBuild = lazy(() => import('../simple/PcBuild').then((m) => ({ default: m.WorkstationBuild })));
+const Workstations = lazy(() => import('../simple/Pcs').then((m) => ({ default: m.Workstations })));
+const WorkstationPage = lazy(() => import('../simple/Pcs').then((m) => ({ default: m.WorkstationPage })));
+const PcPage = lazy(() => import('../simple/Pcs').then((m) => ({ default: m.PcPage })));
 const Requests = lazy(() => import('../simple/Requests'));
 const EmployeeHome = lazy(() => import('../simple/Home'));
 const SavedForm = lazy(() => import('../simple/Forms').then((m) => ({ default: m.SavedForm })));
@@ -90,12 +96,21 @@ function PeopleRedirect({ accounts = false }) {
 
 function RequireAuth() {
   const { isAuthenticated } = useAuth();
-  return isAuthenticated ? <Outlet /> : <Navigate to="/login" replace />;
+  const { pathname } = useLocation();
+  // A scanned card opens after signing in, instead of the dashboard.
+  const next = /^\/cards?\/./.test(pathname) ? pathname : undefined;
+  return isAuthenticated ? <Outlet /> : <Navigate to="/login" state={{ next }} replace />;
 }
 
 function RequireGuest() {
   const { isAuthenticated } = useAuth();
-  return isAuthenticated ? <Navigate to="/" replace /> : <Outlet />;
+  const { state } = useLocation();
+  return isAuthenticated ? <Navigate to={state?.next ?? '/'} replace /> : <Outlet />;
+}
+
+function CardRedirect() {
+  const { code = '' } = useParams();
+  return <Navigate to={`/cards/${encodeURIComponent(code)}`} replace />;
 }
 
 /** Employees get a small app of their own. The server refuses everything else too. */
@@ -162,11 +177,20 @@ export default function AppRoutes() {
           <Route path="/companies" element={<Companies />} />
           {/* Item cards are the boxes view of All items. */}
           <Route path="/cards" element={<Navigate to="/inventory?view=boxes" replace />} />
+          <Route path="/card/:code" element={<CardRedirect />} />
           <Route path="/cards/:code" element={<CardPage />} />
           <Route path="/barcodes" element={<Barcodes />} />
           <Route path="/scan" element={<Navigate to="/barcodes" replace />} />
           {/* Older QR labels point here. */}
           <Route path="/scan/:code" element={<CardPage />} />
+          <Route path="/pcs" element={<Pcs />} />
+          <Route path="/workstations" element={<Workstations />} />
+          <Route path="/workstations/build" element={<WorkstationBuild />} />
+          <Route path="/workstations/:id" element={<WorkstationPage />} />
+          <Route path="/workstations/:id/build" element={<WorkstationBuild />} />
+          <Route path="/pcs/build" element={<PcBuild />} />
+          <Route path="/pcs/:id" element={<PcPage />} />
+          <Route path="/pcs/:id/build" element={<PcBuild />} />
           <Route path="/asset-manager" element={<AssetManager />} />
           <Route path="/asset-manager/new" element={<WorkstationEditor />} />
           <Route path="/asset-manager/:systemId/edit" element={<WorkstationEditor />} />

@@ -12,6 +12,20 @@ export const REQUIRED_SCOPES = [
   'ZohoCliq.Bots.READ',
   'ZohoCliq.Webhooks.CREATE',
 ];
+export const REQUIRED_CLIQ_MINI_SCOPES = [
+  'ZohoCliq.Chats.READ',
+  'ZohoCliq.Channels.READ',
+  'ZohoCliq.Messages.READ',
+  'ZohoCliq.Webhooks.CREATE',
+  'ZohoCliq.Attachments.CREATE',
+  'ZohoCliq.Attachments.READ',
+  'AaaServer.profile.READ',
+];
+
+function configuredScopes(required: string[], additional = '') {
+  return [...new Set([...required, ...additional.split(/[,\s]+/).filter(Boolean)])];
+}
+
 const CENTERS: Record<string, string> = {
   us: 'zoho.com',
   in: 'zoho.in',
@@ -23,12 +37,12 @@ const CENTERS: Record<string, string> = {
   cn: 'zoho.com.cn',
 };
 export function zohoConfig() {
-  const dc = (process.env.ZOHO_DATA_CENTER || 'in').toLowerCase();
+  const dc = (process.env.ZOHO_DATA_CENTER || 'in').trim().toLowerCase();
   const suffix = CENTERS[dc];
   if (!suffix) throw new ServiceUnavailableException('Unsupported ZOHO_DATA_CENTER');
   const endpoint = (env: string, host: string) => {
     const expected = `https://${host}.${suffix}`;
-    const value = process.env[env] || expected;
+    const value = process.env[env]?.trim() || expected;
     if (value.replace(/\/$/, '') !== expected)
       throw new ServiceUnavailableException(`${env} must match configured data center`);
     return expected;
@@ -38,34 +52,49 @@ export function zohoConfig() {
     accounts: endpoint('ZOHO_ACCOUNTS_BASE_URL', 'accounts'),
     mail: endpoint('ZOHO_API_BASE_URL', 'mail'),
     cliq: endpoint('ZOHO_CLIQ_BASE_URL', 'cliq'),
-    scopes: [
-      ...new Set([
-        ...REQUIRED_SCOPES,
-        ...(process.env.ZOHO_ADDITIONAL_SCOPES || '')
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean),
-      ]),
-    ],
-    clientId: process.env.ZOHO_CLIENT_ID || '',
-    clientSecret: process.env.ZOHO_CLIENT_SECRET || '',
-    redirect: process.env.ZOHO_REDIRECT_URI || '',
-    organizationId: process.env.ZOHO_ORGANIZATION_ID || '',
+    scopes: configuredScopes(REQUIRED_SCOPES, process.env.ZOHO_ADDITIONAL_SCOPES),
+    miniScopes: configuredScopes(REQUIRED_CLIQ_MINI_SCOPES, process.env.ZOHO_CLIQ_MINI_SCOPES),
+    clientId: process.env.ZOHO_CLIENT_ID?.trim() || '',
+    clientSecret: process.env.ZOHO_CLIENT_SECRET?.trim() || '',
+    redirect: process.env.ZOHO_REDIRECT_URI?.trim() || '',
+    organizationId: process.env.ZOHO_ORGANIZATION_ID?.trim() || '',
   };
 }
+
+export function oauthConfigurationIssues(config: ReturnType<typeof zohoConfig>, organization = false) {
+  const issues: string[] = [];
+  if (!config.clientId) issues.push('ZOHO_CLIENT_ID is missing.');
+  if (!config.clientSecret) issues.push('ZOHO_CLIENT_SECRET is missing.');
+  if (!config.redirect) issues.push('ZOHO_REDIRECT_URI is missing.');
+  else {
+    try {
+      const uri = new URL(config.redirect);
+      if (uri.protocol !== 'https:' && !(uri.protocol === 'http:' && uri.hostname === 'localhost'))
+        issues.push('ZOHO_REDIRECT_URI must use HTTPS (localhost HTTP permitted).');
+    } catch {
+      issues.push('ZOHO_REDIRECT_URI must be a valid URL.');
+    }
+  }
+  if (organization) {
+    if (!config.organizationId)
+      issues.push('ZOHO_ORGANIZATION_ID is missing. Set the numeric Zoho Mail organization ID.');
+    else if (!/^\d+$/.test(config.organizationId))
+      issues.push('ZOHO_ORGANIZATION_ID must contain the numeric Zoho Mail organization ID.');
+  }
+  return issues;
+}
+
+// Personal OAuth grants do not need an organization ID. Organization grants still do.
+export function requireOAuthClientConfig() {
+  const config = zohoConfig();
+  const issues = oauthConfigurationIssues(config);
+  if (issues.length) throw new ServiceUnavailableException(issues.join(' '));
+  return config;
+}
+
 export function requireOAuthConfig() {
   const config = zohoConfig();
-  if (
-    !config.clientId ||
-    !config.clientSecret ||
-    !config.redirect ||
-    !/^\d+$/.test(config.organizationId)
-  )
-    throw new ServiceUnavailableException(
-      'Configure Zoho client, redirect URI and organization ID first.',
-    );
-  const uri = new URL(config.redirect);
-  if (uri.protocol !== 'https:' && !(uri.protocol === 'http:' && uri.hostname === 'localhost'))
-    throw new ServiceUnavailableException('Zoho redirect must use HTTPS (localhost permitted).');
+  const issues = oauthConfigurationIssues(config, true);
+  if (issues.length) throw new ServiceUnavailableException(issues.join(' '));
   return config;
 }

@@ -68,7 +68,11 @@ export default function ApplicationLayout() {
 
         <SectionTabs />
 
-        <main id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto outline-none print:overflow-visible">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="flex-1 overflow-y-auto outline-none print:overflow-visible"
+        >
           <Suspense fallback={<PageLoading />}>
             <Outlet />
           </Suspense>

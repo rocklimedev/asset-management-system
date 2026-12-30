@@ -44,7 +44,11 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   // ASSETS
   // ==========================================================
 
-  const { currentData: assetsResponse, isFetching: assetsLoading, isError: assetsError } = useGetAssetsQuery(
+  const {
+    currentData: assetsResponse,
+    isFetching: assetsLoading,
+    isError: assetsError,
+  } = useGetAssetsQuery(
     query
       ? {
           search: query,
@@ -127,7 +131,9 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
 
   const wanted = query.trim().toLowerCase();
   const pages = wanted
-    ? PAGES.filter((page) => `${page.label} ${page.section ?? ''}`.toLowerCase().includes(wanted)).slice(0, 6)
+    ? PAGES.filter((page) =>
+        `${page.label} ${page.section ?? ''}`.toLowerCase().includes(wanted),
+      ).slice(0, 6)
     : [];
 
   const isLoading = employeesLoading || assetsLoading || systemsLoading;
@@ -184,7 +190,10 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
                   }}
                   className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-muted"
                 >
-                  <CornerDownRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <CornerDownRight
+                    className="h-4 w-4 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
                   <span className="font-medium text-foreground">{page.label}</span>
                   {page.section && (
                     <span className="text-xs text-muted-foreground">{page.section}</span>
@@ -308,7 +317,8 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
           )}
 
           {query.length > 0 &&
-            !isLoading && !assetsError &&
+            !isLoading &&
+            !assetsError &&
             employees.length === 0 &&
             assets.length === 0 &&
             systems.length === 0 && (

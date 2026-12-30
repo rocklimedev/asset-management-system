@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft,
   ArrowRightLeft,
+  Cpu,
   IdCard,
   ImagePlus,
   PackageOpen,
@@ -380,7 +381,7 @@ export default function Item() {
           <div className="flex flex-wrap gap-2">
             <LinkButton
               icon={IdCard}
-              to={`/cards/${encodeURIComponent(unit?.code ?? unit?.serial ?? item.id)}`}
+              to={`/cards/${unit?.barcode ?? item.id}`}
             >
               Item card
             </LinkButton>
@@ -434,6 +435,7 @@ export default function Item() {
             )}
             <Facts
               items={[
+                !!unit?.barcode && ['Barcode', unit.barcode],
                 !!unit && ['Serial number', unit.serial ?? '—'],
                 ['Location', unit?.place ?? item.place ?? '—'],
                 ['Company', item.company ?? '—'],
@@ -458,6 +460,7 @@ export default function Item() {
             />
             {unit && (
               <div className="mt-5 flex flex-wrap gap-2 border-t border-border pt-4">
+                {unit.pcId && <LinkButton to={`/pcs/${unit.pcId}`} icon={Cpu}>Open PC</LinkButton>}
                 {unit.status === 'ASSIGNED' && unit.holder && !unit.workstation && (
                   <>
                     <Button onClick={() => setOpen('back')}>

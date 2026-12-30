@@ -106,7 +106,7 @@ function AssignedComputer({ computer }: { computer: PersonComputer }) {
           </div>
         </div>
         <LinkButton
-          to={`/asset-manager?view=computers&system=${computer.id}`}
+          to={`/workstations/${computer.id}`}
           icon={Monitor}
           size="sm"
         >
@@ -255,7 +255,7 @@ export default function Person() {
         />
       </Panel>
       <PersonLogin employeeId={p.id} />
-      <Panel title="Assigned computers" description={count(computers.length, 'computer')}>
+      <Panel title="Assigned computers" description={count(computers.length, 'computer')} action={here && <LinkButton size="sm" icon={Monitor} to={`/workstations/build?person=${p.id}`}>Build workstation</LinkButton>}>
         {computers.length ? (
           <div className="space-y-4">
             {computers.map((computer) => (

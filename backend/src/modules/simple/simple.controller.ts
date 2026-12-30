@@ -1,9 +1,9 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, UploadedFile, UploadedFiles, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Put, UploadedFile, UploadedFiles, UseInterceptors } from '@nestjs/common';
 import { FileFieldsInterceptor, FileInterceptor } from '@nestjs/platform-express';
 import { AuthUser, CurrentUser } from '@/common/decorator/current-user.decorator';
 import { RequirePermissions } from '@/common/decorator/roles.decorator';
 import { CDN_MAX_FILE_SIZE, CdnUploadFile } from '../cdn/cdn.service';
-import { CreateAppDto, CreateItemDto, GiveAppDto, GiveDto, MoveDto, ReceiptDto, RenewDto, TakeBackDto, UnitStatusDto, UpdateItemDto } from './simple.dto';
+import { BuildPcDto, BuildWorkstationDto, ComputerPartsDto, PcDetailsDto, CreateAppDto, CreateItemDto, GiveAppDto, GiveDto, MoveDto, ReceiptDto, RenewDto, TakeBackDto, UnitStatusDto, UpdateItemDto } from './simple.dto';
 import { SimpleService } from './simple.service';
 
 const oneFile = { limits: { fileSize: CDN_MAX_FILE_SIZE, files: 1 } };
@@ -36,6 +36,22 @@ export class SimpleController {
   status(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UnitStatusDto, @CurrentUser() u: AuthUser) { return this.s.setStatus(id, dto, u); }
   @Post('units/:id/photo') @RequirePermissions('assets:write') @UseInterceptors(FileInterceptor('file', oneFile))
   unitPhoto(@Param('id', ParseUUIDPipe) id: string, @UploadedFile() file: CdnUploadFile | undefined, @CurrentUser() u: AuthUser) { return this.s.addUnitPhoto(id, file, u); }
+
+  @Get('pcs') pcs() { return this.s.pcs(); }
+  /** Builds a PC from parts in stock. It becomes an item with its own barcode. */
+  @Post('pcs') @RequirePermissions('assets:write')
+  buildPc(@Body() dto: BuildPcDto, @CurrentUser() u: AuthUser) { return this.s.buildPc(dto, u); }
+  @Patch('pcs/:id') @RequirePermissions('assets:write')
+  updatePc(@Param('id', ParseUUIDPipe) id: string, @Body() dto: PcDetailsDto, @CurrentUser() u: AuthUser) { return this.s.updatePc(id, dto, u); }
+  @Put('pcs/:id/parts') @RequirePermissions('assets:write')
+  pcParts(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ComputerPartsDto, @CurrentUser() u: AuthUser) { return this.s.changePcParts(id, dto, u); }
+  @Post('pcs/:id/take-apart') @RequirePermissions('assets:write')
+  takeApart(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) { return this.s.takeApart(id, u); }
+  /** Sets up one employee's workstation from items in stock. */
+  @Post('workstations') @RequirePermissions('assets:write')
+  buildWorkstation(@Body() dto: BuildWorkstationDto, @CurrentUser() u: AuthUser) { return this.s.buildWorkstation(dto, u); }
+  @Put('workstations/:id/parts') @RequirePermissions('assets:write')
+  workstationParts(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ComputerPartsDto, @CurrentUser() u: AuthUser) { return this.s.changeWorkstationParts(id, dto, u); }
 
   @Post('items') @RequirePermissions('assets:write')
   createItem(@Body() dto: CreateItemDto, @CurrentUser() u: AuthUser) { return this.s.createItem(dto, u); }

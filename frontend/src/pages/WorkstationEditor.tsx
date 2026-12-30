@@ -45,13 +45,20 @@ export default function WorkstationEditor() {
         {failed ? (
           <>
             <Problem>Could not load the workstation or its specifications.</Problem>
-            <Button variant="outline" onClick={() => {
-              if (recordMissing) void record.refetch();
-              if (specsMissing) void specs.refetch();
-            }}>Retry</Button>
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (recordMissing) void record.refetch();
+                if (specsMissing) void specs.refetch();
+              }}
+            >
+              Retry
+            </Button>
           </>
         ) : (
-          <p role="status" className="text-sm text-muted-foreground">Loading workstation.</p>
+          <p role="status" className="text-sm text-muted-foreground">
+            Loading workstation.
+          </p>
         )}
       </Page>
     );

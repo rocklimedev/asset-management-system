@@ -37,34 +37,38 @@ function SidebarLink({
       onClick={onNavigate}
       aria-label={count ? `${item.label}, ${count} open` : collapsed ? item.label : undefined}
       className={cn(
-          'group relative flex items-center rounded-lg text-sm font-medium transition-[box-shadow,color,background-color] duration-150',
-          'outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar',
-          collapsed ? 'justify-center px-0 py-2.5' : 'gap-3 px-2.5 py-2.5',
-          isActive
-            ? 'bg-sidebar-accent text-sidebar-accent-foreground'
-            : 'text-sidebar-foreground hover:bg-sidebar-hover hover:text-sidebar-strong',
+        'group relative flex items-center rounded-lg text-sm font-medium transition-[box-shadow,color,background-color] duration-150',
+        'outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar',
+        collapsed ? 'justify-center px-0 py-2.5' : 'gap-3 px-2.5 py-2.5',
+        isActive
+          ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+          : 'text-sidebar-foreground hover:bg-sidebar-hover hover:text-sidebar-strong',
       )}
     >
+      {isActive && (
+        <span
+          aria-hidden="true"
+          className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-highlight"
+        />
+      )}
+      <Icon className="h-4.5 w-4.5 shrink-0" aria-hidden="true" />
 
-          {isActive && <span aria-hidden="true" className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-highlight" />}
-          <Icon className="h-4.5 w-4.5 shrink-0" aria-hidden="true" />
-
-          {!collapsed && (
-            <span className="min-w-0">
-              <span className="block truncate leading-tight">{item.label}</span>
-            </span>
+      {!collapsed && (
+        <span className="min-w-0">
+          <span className="block truncate leading-tight">{item.label}</span>
+        </span>
+      )}
+      {count > 0 && (
+        <span
+          aria-hidden="true"
+          className={cn(
+            'flex h-5 min-w-5 items-center justify-center rounded-full bg-highlight px-1.5 text-xs font-semibold tabular-nums text-black',
+            collapsed ? 'absolute -right-0.5 -top-0.5' : 'ml-auto',
           )}
-          {count > 0 && (
-            <span
-              aria-hidden="true"
-              className={cn(
-                'flex h-5 min-w-5 items-center justify-center rounded-full bg-highlight px-1.5 text-xs font-semibold tabular-nums text-black',
-                collapsed ? 'absolute -right-0.5 -top-0.5' : 'ml-auto',
-              )}
-            >
-              {count > 99 ? '99+' : count}
-            </span>
-          )}
+        >
+          {count > 99 ? '99+' : count}
+        </span>
+      )}
     </Link>
   );
 }
@@ -84,7 +88,10 @@ export function NavList({
   const { employee, can } = useAccess();
   const items = employee ? EMPLOYEE_NAV : NAV_ITEMS;
   const current = sectionOf(pathname, items);
-  const waiting = useAny<{ open: number }>(can('requests.manage') ? '/requests/open' : null, 60_000);
+  const waiting = useAny<{ open: number }>(
+    can('requests.manage') ? '/requests/open' : null,
+    60_000,
+  );
 
   return (
     <nav aria-label="Main" className="flex-1 space-y-1 overflow-y-auto p-2 pt-4">

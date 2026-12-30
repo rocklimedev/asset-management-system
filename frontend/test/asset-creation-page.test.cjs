@@ -90,9 +90,9 @@ test('creation page belongs to Inventory and gets a useful breadcrumb and search
   assert.ok(PAGES.some(page => page.to === '/inventory/new' && page.label === 'Create asset'));
 });
 
-test('all seven Inventory destinations are visible as direct navigation tabs', () => {
+test('all nine Inventory destinations are visible as direct navigation tabs', () => {
   const { sectionOf } = load('components/layout/nav-config.ts');
   const tabs = sectionOf('/inventory').tabs;
-  assert.deepEqual(tabs.map(tab => tab.label), ['All items', 'Software', 'Repairs', 'Barcodes', 'Stock levels', 'Asset manager', 'Categories']);
+  assert.deepEqual(tabs.map(tab => tab.label), ['All items', 'PCs', 'Workstations', 'Software', 'Repairs', 'Barcodes', 'Stock levels', 'Asset manager', 'Categories']);
   assert.ok(tabs.every(tab => !tab.more));
 });

@@ -73,7 +73,9 @@ export function SystemPool({ open, employee, onClose }: SystemPoolProps) {
     }
 
     return unassigned.filter((system) =>
-      `${system.name} ${system.systemTag} ${workstationIdentitySearch(system)}`.toLowerCase().includes(query),
+      `${system.name} ${system.systemTag} ${workstationIdentitySearch(system)}`
+        .toLowerCase()
+        .includes(query),
     );
   }, [unassigned, search]);
 

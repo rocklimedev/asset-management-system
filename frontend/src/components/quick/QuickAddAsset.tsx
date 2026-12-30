@@ -119,9 +119,15 @@ export function QuickAddAsset({ open, onClose, onOpenFullForm }: QuickAddAssetPr
       toast.add({ title: 'Select attachments again on the creation page', type: 'info' });
     }
     onOpenFullForm({
-      name, kind, categoryId, quantity: finalQuantity,
+      name,
+      kind,
+      categoryId,
+      quantity: finalQuantity,
       trackingMode: several ? 'QUANTITY' : 'INDIVIDUAL',
-      assetTag, manufacturer, model, serialNumbers: several ? [] : [serialNumber],
+      assetTag,
+      manufacturer,
+      model,
+      serialNumbers: several ? [] : [serialNumber],
     });
   }
 

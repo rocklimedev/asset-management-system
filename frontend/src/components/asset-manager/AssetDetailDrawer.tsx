@@ -21,9 +21,7 @@ import type { Asset, AssetHistory, AssetAssignment } from '../../types';
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="min-w-0">
-      <p className="text-[11px] font-medium tracking-wide text-muted-foreground">
-        {label}
-      </p>
+      <p className="text-[11px] font-medium tracking-wide text-muted-foreground">{label}</p>
 
       <p className="mt-0.5 truncate text-sm text-foreground">{value ?? '—'}</p>
     </div>

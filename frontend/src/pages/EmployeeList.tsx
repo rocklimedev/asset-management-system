@@ -637,7 +637,14 @@ const EmployeeList: React.FC = () => {
               saveCsv(
                 'ITOS team',
                 ['Name', 'Company', 'Designation', 'Email', 'Status', 'Equipment'],
-                (everyone.data ?? []).map((p) => [p.name, p.company, p.designation, p.email, sentence(p.status), p.items.map((i) => i.name).join(', ')]),
+                (everyone.data ?? []).map((p) => [
+                  p.name,
+                  p.company,
+                  p.designation,
+                  p.email,
+                  sentence(p.status),
+                  p.items.map((i) => i.name).join(', '),
+                ]),
               )
             }
           >
@@ -776,11 +783,17 @@ const EmployeeList: React.FC = () => {
                         key={employee.id}
                         to={`/people/${employee.id}`}
                         title={employee.name}
-                        sub={[employee.designation, employee.organisation?.name].filter(Boolean).join(' · ') || employee.employeeCode}
+                        sub={
+                          [employee.designation, employee.organisation?.name]
+                            .filter(Boolean)
+                            .join(' · ') || employee.employeeCode
+                        }
                         picture={
                           <Avatar className="h-16 w-16 text-lg">
                             <AvatarImage src={employee.avatarUrl || undefined} />
-                            <AvatarFallback className="bg-card text-lg text-foreground">{getInitials(employee)}</AvatarFallback>
+                            <AvatarFallback className="bg-card text-lg text-foreground">
+                              {getInitials(employee)}
+                            </AvatarFallback>
                           </Avatar>
                         }
                         badge={<StatusBadge status={employee.status} />}
@@ -790,119 +803,122 @@ const EmployeeList: React.FC = () => {
                   </Tiles>
                 </div>
               ) : (
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="min-w-[240px]">Employee</TableHead>
-
-                      <TableHead>Organisation</TableHead>
-
-                      <TableHead>Contact</TableHead>
-
-                      <TableHead>Status</TableHead>
-
-                      <TableHead className="w-[170px] text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-
-                  <TableBody>
-                    {isLoading || isFetching ? (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
                       <TableRow>
-                        <TableCell colSpan={5} className="h-32 text-center">
-                          <RefreshCw className="mx-auto mb-2 h-5 w-5 animate-spin text-muted-foreground" />
+                        <TableHead className="min-w-[240px]">Employee</TableHead>
 
-                          <span className="text-sm text-muted-foreground">
-                            Loading employees...
-                          </span>
-                        </TableCell>
+                        <TableHead>Organisation</TableHead>
+
+                        <TableHead>Contact</TableHead>
+
+                        <TableHead>Status</TableHead>
+
+                        <TableHead className="w-[170px] text-right">Actions</TableHead>
                       </TableRow>
-                    ) : employees.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={5} className="h-40 text-center">
-                          <Users className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
+                    </TableHeader>
 
-                          <p className="font-medium">No employees found</p>
+                    <TableBody>
+                      {isLoading || isFetching ? (
+                        <TableRow>
+                          <TableCell colSpan={5} className="h-32 text-center">
+                            <RefreshCw className="mx-auto mb-2 h-5 w-5 animate-spin text-muted-foreground" />
 
-                          <p className="mt-1 text-sm text-muted-foreground">
-                            Try changing your filters or add a new employee.
-                          </p>
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      employees.map((employee) => (
-                        <TableRow key={employee.id} className="group">
-                          {/* EMPLOYEE */}
-
-                          <TableCell>
-                            <div className="flex items-center gap-3">
-                              <Avatar className="h-9 w-9">
-                                <AvatarImage src={employee.avatarUrl || undefined} />
-
-                                <AvatarFallback>{getInitials(employee)}</AvatarFallback>
-                              </Avatar>
-
-                              <div className="min-w-0">
-                                <Link to={`/people/${employee.id}`} className="font-medium outline-none hover:underline focus-visible:underline">{employee.name}</Link>
-
-                                <p className="text-xs text-muted-foreground">
-                                  {employee.employeeCode}
-                                </p>
-                              </div>
-                            </div>
-                          </TableCell>
-
-                          {/* ORGANISATION */}
-
-                          <TableCell>
-                            <div className="space-y-1">
-                              {employee.organisation?.name || employee.organisationId || '-'}
-                            </div>
-                          </TableCell>
-
-                          {/* CONTACT */}
-
-                          <TableCell>
-                            <div className="space-y-1">
-                              {employee.email && (
-                                <div className="flex items-center gap-2 text-sm">
-                                  <Mail className="h-3.5 w-3.5 text-muted-foreground" />
-
-                                  <span className="max-w-[180px] truncate">{employee.email}</span>
-                                </div>
-                              )}
-
-                              {employee.phone && (
-                                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                                  <Phone className="h-3.5 w-3.5" />
-
-                                  {employee.phone}
-                                </div>
-                              )}
-
-                              {!employee.email && !employee.phone && (
-                                <span className="text-sm text-muted-foreground">-</span>
-                              )}
-                            </div>
-                          </TableCell>
-
-                          {/* STATUS */}
-
-                          <TableCell>
-                            <StatusBadge status={employee.status} />
-                          </TableCell>
-
-                          {/* ACTIONS */}
-
-                          <TableCell>
-                            {actionsFor(employee)}
+                            <span className="text-sm text-muted-foreground">
+                              Loading employees...
+                            </span>
                           </TableCell>
                         </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
+                      ) : employees.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={5} className="h-40 text-center">
+                            <Users className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
+
+                            <p className="font-medium">No employees found</p>
+
+                            <p className="mt-1 text-sm text-muted-foreground">
+                              Try changing your filters or add a new employee.
+                            </p>
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        employees.map((employee) => (
+                          <TableRow key={employee.id} className="group">
+                            {/* EMPLOYEE */}
+
+                            <TableCell>
+                              <div className="flex items-center gap-3">
+                                <Avatar className="h-9 w-9">
+                                  <AvatarImage src={employee.avatarUrl || undefined} />
+
+                                  <AvatarFallback>{getInitials(employee)}</AvatarFallback>
+                                </Avatar>
+
+                                <div className="min-w-0">
+                                  <Link
+                                    to={`/people/${employee.id}`}
+                                    className="font-medium outline-none hover:underline focus-visible:underline"
+                                  >
+                                    {employee.name}
+                                  </Link>
+
+                                  <p className="text-xs text-muted-foreground">
+                                    {employee.employeeCode}
+                                  </p>
+                                </div>
+                              </div>
+                            </TableCell>
+
+                            {/* ORGANISATION */}
+
+                            <TableCell>
+                              <div className="space-y-1">
+                                {employee.organisation?.name || employee.organisationId || '-'}
+                              </div>
+                            </TableCell>
+
+                            {/* CONTACT */}
+
+                            <TableCell>
+                              <div className="space-y-1">
+                                {employee.email && (
+                                  <div className="flex items-center gap-2 text-sm">
+                                    <Mail className="h-3.5 w-3.5 text-muted-foreground" />
+
+                                    <span className="max-w-[180px] truncate">{employee.email}</span>
+                                  </div>
+                                )}
+
+                                {employee.phone && (
+                                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                                    <Phone className="h-3.5 w-3.5" />
+
+                                    {employee.phone}
+                                  </div>
+                                )}
+
+                                {!employee.email && !employee.phone && (
+                                  <span className="text-sm text-muted-foreground">-</span>
+                                )}
+                              </div>
+                            </TableCell>
+
+                            {/* STATUS */}
+
+                            <TableCell>
+                              <StatusBadge status={employee.status} />
+                            </TableCell>
+
+                            {/* ACTIONS */}
+
+                            <TableCell>{actionsFor(employee)}</TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
               )}
 
               <TablePagination

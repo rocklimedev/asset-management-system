@@ -27,10 +27,10 @@ test('item detail identifies each active workstation assignment independently of
   } };
   const service = new SimpleService(db, {}, {}, {}, {}, {});
   const result = await service.item('asset');
-  assert.deepEqual(result.units[0].workstation, { id: 'pc-1', name: 'Design PC', systemTag: 'PC-01', type: 'Desktop PC', since, employee: { id: 'person-1', name: 'Sagar' } });
+  assert.deepEqual(result.units[0].workstation, { id: 'pc-1', name: 'Design PC', systemTag: 'PC-01', type: 'Desktop PC', pc: false, since, employee: { id: 'person-1', name: 'Sagar' } });
   assert.equal(result.units[0].holder, null);
   assert.equal(result.units[0].processor, null);
-  assert.deepEqual(result.units[1].workstation, { id: 'pc-2', name: 'Spare PC', systemTag: 'PC-02', type: 'Desktop PC', since, employee: null });
+  assert.deepEqual(result.units[1].workstation, { id: 'pc-2', name: 'Spare PC', systemTag: 'PC-02', type: 'Desktop PC', pc: false, since, employee: null });
   assert.deepEqual(result.units[2].holder, { id: 'person-2', name: 'Alex', company: 'Studio', since });
   assert.equal(result.units[2].workstation, null);
   assert.equal(result.units[3].holder, null);

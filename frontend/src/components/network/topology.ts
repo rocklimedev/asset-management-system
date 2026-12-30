@@ -5,10 +5,14 @@ export const uid = () => crypto.randomUUID();
 export function rackDeviceConnectionIds(d: NetworkDocument): Set<string> {
   const owner = new Map<string, string>();
   for (const rack of d.racks) for (const id of rackGroup(d, rack.id)) owner.set(id, rack.id);
-  return new Set(d.connections.filter((c) => {
-    const rack = owner.get(c.source.deviceId);
-    return rack !== undefined && rack === owner.get(c.target.deviceId);
-  }).map((c) => c.id));
+  return new Set(
+    d.connections
+      .filter((c) => {
+        const rack = owner.get(c.source.deviceId);
+        return rack !== undefined && rack === owner.get(c.target.deviceId);
+      })
+      .map((c) => c.id),
+  );
 }
 
 /** Only absorb unassigned components whose sole rack boundary is this rack. */

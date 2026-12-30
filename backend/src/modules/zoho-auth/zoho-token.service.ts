@@ -1,7 +1,7 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { CredentialCrypto } from '../credentials/credential-crypto';
 import { IntegrationStore } from '../connectors/integration.store';
-import { requireOAuthConfig, zohoConfig } from './zoho-oauth.config';
+import { requireOAuthClientConfig, requireOAuthConfig, zohoConfig } from './zoho-oauth.config';
 
 export class ZohoFailure extends Error {
   constructor(
@@ -23,7 +23,7 @@ export class ZohoTokenService {
     return new CredentialCrypto(key);
   }
   async tokenRequest(path: string, params: Record<string, string>) {
-    const config = requireOAuthConfig();
+    const config = requireOAuthClientConfig();
     const revoke = path === '/oauth/v2/revoke/token';
     let response: Response;
     try {
