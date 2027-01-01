@@ -198,10 +198,11 @@ export function SystemDetailDrawer({
     }
   }
 
-  async function removeAsset(assetId: string, assetUnitId?: string | null) {
+  async function removeAsset(assetId: string, assetUnitId?: string | null, assignmentId?: string) {
     try {
       await remove({
         id: assetId,
+        assignmentId,
         assetUnitId: assetUnitId ?? undefined,
         notes: 'Removed from work station or employee',
       }).unwrap();
@@ -757,6 +758,8 @@ export function SystemDetailDrawer({
                           onSelect: () =>
                             setTransferTarget({
                               id: assignment.assetId,
+                              assignmentId: assignment.id,
+                              assetUnitId: assignment.assetUnitId ?? undefined,
                               name: assignment.asset?.name ?? 'Component',
                               kind: 'component',
                             }),
@@ -776,7 +779,7 @@ export function SystemDetailDrawer({
                           label: 'Remove',
                           disabled: isBusy,
                           destructive: true,
-                          onSelect: () => removeAsset(assignment.assetId, assignment.assetUnitId),
+                          onSelect: () => removeAsset(assignment.assetId, assignment.assetUnitId, assignment.id),
                         },
                       ]}
                     />
@@ -849,6 +852,8 @@ export function SystemDetailDrawer({
                             onSelect: () =>
                               setTransferTarget({
                                 id: assignment.assetId,
+                                assignmentId: assignment.id,
+                                assetUnitId: assignment.assetUnitId ?? undefined,
                                 name: assignment.asset?.name ?? 'Asset',
                                 kind: 'asset',
                               }),
@@ -868,7 +873,7 @@ export function SystemDetailDrawer({
                             label: 'Remove',
                             disabled: isBusy,
                             destructive: true,
-                            onSelect: () => removeAsset(assignment.assetId, assignment.assetUnitId),
+                            onSelect: () => removeAsset(assignment.assetId, assignment.assetUnitId, assignment.id),
                           },
                         ]}
                       />

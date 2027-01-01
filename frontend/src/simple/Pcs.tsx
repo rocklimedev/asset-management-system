@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { request, sendFile, useAct, useAny, useMeta } from './api';
 import { CardArt, useCardStyle } from './CardArt';
+import { WorkstationEquipment } from './WorkstationEquipment';
 import { AREA, Ask, Box, Facts, Field, Find, Foot, Head, LinkButton, Nothing, Page, Panel, Pick, Problem, STATUS, Text, Thumb, Wait } from './kit';
 import { count, day } from './look';
 import { computerOf, drawn, insideOf, partsOf, slotOf, usePcs, type PcRow } from './pc';
@@ -22,12 +23,12 @@ function PowerButton({ on, onChange }: { on: boolean; onChange: (on: boolean) =>
   return <button type="button" aria-pressed={on} aria-label={on ? 'Switch off' : 'Switch on'} title={on ? 'Switch off' : 'Switch on'} onClick={() => onChange(!on)} className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full border border-[#6b6d80] text-white outline-none transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-highlight sm:right-4 sm:top-4 sm:h-10 sm:w-10"><Power className={on ? 'h-5 w-5 text-highlight' : 'h-5 w-5'} aria-hidden="true" /></button>;
 }
 
-function PartList({ parts, title, empty }: { parts: ComputerPart[]; title: string; empty: string }) {
+function PartList({ parts, title, description, empty }: { parts: ComputerPart[]; title: string; description?: string; empty: string }) {
   return (
-    <Panel title={title} flush>{parts.length ? <ul className="grid border-t border-border py-2 md:grid-cols-2">{parts.map((p) => {
-      const body = <><Thumb type={p.type ?? slotOf(p.slot).label} name={p.name} /><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-foreground">{p.name}</span><span className="block truncate text-xs text-muted-foreground">{slotOf(p.slot).label}</span></span><span className="max-w-[45%] truncate text-right text-xs tabular-nums text-muted-foreground">{p.unitId ? p.serial ?? p.code ?? 'No serial number' : 'From the record'}</span></>;
+    <Panel title={title} description={description} flush>{parts.length ? <ul className="grid border-t border-border py-2 md:grid-cols-2">{parts.map((p) => {
+      const body = <><Thumb type={p.type ?? slotOf(p.slot).label} name={p.name} /><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-foreground">{p.name}</span><span className="block truncate text-xs text-muted-foreground">{p.type ?? slotOf(p.slot).label}</span></span><span className="max-w-[45%] truncate text-right text-xs tabular-nums text-muted-foreground">{p.assetId ? p.serial ?? p.code ?? 'No serial number' : 'From the record'}</span></>;
       const box = 'flex items-center gap-3 px-5 py-3';
-      return <li key={p.key}>{p.unitId ? <Link to={`/items/${p.assetId}?piece=${p.unitId}`} className={`${box} outline-none hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring`}>{body}</Link> : <div className={box}>{body}</div>}</li>;
+      return <li key={p.key}>{p.assetId ? <Link to={`/items/${p.assetId}${p.unitId ? `?piece=${p.unitId}` : ''}`} className={`${box} outline-none hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring`}>{body}</Link> : <div className={box}>{body}</div>}</li>;
     })}</ul> : <Nothing>{empty}</Nothing>}</Panel>
   );
 }
@@ -183,7 +184,7 @@ export function WorkstationPage() {
           !!s.createdAt && ['Added on', day(s.createdAt)], !!s.notes && ['Notes', s.notes],
         ]} /></Panel>
       </div>
-      <PartList parts={parts} title={linked.length ? count(linked.length, 'item') : 'Items'} empty="No items yet. Use Change items to add them." />
+      <WorkstationEquipment parts={parts} systemId={s.id} employeeId={s.employeeId ?? s.employee?.id} empty="No items yet. Use Change items to add them." />
       <AssignSystemModal open={open === 'give'} system={s} onClose={() => setOpen(null)} onAssigned={() => { setOpen(null); void q.refetch(); }} />
       {open === 'back' && <Ask title={`Take back ${s.name}?`} description={`${s.employee?.name} will no longer have this workstation. Its items stay together.`} yes="Take back" busy={back.isPending} error={back.error?.message} onClose={() => setOpen(null)} onYes={() => back.mutate(undefined, { onSuccess: () => setOpen(null) })} />}
     </Page>

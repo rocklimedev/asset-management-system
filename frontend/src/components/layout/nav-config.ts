@@ -46,7 +46,6 @@ export const NAV_ITEMS: NavItem[] = [
       { to: '/repair-maintenance', label: 'Repairs' },
       { to: '/barcodes', label: 'Barcodes' },
       { to: '/items', label: 'Stock levels' },
-      { to: '/asset-manager', label: 'Asset manager' },
       { to: '/asset-categories', label: 'Categories' },
     ],
     also: ['/cards', '/give', '/take-back', '/add', '/scan', '/apps'],
@@ -134,7 +133,13 @@ export function crumbsFor(pathname: string): { label: string; to?: string }[] {
   );
 
   if (tab && tab.to !== section?.to) crumbs.push({ label: tab.label, to: tab.to });
-  if (isDetail) crumbs.push({ label: ['pcs', 'workstations'].includes(segments[0]) && segments.includes('build') ? 'Build' : 'Details' });
+  if (isDetail)
+    crumbs.push({
+      label:
+        ['pcs', 'workstations'].includes(segments[0]) && segments.includes('build')
+          ? 'Build'
+          : 'Details',
+    });
   else if (!tab) {
     for (const segment of segments) {
       if (PAGE_LABELS[segment]) crumbs.push({ label: PAGE_LABELS[segment] });

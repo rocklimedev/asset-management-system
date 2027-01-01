@@ -77,6 +77,11 @@ export class ComputerPartsDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(40) @IsUUID(undefined, { each: true }) unitIds!: string[];
   @IsOptional() @ValidateNested() @Type(() => ComputerSpecsDto) specs?: ComputerSpecsDto;
 }
+/** Changing a saved workstation may return its last item; building a PC still needs parts. */
+export class WorkstationPartsDto {
+  @IsArray() @ArrayMaxSize(40) @IsUUID(undefined, { each: true }) unitIds!: string[];
+  @IsOptional() @ValidateNested() @Type(() => ComputerSpecsDto) specs?: ComputerSpecsDto;
+}
 /** A PC is the CPU unit only: cabinet, motherboard, processor and the rest of the inside. */
 export class PcDetailsDto {
   @IsString() @MinLength(1) @MaxLength(255) name!: string;

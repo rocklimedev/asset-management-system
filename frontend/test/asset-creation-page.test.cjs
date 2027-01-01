@@ -47,6 +47,7 @@ test('full asset creation renders a real page with sections and a single attachm
   for (const label of ['Asset details', 'Tracking &amp; condition', 'Purchase &amp; warranty', 'Unit records', 'Asset summary', 'Main office', 'Example Company', 'Purchase price']) assert.ok(html.includes(label), label);
   assert.equal(html.match(/Attachment upload/g).length, 1);
   assert.equal(html.match(/type="submit"/g).length, 1);
+  assert.match(html, /<option value="__add_category__">\+ Add category<\/option>/);
 });
 
 test('contextual creation for assignment can still use the dialog', () => {

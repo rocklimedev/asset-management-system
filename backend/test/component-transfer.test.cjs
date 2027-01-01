@@ -50,7 +50,7 @@ test('component transfer preserves its unit, closes system membership and record
     refreshAssetAssignmentState: async () => {},
     audit: { log: async () => {} },
   });
-  System.findByPk = async id => ({ id, name: id, employeeId: id === 'wrong-owner-system' ? 'other' : 'source' });
+  System.findByPk = async id => ({ id, name: id, systemTag: id, employeeId: id === 'wrong-owner-system' ? 'other' : 'source' });
   try {
     await assert.rejects(service.transfer('asset', { toEmployeeId: 'destination' }, { id: 'actor' }), /Remove this component/);
     assert.equal(writes.length, 0);
@@ -64,7 +64,7 @@ test('component transfer preserves its unit, closes system membership and record
     const detachTransfer = writes.find(([kind]) => kind === 'transfer')[1];
     assert.equal(detachTransfer.fromEmployeeId, 'source');
     assert.equal(detachTransfer.toEmployeeId, 'source');
-    assert.match(writes.find(([kind]) => kind === 'history')[1].fromValue, /System: system/);
+    assert.match(writes.find(([kind]) => kind === 'history')[1].fromValue, /system \(source\)/);
     assert.equal(writes.find(([kind]) => kind === 'history')[1].toValue, 'source');
     writes.length = 0;
     current.systemId = null;

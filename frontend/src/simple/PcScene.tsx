@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import './pc.css';
 import { isInside, slotOf, type SlotId } from './pc';
 
-export interface ComputerPart { key: string; unitId: string | null; assetId: string | null; slot: SlotId; name: string; type: string | null; serial: string | null; code: string | null }
+export interface ComputerPart { key: string; unitId: string | null; assetId: string | null; assignmentId?: string; slot: SlotId; name: string; type: string | null; serial: string | null; code: string | null }
 
 const METAL = '#d7d7d7', SLATE = '#424453', GOLD = '#d9af61', LIT = 'hsl(var(--highlight))';
 const FROM: Record<SlotId, [number, number]> = { case: [-70, 0], board: [-110, 0], cpu: [0, -120], cooler: [0, -120], ram: [0, -130], gpu: [170, 0], storage: [150, 0], psu: [-130, 0], pc: [-90, 0], laptop: [0, -70], monitor: [140, 0], keyboard: [0, 90], mouse: [60, 60], extra: [0, -80] };
