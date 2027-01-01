@@ -15,6 +15,7 @@ import {
 
 import { TablePagination } from '../components/list/TablePagination';
 import { AssetDetailDrawer } from '../components/asset-manager/AssetDetailDrawer';
+import { CategorySelect } from '../components/asset-manager/CategorySelect';
 import { EmptyState, SkeletonCard } from '../components/ui/EmptyState';
 import { Badge } from '../components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -114,7 +115,7 @@ export default function Inventory() {
     );
   }
 
-  const { data: categories = [] } = useGetAssetCategoriesQuery({ isActive: true });
+  const { data: categories = [], isLoading: categoriesLoading } = useGetAssetCategoriesQuery({ isActive: true });
   const { data, isLoading, isFetching, isError } = useGetAssetsQuery(
     {
       search: search.trim() || undefined,
@@ -212,21 +213,14 @@ export default function Inventory() {
               put({});
             }}
           />
-          <select
-            aria-label="Category"
+          <CategorySelect
+            kind={kind}
+            categories={categories.filter((category) => category.type === kind)}
+            isLoading={categoriesLoading}
             value={categoryId}
-            onChange={(event) => put({ category: event.target.value })}
-            className={SELECT}
-          >
-            <option value="">All categories</option>
-            {categories
-              .filter((category) => category.type === kind)
-              .map((category) => (
-                <option key={category.id} value={category.id}>
-                  {sentence(category.name)}
-                </option>
-              ))}
-          </select>
+            onChange={(category) => put({ category })}
+            empty="All categories"
+          />
           <select
             aria-label="Status"
             value={status}

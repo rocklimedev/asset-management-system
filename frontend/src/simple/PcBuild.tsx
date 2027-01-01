@@ -6,9 +6,10 @@ import type { SystemRecord } from '@/services/api/asset.api';
 import { Button } from '@/components/ui/button';
 import { request, sendFile, useAct, useAny, useMeta, usePieces, type PieceRow } from './api';
 import { AREA, Drop, Field, Find, Head, LinkButton, Nothing, Page, Panel, PersonPick, Pick, Problem, Text, Thumb, Wait } from './kit';
-import { count } from './look';
-import { computerOf, DESK_SLOTS, drawn, insideOf, partsOf, PC_SLOTS, slotFor, slotOf, SLOTS, specsFrom, usePcs, type PcRow, type SlotId } from './pc';
+import { count, sentence } from './look';
+import { buildGroups, buildStock, computerOf, DESK_SLOTS, drawn, insideOf, partsOf, PC_SLOTS, slotOf, SLOTS, specsFrom, usePcs, workstationCategories, type PcRow, type SlotId } from './pc';
 import { PcScene, type ComputerPart } from './PcScene';
+import { WorkstationEquipment } from './WorkstationEquipment';
 
 /** The dark stage behind the drawing. It stays dark in both themes, so the light parts stand out. */
 export function Stage({ children, className }: { children: ReactNode; className?: string }) {
@@ -39,7 +40,7 @@ async function fly(from: Element | null, stage: HTMLElement | null, slot: SlotId
 
 type Kind = 'pc' | 'desk';
 interface Saved { id: string; tag: string; barcode?: number }
-interface BuilderProps { kind: Kind; units: PieceRow[]; pcs: PcRow[]; saved?: { id: string; name: string; tag: string; person?: { id: string; name: string } | null; parts: ComputerPart[] } }
+interface BuilderProps { kind: Kind; units: PieceRow[]; pcs: PcRow[]; saved?: { id: string; name: string; tag: string; employeeId?: string | null; person?: { id: string; name: string } | null; parts: ComputerPart[] } }
 
 function Builder({ kind, units, pcs, saved }: BuilderProps) {
   const meta = useMeta();
@@ -53,11 +54,12 @@ function Builder({ kind, units, pcs, saved }: BuilderProps) {
   const asked = useMemo(() => units.find((u) => u.id === params.get('pc') && u.status === 'AVAILABLE'), [units, params]);
   const [parts, setParts] = useState<ComputerPart[]>(() => (saved || !desk || !asked ? start : [partOf(asked, 'pc')]));
   const [active, setActive] = useState<SlotId>(slots[0].id);
+  const [filter, setFilter] = useState('');
   const [step, setStep] = useState<'parts' | 'details'>('parts');
   const [text, setText] = useState(''), [note, setNote] = useState('');
   const [name, setName] = useState(saved?.name ?? ''), [serial, setSerial] = useState(''), [tag, setTag] = useState(''), [company, setCompany] = useState(''), [os, setOs] = useState(''), [notes, setNotes] = useState('');
   const [image, setImage] = useState<File | null>(null);
-  const [person, setPerson] = useState(saved?.person?.id ?? params.get('person') ?? '');
+  const [person, setPerson] = useState(saved ? (saved.employeeId ?? saved.person?.id ?? '') : (params.get('person') ?? ''));
   const [over, setOver] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
   const incoming = useRef(new Set<string>());
@@ -66,47 +68,46 @@ function Builder({ kind, units, pcs, saved }: BuilderProps) {
   const who = meta.data?.people.find((p) => p.id === person) ?? saved?.person ?? null;
   const title = name.trim() || (desk && who ? `${who.name.split(' ')[0]}'s workstation` : '');
   const other = desk && !saved && person ? desks.data?.find((d) => d.employeeId === person) : undefined;
-  const slot = slotOf(active);
   const used = (id: SlotId) => parts.filter((p) => p.slot === id).length;
-  // Parts taken out while editing are free to be used again.
-  const free = useMemo(() => {
-    const mine = new Set(start.map((p) => p.unitId)), fits = new Set(slots.map((s) => s.id));
-    return units.filter((u) => u.status === 'AVAILABLE' || mine.has(u.id)).flatMap((u) => { const s = slotFor(u.name, u.type); return s && fits.has(s) ? [{ unit: u, slot: s }] : []; });
-  }, [units, start, slots]);
+  const free = useMemo(() => buildStock(units, start, desk), [units, start, desk]);
+  const categories = useMemo(() => workstationCategories(meta.data?.types ?? [], units), [meta.data?.types, units]);
+  const selectedCategory = desk ? categories.find((category) => filter === `category:${category.id}`) : undefined;
+  const quickSlot = desk ? (filter.startsWith('slot:') ? filter.slice(5) as SlotId : undefined) : active;
+  const filterLabel = selectedCategory ? sentence(selectedCategory.name) : quickSlot ? slotOf(quickSlot).label : 'All items';
   const words = text.trim().toLowerCase();
-  const groups = useMemo(() => {
-    const map = new Map<string, { asset: PieceRow; slot: SlotId; left: PieceRow[] }>();
-    for (const { unit, slot: s } of free) {
-      if (words ? !`${unit.name} ${unit.type} ${unit.serial ?? ''} ${unit.code ?? ''}`.toLowerCase().includes(words) : s !== active) continue;
-      const g = map.get(unit.assetId) ?? { asset: unit, slot: s, left: [] };
-      if (!parts.some((p) => p.unitId === unit.id)) g.left.push(unit);
-      map.set(unit.assetId, g);
-    }
-    return [...map.values()].sort((a, b) => Number(!a.left.length) - Number(!b.left.length) || a.asset.name.localeCompare(b.asset.name));
-  }, [free, active, words, parts]);
+  const groups = useMemo(() => buildGroups(free, parts, { search: words, slot: quickSlot, category: selectedCategory }), [free, parts, words, quickSlot, selectedCategory]);
+  const selectSlot = (id: SlotId) => { setText(''); setActive(id); if (desk) setFilter(`slot:${id}`); };
 
   async function add(unit: PieceRow, to: SlotId, from: Element | null) {
     const place = slotOf(to);
     if (incoming.current.has(unit.id)) return;
     if (place.max > 1 && used(to) >= place.max) { setNote(`${place.label}: ${place.max} is the most. Remove one first.`); return; }
     incoming.current.add(unit.id);
+    const isComputer = desk && (to === 'pc' || to === 'laptop');
+    if (isComputer && to !== computer) choose(to, false);
     setActive(to);
     await fly(from, stage.current, to);
     incoming.current.delete(unit.id);
+    if (isComputer) setComputer(to);
     setParts((now) => {
       if (now.some((p) => p.unitId === unit.id) || (place.max > 1 && now.filter((p) => p.slot === to).length >= place.max)) return now;
-      return [...(place.max === 1 ? now.filter((p) => p.slot !== to) : now), partOf(unit, to)];
+      return [...(isComputer ? now.filter((p) => p.slot !== 'pc' && p.slot !== 'laptop') : place.max === 1 ? now.filter((p) => p.slot !== to) : now), partOf(unit, to)];
     });
     setNote(`${unit.name} added`);
   }
-  function choose(next: 'pc' | 'laptop') {
-    if (next === computer) return;
+  function choose(next: 'pc' | 'laptop', browse = true) {
+    if (next === computer) { if (browse) selectSlot(next); return; }
     const back = aside.current;
     aside.current = parts.filter((p) => p.slot === computer);
     setParts([...back, ...parts.filter((p) => p.slot !== computer)]);
-    setComputer(next); setActive(next); setText(''); setNote('');
+    setComputer(next); setActive(next); setNote('');
+    if (browse) selectSlot(next);
   }
   const remove = (key: string) => setParts((now) => now.filter((p) => p.key !== key));
+  const removeTransferred = (unitId: string) => {
+    setParts((now) => now.filter((p) => p.unitId !== unitId));
+    aside.current = aside.current.filter((p) => p.unitId !== unitId);
+  };
   const swap = (key: string, unit: PieceRow) => setParts((now) => now.map((p) => (p.key === key ? partOf(unit, p.slot) : p)));
 
   const save = useAct(async (): Promise<Saved & { imageFailed?: boolean }> => {
@@ -120,11 +121,26 @@ function Builder({ kind, units, pcs, saved }: BuilderProps) {
   });
   const done = save.data;
   const submit = () => save.mutate(undefined, { onSuccess: () => stage.current?.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'center' }) });
-  const again = () => { save.reset(); aside.current = []; setParts([]); setName(''); setSerial(''); setTag(''); setOs(''); setNotes(''); setNote(''); setImage(null); setPerson(''); setStep('parts'); setActive(slots[0].id); };
+  const again = () => { save.reset(); aside.current = []; setParts([]); setName(''); setSerial(''); setTag(''); setOs(''); setNotes(''); setNote(''); setImage(null); setPerson(''); setStep('parts'); setActive(slots[0].id); setFilter(''); };
   const changed = !saved || parts.length !== start.length || parts.some((p) => !start.some((s) => s.unitId === p.unitId));
   const base = desk ? '/workstations' : '/pcs', back = saved ? { to: `${base}/${saved.id}`, label: saved.name } : { to: base, label: desk ? 'Workstations' : 'PCs' };
   const bar = desk ? slots.filter((s) => s.id !== 'extra') : slots;
   const thing = desk ? 'item' : 'part';
+  const orderedParts = SLOTS.flatMap((s) => parts.filter((p) => p.slot === s.id)).map((p) => desk ? { ...p, assignmentId: start.find((s) => s.unitId === p.unitId)?.assignmentId } : p);
+  const resetParts = !saved && parts.length > 0 && <Button size="sm" variant="ghost" onClick={() => { setParts([]); setNote(''); setActive(slots[0].id); setFilter(''); }}><RotateCcw aria-hidden="true" />{desk ? 'Clear linked items' : 'Start over'}</Button>;
+  const renderPart = (p: ComputerPart, transfer?: ReactNode) => {
+    const choices = free.filter((f) => f.unit.assetId === p.assetId && (f.unit.id === p.unitId || !parts.some((x) => x.unitId === f.unit.id))).map((f) => f.unit);
+    const code = (u: { serial: string | null; code: string | null }) => u.serial ?? u.code ?? 'No serial number';
+    return (
+      <li key={`workstation:${p.key}`} className="flex min-w-0 items-center gap-3 px-3 py-2"><Thumb type={p.type} name={p.name} className="h-8 w-8" />
+        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-foreground">{p.name}</span>
+          {desk && <span className="block truncate text-xs text-muted-foreground">{sentence(p.type)} · Workstation</span>}
+          {choices.length > 1 ? <select aria-label={`Unit of ${p.name}`} value={p.unitId ?? ''} onChange={(e) => { const u = choices.find((c) => c.id === e.target.value); if (u) swap(p.key, u); }} className="-ml-1 mt-0.5 max-w-full cursor-pointer rounded bg-transparent py-0.5 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">{choices.map((c) => <option key={c.id} value={c.id}>{code(c)}</option>)}</select> : <span className="block truncate text-xs text-muted-foreground">{code(p)}</span>}</span>
+        {transfer}
+        <Button size="sm" variant="ghost" aria-label={`Remove ${p.name}`} title={saved && desk ? 'Remove from this build; save items to return to inventory' : 'Remove item'} onClick={() => remove(p.key)}><X aria-hidden="true" /></Button>
+      </li>
+    );
+  };
 
   return (
     <Page>
@@ -134,7 +150,7 @@ function Builder({ kind, units, pcs, saved }: BuilderProps) {
           <Stage className={cn('transition-shadow', over && 'ring-2 ring-highlight')}>
             <div ref={stage} onDragOver={(e) => { if (e.dataTransfer.types.includes('text/itos-part')) { e.preventDefault(); setOver(true); } }} onDragLeave={() => setOver(false)}
               onDrop={(e) => { e.preventDefault(); setOver(false); const hit = free.find((f) => f.unit.id === e.dataTransfer.getData('text/itos-part')); if (hit) void add(hit.unit, hit.slot, null); }}>
-              <PcScene kind={kind} computer={computer} parts={desk ? drawn(parts, pcs) : parts} name={title} tag={done?.tag ?? saved?.tag} on={Boolean(done)} active={done || step === 'details' ? undefined : active} onSlot={done ? undefined : (id) => { setStep('parts'); setText(''); setActive(id); }} />
+              <PcScene kind={kind} computer={computer} parts={desk ? drawn(parts, pcs) : parts} name={title} tag={done?.tag ?? saved?.tag} on={Boolean(done)} active={done || step === 'details' ? undefined : desk ? (words ? undefined : quickSlot) : active} onSlot={done ? undefined : (id) => { setStep('parts'); selectSlot(id); }} />
             </div>
             <p role="status" className={!desk && / added$/.test(note) ? 'sr-only' : 'absolute left-4 top-3 max-w-[70%] truncate text-xs font-medium text-[#d7d7d7]'}>{done ? '' : note || (parts.length ? '' : desk ? `Start with a ${computer === 'pc' ? 'PC' : 'laptop'}, or tap any outline` : 'Start with a cabinet, or tap any outline')}</p>
           </Stage>
@@ -166,25 +182,32 @@ function Builder({ kind, units, pcs, saved }: BuilderProps) {
               {desk && <div role="radiogroup" aria-label="Computer" className="mb-4 grid grid-cols-2 gap-2">{DESK_SLOTS.slice(0, 2).map((s) => (
                 <button key={s.id} type="button" role="radio" aria-checked={computer === s.id} onClick={() => choose(s.id as 'pc' | 'laptop')} className={cn('flex h-12 items-center justify-center gap-2 rounded-lg border text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring', computer === s.id ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-foreground hover:bg-muted/40')}><s.icon className="h-5 w-5" strokeWidth={1.7} aria-hidden="true" />{s.label}</button>))}</div>}
               <div role="group" aria-label={desk ? 'Item' : 'Part'} className={cn('grid gap-2', desk ? 'grid-cols-5' : 'grid-cols-4')}>{slots.map((s) => { const n = used(s.id); return (
-                <button key={s.id} type="button" aria-pressed={active === s.id && !words} onClick={() => { setText(''); setActive(s.id); }} className={cn('relative flex min-h-[4.25rem] flex-col items-center justify-center gap-1.5 rounded-lg border px-0.5 py-2 text-center text-[0.6875rem] font-medium leading-tight text-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring', !desk && 'sm:text-xs', active === s.id && !words ? 'border-highlight ring-1 ring-highlight' : 'border-border hover:bg-muted/40')}>
+                <button key={s.id} type="button" aria-pressed={quickSlot === s.id && !words} onClick={() => selectSlot(s.id)} className={cn('relative flex min-h-[4.25rem] flex-col items-center justify-center gap-1.5 rounded-lg border px-0.5 py-2 text-center text-[0.6875rem] font-medium leading-tight text-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring', !desk && 'sm:text-xs', quickSlot === s.id && !words ? 'border-highlight ring-1 ring-highlight' : 'border-border hover:bg-muted/40')}>
                   <s.icon className="h-5 w-5" strokeWidth={1.7} aria-hidden="true" />{s.label}
                   {n > 0 && <span className="absolute right-1.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-success-strong px-1 text-[0.625rem] font-semibold text-background">{s.max > 1 ? n : <Check className="h-3 w-3" aria-label="Added" />}</span>}
                 </button>); })}</div>
-              <div className="mt-4"><Find label={`Search all ${thing}s in stock`} value={text} onChange={setText} /></div>
-              <ul className="-mx-2 mt-3 max-h-[19rem] overflow-y-auto" aria-label={words ? `Matching ${thing}s` : `${slot.label} in stock`}>{groups.map(({ asset, slot: to, left }) => {
+              <div className="mt-4 space-y-3">
+                {desk && <Pick label="Category" value={filter} onChange={setFilter} empty="All categories" options={[
+                  ...(quickSlot ? [{ id: `slot:${quickSlot}`, name: `${slotOf(quickSlot).label} (quick filter)` }] : []),
+                  ...categories.map((category) => ({ id: `category:${category.id}`, name: sentence(category.name) })),
+                ]} />}
+                <Find label={selectedCategory ? `Search ${selectedCategory.name}` : `Search all ${thing}s in stock`} value={text} onChange={setText} />
+              </div>
+              <ul className="-mx-2 mt-3 max-h-[19rem] overflow-y-auto" aria-label={words ? `Matching ${thing}s` : `${filterLabel} in stock`}>{groups.map(({ asset, slot: to, left }) => {
                 const pc = to === 'pc' && pcs.find((x) => x.unitId === asset.id);
+                const switching = desk && (to === 'pc' || to === 'laptop') && to !== computer;
                 return (
                   <li key={asset.assetId} draggable={left.length > 0} onDragStart={(e) => { e.dataTransfer.setData('text/itos-part', left[0].id); e.dataTransfer.effectAllowed = 'copy'; }} className={cn('flex items-center gap-3 rounded-lg px-2 py-2', left.length ? 'cursor-grab hover:bg-muted/50 active:cursor-grabbing' : 'opacity-50')}>
                     <span data-fly className="shrink-0 rounded-lg bg-card"><Thumb url={asset.imageUrl} type={asset.type} name={asset.name} className="h-10 w-10 text-foreground" /></span>
                     <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-foreground">{asset.name}</span><span className="block truncate text-xs text-muted-foreground">{!left.length ? 'All used here' : pc ? `${pc.tag} · ${count(pc.parts.length, 'part')}` : `${left.length} in stock`}</span></span>
-                    <Button size="sm" variant="outline" disabled={!left.length} aria-label={`Add ${asset.name}`} onClick={(e) => void add(left[0], to, e.currentTarget.closest('li')!.querySelector('[data-fly]'))}><Plus aria-hidden="true" />Add</Button>
+                    <Button size="sm" variant="outline" disabled={!left.length} aria-label={`${switching ? 'Switch computer and add' : 'Add'} ${asset.name}`} onClick={(e) => void add(left[0], to, e.currentTarget.closest('li')!.querySelector('[data-fly]'))}><Plus aria-hidden="true" />{switching ? 'Switch & add' : 'Add'}</Button>
                   </li>);
               })}</ul>
-              {!groups.length && <Nothing>{words ? `No ${thing} matches.` : `No ${slot.label} in stock.`}</Nothing>}
-              {desk && active === 'pc' && !words && <LinkButton to="/pcs/build" icon={Plus} size="sm">Build a new PC</LinkButton>}
+              {!groups.length && <Nothing>{words ? `No ${thing} matches.` : !quickSlot && !selectedCategory ? `No ${thing}s in stock.` : `No ${filterLabel} in stock.`}</Nothing>}
+              {desk && !words && (quickSlot === 'pc' || (!filter && computer === 'pc') || selectedCategory?.name.trim().toLowerCase() === 'desktop pc') && <LinkButton to="/pcs/build" icon={Plus} size="sm">Build a new PC</LinkButton>}
             </Panel>
             <Problem>{saved || desk ? save.error?.message : undefined}</Problem>
-            {saved ? <Button className="w-full" loading={save.isPending} disabled={!parts.length || !changed} onClick={submit}><Check aria-hidden="true" />Save {thing}s</Button>
+            {saved ? <Button className="w-full" loading={save.isPending} disabled={(!desk && !parts.length) || !changed} onClick={submit}><Check aria-hidden="true" />Save {thing}s</Button>
               : desk ? <Button className="w-full" loading={save.isPending} disabled={!parts.length || !person || !title} onClick={submit}><Power aria-hidden="true" />Build workstation</Button>
                 : <Button className="w-full" disabled={!parts.length} onClick={() => { setStep('details'); setNote(''); stage.current?.scrollIntoView({ block: 'nearest' }); }}>Next: name your PC</Button>}
           </div>
@@ -204,17 +227,11 @@ function Builder({ kind, units, pcs, saved }: BuilderProps) {
             <div className="flex flex-wrap justify-between gap-2"><Button type="button" variant="outline" disabled={save.isPending} onClick={() => setStep('parts')}>Back to parts</Button><Button type="submit" loading={save.isPending} disabled={!name.trim()}><Power aria-hidden="true" />Build and switch on</Button></div>
           </form></Panel></div>
         )}
-        {!done && step === 'parts' && parts.length > 0 && <Panel title={count(parts.length, thing)} flush action={!saved && <Button size="sm" variant="ghost" onClick={() => { setParts([]); setNote(''); setActive(slots[0].id); }}><RotateCcw aria-hidden="true" />Start over</Button>}>
-          <ul className="grid border-t border-border px-2 py-2 sm:grid-cols-2">{SLOTS.flatMap((s) => parts.filter((p) => p.slot === s.id)).map((p) => {
-            const choices = free.filter((f) => f.unit.assetId === p.assetId && (f.unit.id === p.unitId || !parts.some((x) => x.unitId === f.unit.id))).map((f) => f.unit);
-            const code = (u: { serial: string | null; code: string | null }) => u.serial ?? u.code ?? 'No serial number';
-            return (
-              <li key={p.key} className="flex min-w-0 items-center gap-3 px-3 py-2"><Thumb type={p.type} name={p.name} className="h-8 w-8" />
-                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-foreground">{p.name}</span>
-                  {choices.length > 1 ? <select aria-label={`Unit of ${p.name}`} value={p.unitId ?? ''} onChange={(e) => { const u = choices.find((c) => c.id === e.target.value); if (u) swap(p.key, u); }} className="-ml-1 mt-0.5 max-w-full cursor-pointer rounded bg-transparent py-0.5 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">{choices.map((c) => <option key={c.id} value={c.id}>{code(c)}</option>)}</select> : <span className="block truncate text-xs text-muted-foreground">{code(p)}</span>}</span>
-                <Button size="sm" variant="ghost" aria-label={`Remove ${p.name}`} onClick={() => remove(p.key)}><X aria-hidden="true" /></Button></li>);
-          })}</ul>
-        </Panel>}
+        {!done && step === 'parts' && (parts.length > 0 || (desk && (person || saved))) && (desk
+          ? <WorkstationEquipment parts={[...orderedParts, ...(saved?.parts.filter((p) => p.assetId && !p.unitId) ?? [])]} systemId={saved?.id} employeeId={person} linkedUnitIds={start.map((p) => p.unitId)} compact renderPart={renderPart} onLinkedChanged={removeTransferred} action={resetParts} />
+          : <Panel title={count(parts.length, thing)} flush action={resetParts}>
+              <ul className="grid border-t border-border px-2 py-2 sm:grid-cols-2">{orderedParts.map((p) => renderPart(p))}</ul>
+            </Panel>)}
       </div>
     </Page>
   );
@@ -237,5 +254,5 @@ export function WorkstationBuild() {
   if (!units.data) return <Wait q={units} />;
   if (!pcs.data) return <Wait q={pcs} />;
   if (id && !q.data) return <Wait q={q} />;
-  return <Builder key={id ?? 'new'} kind="desk" units={units.data} pcs={pcs.data} saved={q.data && { id: q.data.id, name: q.data.name, tag: q.data.systemTag, person: q.data.employee, parts: partsOf(q.data) }} />;
+  return <Builder key={id ?? 'new'} kind="desk" units={units.data} pcs={pcs.data} saved={q.data && { id: q.data.id, name: q.data.name, tag: q.data.systemTag, employeeId: q.data.employeeId, person: q.data.employee, parts: partsOf(q.data) }} />;
 }

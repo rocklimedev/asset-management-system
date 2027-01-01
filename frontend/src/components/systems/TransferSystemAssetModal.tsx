@@ -22,6 +22,8 @@ export type SystemTransferTarget = {
   id: string;
   name: string;
   kind: 'component' | 'asset' | 'software';
+  assignmentId?: string;
+  assetUnitId?: string;
 };
 
 export function TransferSystemAssetModal({
@@ -29,20 +31,25 @@ export function TransferSystemAssetModal({
   systemId,
   employeeId: currentEmployeeId,
   onClose,
+  onTransferred,
+  employeeOnly = false,
 }: {
   target: SystemTransferTarget;
   systemId: string;
   employeeId: string | null;
   onClose: () => void;
+  onTransferred?: () => void | Promise<void>;
+  employeeOnly?: boolean;
 }) {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [employeeId, setEmployeeId] = useState(currentEmployeeId ?? '');
   const [toSystemId, setToSystemId] = useState('');
   const [notes, setNotes] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
   const [transferAsset, assetState] = useTransferAssetMutation();
   const [transferSoftware, softwareState] = useTransferSoftwareInstallationMutation();
-  const busy = assetState.isLoading || softwareState.isLoading;
+  const busy = assetState.isLoading || softwareState.isLoading || refreshing;
   const { data, isFetching, isError } = useGetEmployeesQuery({ search: search || undefined, page });
   const result = Array.isArray(data) ? { items: data, total: data.length, pageSize: 24 } : data;
   const employees = (result?.items ?? []).filter(
@@ -52,7 +59,7 @@ export function TransferSystemAssetModal({
     data: systems = [],
     isFetching: loadingSystems,
     isError: systemsError,
-  } = useGetSystemsQuery({ employeeId }, { skip: !employeeId });
+  } = useGetSystemsQuery({ employeeId }, { skip: !employeeId || employeeOnly });
   const destinations = systems.filter(
     (s) => (target.kind === 'asset' || s.id !== systemId) && s.employeeId === employeeId,
   );
@@ -75,6 +82,8 @@ export function TransferSystemAssetModal({
       } else {
         await transferAsset({
           id: target.id,
+          assignmentId: target.assignmentId,
+          assetUnitId: target.assetUnitId,
           fromSystemId: target.kind === 'component' ? systemId : undefined,
           toSystemId: toSystemId || undefined,
           toEmployeeId: employeeId,
@@ -90,6 +99,8 @@ export function TransferSystemAssetModal({
         title: detachToEmployee ? 'Asset assigned directly to team member' : 'Asset transferred',
         type: 'success',
       });
+      setRefreshing(true);
+      await onTransferred?.();
       onClose();
     } catch (error) {
       toast.add({
@@ -97,6 +108,8 @@ export function TransferSystemAssetModal({
         description: apiErrorMessage(error),
         type: 'error',
       });
+    } finally {
+      setRefreshing(false);
     }
   }
 
@@ -117,10 +130,10 @@ export function TransferSystemAssetModal({
         <DialogHeader>
           <DialogTitle>Transfer asset</DialogTitle>
           <DialogDescription>
-            Transfer {target.name} to an employee or another system.
+            Transfer {target.name} to {employeeOnly ? 'an employee' : 'an employee or another system'}.
             {target.kind === 'software'
               ? ' Choose the team member’s destination system for this installation.'
-              : ' Choose Assign directly to employee to detach it from this system and keep it with the same employee, or select a different destination.'}
+              : target.kind === 'component' ? ' Choose the current employee to detach the item and keep it with them, or select a different destination.' : ' Select the employee who should receive this asset.'}
           </DialogDescription>
         </DialogHeader>
         <Input
@@ -168,7 +181,7 @@ export function TransferSystemAssetModal({
           disabled={busy || isFetching || !result}
           noun="employees"
         />
-        {employeeId && (
+        {employeeId && !employeeOnly && (
           <>
             <Label htmlFor="transfer-destination-system">Destination system</Label>
             <select

@@ -1221,7 +1221,10 @@ export function AssetForm({
                       <select
                         id={`${fieldId}-category`}
                         value={values.categoryId}
-                        onChange={(event) => setField('categoryId', event.target.value)}
+                        onChange={(event) => {
+                          if (event.target.value === '__add_category__') openCategoryModal();
+                          else setField('categoryId', event.target.value);
+                        }}
                         disabled={isSubmitting || isCategoriesLoading}
                         className={`${SELECT_CLASSES} flex-1`}
                       >
@@ -1243,6 +1246,7 @@ export function AssetForm({
                             {sentence(category.name)}
                           </option>
                         ))}
+                        <option value="__add_category__">+ Add category</option>
                       </select>
 
                       <button

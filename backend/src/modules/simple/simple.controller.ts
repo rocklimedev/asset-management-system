@@ -3,7 +3,7 @@ import { FileFieldsInterceptor, FileInterceptor } from '@nestjs/platform-express
 import { AuthUser, CurrentUser } from '@/common/decorator/current-user.decorator';
 import { RequirePermissions } from '@/common/decorator/roles.decorator';
 import { CDN_MAX_FILE_SIZE, CdnUploadFile } from '../cdn/cdn.service';
-import { BuildPcDto, BuildWorkstationDto, ComputerPartsDto, PcDetailsDto, CreateAppDto, CreateItemDto, GiveAppDto, GiveDto, MoveDto, ReceiptDto, RenewDto, TakeBackDto, UnitStatusDto, UpdateItemDto } from './simple.dto';
+import { BuildPcDto, BuildWorkstationDto, ComputerPartsDto, WorkstationPartsDto, PcDetailsDto, CreateAppDto, CreateItemDto, GiveAppDto, GiveDto, MoveDto, ReceiptDto, RenewDto, TakeBackDto, UnitStatusDto, UpdateItemDto } from './simple.dto';
 import { SimpleService } from './simple.service';
 
 const oneFile = { limits: { fileSize: CDN_MAX_FILE_SIZE, files: 1 } };
@@ -51,7 +51,7 @@ export class SimpleController {
   @Post('workstations') @RequirePermissions('assets:write')
   buildWorkstation(@Body() dto: BuildWorkstationDto, @CurrentUser() u: AuthUser) { return this.s.buildWorkstation(dto, u); }
   @Put('workstations/:id/parts') @RequirePermissions('assets:write')
-  workstationParts(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ComputerPartsDto, @CurrentUser() u: AuthUser) { return this.s.changeWorkstationParts(id, dto, u); }
+  workstationParts(@Param('id', ParseUUIDPipe) id: string, @Body() dto: WorkstationPartsDto, @CurrentUser() u: AuthUser) { return this.s.changeWorkstationParts(id, dto, u); }
 
   @Post('items') @RequirePermissions('assets:write')
   createItem(@Body() dto: CreateItemDto, @CurrentUser() u: AuthUser) { return this.s.createItem(dto, u); }

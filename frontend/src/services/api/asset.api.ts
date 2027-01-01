@@ -201,12 +201,15 @@ export interface AssignAssetRequest {
 
 export interface ReturnAssetRequest {
   id: string;
+  assignmentId?: string;
   assetUnitId?: string;
   notes?: string;
 }
 
 export interface TransferAssetRequest {
   id: string;
+  assignmentId?: string;
+  assetUnitId?: string;
   toEmployeeId: string;
   fromSystemId?: string;
   toSystemId?: string;
@@ -525,7 +528,7 @@ export const assetApi = createApi({
         body,
       }),
 
-      invalidatesTags: (result, error, { id, fromSystemId, toSystemId }) => [
+      invalidatesTags: (result, error, { id, fromSystemId, toSystemId, assetUnitId }) => [
         { type: 'Software' },
         { type: 'SoftwareReport' },
         { type: 'System', id: 'LIST' },
@@ -537,14 +540,15 @@ export const assetApi = createApi({
         { type: 'AssetHistory', id },
         { type: 'AssetTransfer', id },
         { type: 'AssetAssignment' },
+        ...(assetUnitId ? [{ type: 'AssetUnit' as const, id: assetUnitId }] : []),
       ],
     }),
 
     returnAsset: builder.mutation<AssetResponse, ReturnAssetRequest>({
-      query: ({ id, assetUnitId, notes }) => ({
+      query: ({ id, assignmentId, assetUnitId, notes }) => ({
         url: `/assets/${id}/return`,
         method: 'POST',
-        body: { assetUnitId, notes },
+        body: { assignmentId, assetUnitId, notes },
       }),
 
       invalidatesTags: (result, error, { id, assetUnitId }) => [

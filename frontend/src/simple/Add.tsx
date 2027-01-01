@@ -3,9 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/services/context/AuthContext';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/toast';
+import { CategorySelect } from '@/components/asset-manager/CategorySelect';
 import { request, sendFile, sendPhoto, sendReceipt, useAct, useMeta } from './api';
 import { AREA, Count, Done, Drop, Field, Head, LinkButton, newReceiving, Page, Panel, Pick, Problem, ReceivingFields, Text, Wait } from './kit';
-import { count, sentence, today } from './look';
+import { count, today } from './look';
 
 export default function AddItem() {
   const navigate = useNavigate();
@@ -62,7 +63,7 @@ export default function AddItem() {
           <Panel title="Item details">
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2"><Text label="Name" value={name} maxLength={150} onChange={setName} placeholder="e.g. Dell Latitude 5440" /></div>
-              <Pick label="Category" value={type} onChange={setType} empty="Select a category" options={meta.data.types.map((t) => ({ id: t.id, name: sentence(t.name) }))} />
+              <Field label="Category">{(id) => <CategorySelect id={id} kind="HARDWARE" categories={meta.data.types} value={type} onChange={setType} empty="Select a category" disabled={save.isPending || Boolean(made.current)} />}</Field>
               <Field label="Quantity">{() => <Count label="Quantity" value={n} onChange={setN} />}</Field>
               <Text label="Unit price" hint="₹, optional" type="number" min={0} step="any" value={x.price} onChange={set('price')} />
               <Text label="Warranty until" hint="optional" type="date" value={x.warranty} onChange={set('warranty')} />

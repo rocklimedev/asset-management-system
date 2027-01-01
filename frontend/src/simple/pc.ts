@@ -1,6 +1,6 @@
 import { AppWindow, CircuitBoard, Cpu, Fan, HardDrive, Headphones, Keyboard, Laptop, MemoryStick, Monitor, Mouse, PcCase, Plug, Speaker, Webcam, Package, type LucideIcon } from 'lucide-react';
 import type { SystemRecord } from '@/services/api/asset.api';
-import { useAny, type PieceStatus } from './api';
+import { useAny, type Named, type PieceRow, type PieceStatus } from './api';
 import type { ComputerPart } from './PcScene';
 
 // A PC is the CPU unit: the cabinet and what is inside it. A workstation is one
@@ -58,6 +58,58 @@ export function slotFor(name: string, type?: string | null): SlotId | null {
   return (type && match(type)) || match(name) || (NEVER.test(name) ? null : 'extra');
 }
 
+/** The drawing is not an inventory allowlist. Any other hardware is equipment
+ * assigned directly to the desk, rather than a part installed inside its PC. */
+export function workstationSlotFor(name: string, type?: string | null): SlotId {
+  const category = type?.trim().toLowerCase();
+  if (category === 'desktop pc') return 'pc';
+  if (category === 'laptop') return 'laptop';
+  const slot = slotFor(name, type);
+  if (!category && (slot === 'pc' || slot === 'laptop')) return slot;
+  return slot === 'monitor' || slot === 'keyboard' || slot === 'mouse' ? slot : 'extra';
+}
+
+export function buildStock(units: PieceRow[], assigned: ComputerPart[], desk: boolean) {
+  const mine = new Set(assigned.map((p) => p.unitId));
+  return units.flatMap((unit) => {
+    if (unit.status !== 'AVAILABLE' && !mine.has(unit.id)) return [];
+    const slot = desk ? workstationSlotFor(unit.name, unit.type) : slotFor(unit.name, unit.type);
+    return slot && (desk || isInside(slot)) ? [{ unit, slot }] : [];
+  });
+}
+
+/** Include every configured hardware category, even when it has no free units.
+ * Older/inactive categories with stock remain discoverable too. */
+export function workstationCategories(categories: Named[], units: PieceRow[]): Named[] {
+  const result = new Map(categories.map((category) => [category.id, category]));
+  for (const unit of units) {
+    if (unit.typeId) {
+      if (!result.has(unit.typeId)) result.set(unit.typeId, { id: unit.typeId, name: unit.type });
+    } else if (!Array.from(result.values()).some((category) => category.name === unit.type)) {
+      result.set(`name:${unit.type}`, { id: `name:${unit.type}`, name: unit.type });
+    }
+  }
+  return [...result.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function matchesBuildCategory(unit: PieceRow, category: Named) {
+  return unit.typeId && !category.id.startsWith('name:') ? unit.typeId === category.id : unit.type === category.name;
+}
+
+export function buildGroups(stock: ReturnType<typeof buildStock>, parts: ComputerPart[], filter: { search: string; slot?: SlotId; category?: Named }) {
+  const words = filter.search.trim().toLowerCase();
+  const used = new Set(parts.map((part) => part.unitId));
+  const groups = new Map<string, { asset: PieceRow; slot: SlotId; left: PieceRow[] }>();
+  for (const { unit, slot } of stock) {
+    if (filter.category && !matchesBuildCategory(unit, filter.category)) continue;
+    if (words ? !`${unit.name} ${unit.type} ${unit.serial ?? ''} ${unit.code ?? ''}`.toLowerCase().includes(words) : filter.slot && slot !== filter.slot) continue;
+    const group = groups.get(unit.assetId) ?? { asset: unit, slot, left: [] };
+    if (!used.has(unit.id)) group.left.push(unit);
+    groups.set(unit.assetId, group);
+  }
+  return [...groups.values()].sort((a, b) => Number(!a.left.length) - Number(!b.left.length) || a.asset.name.localeCompare(b.asset.name));
+}
+
 export const extraIcon = (name: string): LucideIcon => (/webcam/i.test(name) ? Webcam : /head(phone|set)|earphone/i.test(name) ? Headphones : /speaker|soundbar/i.test(name) ? Speaker : Package);
 
 const SPEC: [SlotId, 'processor' | 'ram' | 'localStorage' | 'graphicsCard' | 'motherboard' | 'powerSupply' | 'monitor', number][] = [
@@ -82,7 +134,7 @@ export function specsFrom(parts: ComputerPart[], before: ComputerPart[] = []) {
 export function partsOf(system: SystemRecord): ComputerPart[] {
   const linked: ComputerPart[] = (system.assignments ?? []).filter((a) => a.status === 'ACTIVE' && a.asset).map((a) => {
     const type = a.asset!.category?.name ?? null;
-    return { key: a.assetUnitId ?? a.id, unitId: a.assetUnitId ?? null, assetId: a.assetId, slot: slotFor(a.asset!.name, type) ?? 'extra', name: a.asset!.name, type, serial: a.assetUnit?.serialNumber ?? null, code: a.assetUnit?.unitCode ?? null };
+    return { key: a.assetUnitId ?? a.id, unitId: a.assetUnitId ?? null, assetId: a.assetId, assignmentId: a.id, slot: workstationSlotFor(a.asset!.name, type), name: a.asset!.name, type, serial: a.assetUnit?.serialNumber ?? null, code: a.assetUnit?.unitCode ?? null };
   });
   const specs = (system as { specs?: Record<string, string | null> | null }).specs;
   // Once a PC is linked, what is inside it is shown on the PC's own page.

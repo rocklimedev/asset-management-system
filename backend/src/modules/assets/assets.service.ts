@@ -1561,7 +1561,12 @@ export class AssetsService {
       throw new BadRequestException('This asset is not currently assigned to anyone.');
     }
 
-    const currentAssignment = asset.assignments[0];
+    const currentAssignment = (dto.assignmentId || dto.assetUnitId)
+      ? asset.assignments.find((assignment) =>
+          (!dto.assignmentId || assignment.id === dto.assignmentId) &&
+          (!dto.assetUnitId || assignment.assetUnitId === dto.assetUnitId))
+      : asset.assignments[0];
+    if (!currentAssignment) throw new ConflictException('Assignment changed. Refresh and try again.');
 
     if (dto.fromSystemId && currentAssignment.systemId !== dto.fromSystemId) {
       throw new ConflictException('Assignment changed. Refresh and try again.');
@@ -1632,6 +1637,7 @@ export class AssetsService {
       const active = await this.assetAssignmentModel.findOne({
         where: {
           assetId: id,
+          ...(dto.assignmentId || dto.assetUnitId ? { id: currentAssignment.id } : {}),
 
           status: AssignmentStatus.ACTIVE,
         },
@@ -1644,6 +1650,7 @@ export class AssetsService {
       if (
         !active ||
         active.id !== currentAssignment.id ||
+        active.assetUnitId !== currentAssignment.assetUnitId ||
         active.systemId !== currentAssignment.systemId ||
         active.employeeId !== currentAssignment.employeeId
       ) {
@@ -1693,6 +1700,10 @@ export class AssetsService {
          * Backwards compatibility for old assignments
          * which existed before AssetUnit migration.
          */
+        if (dto.assignmentId || dto.assetUnitId) {
+          if (active.assetUnitId || dto.assetUnitId) throw new ConflictException('The selected asset unit could not be found. Refresh and try again.');
+          await this.assertUnambiguousLegacyAssignment(id, t);
+        }
         unit = await this.assetUnitModel.findOne({
           where: {
             assetId: id,
@@ -1815,6 +1826,7 @@ export class AssetsService {
           assetId: id,
 
           action: 'TRANSFERRED',
+          assetUnitId: unit.id,
 
           performedBy: actor.name,
 
@@ -1895,7 +1907,13 @@ export class AssetsService {
   // RETURN ASSET
   // ============================================================
 
-  async returnAsset(id: string, actor: AuthUser, notes?: string) {
+  private async assertUnambiguousLegacyAssignment(id: string, transaction: Transaction) {
+    const assignments = await this.assetAssignmentModel.count({ where: { assetId: id, status: AssignmentStatus.ACTIVE }, transaction });
+    const units = await this.assetUnitModel.count({ where: { assetId: id, status: AssetUnitStatus.ASSIGNED }, transaction });
+    if (assignments !== 1 || units !== 1) throw new ConflictException('This legacy assignment has no unique asset unit. Link the correct unit before changing its assignment.');
+  }
+
+  async returnAsset(id: string, actor: AuthUser, notes?: string, assignmentId?: string, assetUnitId?: string) {
     return this.sequelize.transaction(async (t) => {
       const asset = await this.assetModel.findByPk(id, {
         transaction: t,
@@ -1909,6 +1927,8 @@ export class AssetsService {
       const assignment = await this.assetAssignmentModel.findOne({
         where: {
           assetId: id,
+          ...(assignmentId ? { id: assignmentId } : {}),
+          ...(assetUnitId ? { assetUnitId } : {}),
           status: AssignmentStatus.ACTIVE,
         },
         include: [
@@ -1929,6 +1949,7 @@ export class AssetsService {
       });
 
       if (!assignment) {
+        if (assignmentId || assetUnitId) throw new ConflictException('Assignment changed. Refresh and try again.');
         throw new BadRequestException('This asset is not currently assigned.');
       }
 
@@ -1951,6 +1972,10 @@ export class AssetsService {
        * if this assignment was created before migration.
        */
       if (!unit) {
+        if (assignmentId || assetUnitId) {
+          if (assignment.assetUnitId || assetUnitId) throw new ConflictException('The selected asset unit could not be found. Refresh and try again.');
+          await this.assertUnambiguousLegacyAssignment(id, t);
+        }
         unit = await this.assetUnitModel.findOne({
           where: {
             assetId: id,
@@ -2026,6 +2051,7 @@ export class AssetsService {
         {
           assetId: id,
           action: 'RETURNED',
+          assetUnitId: unit.id,
           performedBy: actor.name,
           fromValue: assignment.system
             ? `${assignment.system.systemTag} (${assignment.system.name})`

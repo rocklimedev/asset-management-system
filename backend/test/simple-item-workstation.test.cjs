@@ -39,12 +39,13 @@ test('item detail identifies each active workstation assignment independently of
 
 test('barcode pieces include the owning PC ID only for the PC inventory unit', async () => {
   const pieces = [
-    { id: 'pc-unit', assetId: 'pc-asset', barcode: 10000001, pcId: 'pc-id' },
-    { id: 'monitor-unit', assetId: 'monitor-asset', barcode: 10000002, inside: 'Design PC', pcId: null },
+    { id: 'pc-unit', assetId: 'pc-asset', barcode: 10000001, typeId: 'pc-cat', pcId: 'pc-id' },
+    { id: 'monitor-unit', assetId: 'monitor-asset', barcode: 10000002, typeId: 'monitor-cat', inside: 'Design PC', pcId: null },
   ];
   const db = { async query(sql) {
     // Ownership of the inventory unit, not a workstation assignment or category.
     assert.match(sql, /\(SELECT p\.id FROM systems p WHERE p\.pc_unit_id=u\.id\) AS pcId/);
+    assert.match(sql, /c\.id AS typeId/);
     assert.match(sql, /LEFT JOIN systems s ON s\.id=x\.system_id/);
     return pieces;
   } };

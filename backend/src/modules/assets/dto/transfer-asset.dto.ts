@@ -3,6 +3,14 @@ import { IsOptional, IsString, IsUUID } from 'class-validator';
 export class TransferAssetDto {
   @IsOptional()
   @IsUUID('4')
+  assignmentId?: string;
+
+  @IsOptional()
+  @IsUUID('4')
+  assetUnitId?: string;
+
+  @IsOptional()
+  @IsUUID('4')
   fromSystemId?: string;
 
   @IsOptional()
@@ -15,6 +23,20 @@ export class TransferAssetDto {
   @IsOptional()
   @IsString()
   reason?: string;
+
+  @IsOptional()
+  @IsString()
+  notes?: string;
+}
+
+export class ReturnAssetDto {
+  @IsOptional()
+  @IsUUID('4')
+  assignmentId?: string;
+
+  @IsOptional()
+  @IsUUID('4')
+  assetUnitId?: string;
 
   @IsOptional()
   @IsString()

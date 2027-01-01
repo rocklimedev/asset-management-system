@@ -112,7 +112,7 @@ export class SimpleService {
   /** Every physical piece, for scanning a sticker and reporting a repair. */
   pieces() {
     return this.rows(
-      `SELECT u.id, u.barcode, u.unit_code AS code, u.serial_number AS serial, u.status, a.id AS assetId, a.name, a.image_url AS imageUrl, c.name AS type, e.name AS holder, s.name AS inside, ow.name AS insideHolder,
+      `SELECT u.id, u.barcode, u.unit_code AS code, u.serial_number AS serial, u.status, a.id AS assetId, a.name, a.image_url AS imageUrl, c.id AS typeId, c.name AS type, e.name AS holder, s.name AS inside, ow.name AS insideHolder,
          o.name AS company, a.purchaseDate AS boughtOn, a.warrantyExpiry,
          (SELECT p.id FROM systems p WHERE p.pc_unit_id=u.id) AS pcId
        FROM asset_units u JOIN assets a ON a.id=u.asset_id AND a.kind='HARDWARE' JOIN asset_categories c ON c.id=a.category_id

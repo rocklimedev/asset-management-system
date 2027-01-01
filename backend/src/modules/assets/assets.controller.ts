@@ -24,7 +24,7 @@ import { CreateAssetDto } from './dto/create-asset.dto';
 import { QuickCreateAssetDto } from './dto/quick-create-asset.dto';
 import { UpdateAssetDto } from './dto/update-asset.dto';
 import { AssignAssetDto } from './dto/assign-asset.dto';
-import { TransferAssetDto } from './dto/transfer-asset.dto';
+import { ReturnAssetDto, TransferAssetDto } from './dto/transfer-asset.dto';
 
 import { RequirePermissions } from '@/common/decorator/roles.decorator';
 import { CurrentUser, AuthUser } from '@/common/decorator/current-user.decorator';
@@ -190,10 +190,10 @@ export class AssetsController {
   @Post(':id/return')
   returnAsset(
     @Param('id') id: string,
-    @Body('notes') notes: string,
+    @Body() dto: ReturnAssetDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.service.returnAsset(id, user, notes);
+    return this.service.returnAsset(id, user, dto.notes, dto.assignmentId, dto.assetUnitId);
   }
 
   // ============================================================
